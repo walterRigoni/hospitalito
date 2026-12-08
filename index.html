@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v321 · Historia Clínica Digital</title>
+<title>Hospitalito v323 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -11635,12 +11635,13 @@ if((me?.role === "bioquimico" || me?.role === "imagenologo") && !selectedPatient
     const camaTxt = bed?.label || (consultAppt ? `${consultRoomTxt ? consultorioDisplay(consultRoomTxt) + " • " : ""}Turno ${window.HC313.time(consultAppt.time) || "—"}` : "—");
     const ingresoTxt = adm ? dmyhmFromISODateTime(adm.admDateTime||"") : (consultAppt ? `${dmyFromDateISO(consultAppt.date || "")} ${window.HC313.time(consultAppt.time)} • ${apptStatusText(consultAppt.status || "turno")}` : "—");
     const dxTxt = adm?.dx || consultAppt?.reason || "—";
-    const line3 = `Domicilio: ${dom||"—"} • Área: ${areaTxt} • Cama: ${camaTxt} • Ingreso/turno: ${ingresoTxt} • Motivo/Dx: ${dxTxt}`;
+    const context = `${areaTxt} · ${camaTxt} · ${ingresoTxt}`;
+    const detail = `Motivo/Dx: ${dxTxt} · Domicilio: ${dom||"—"}`;
     hdr.innerHTML = `
-      <div class="l1">${escHTML(line1)}</div>
-      <div class="l2">${escHTML(line2)}</div>
-      <div class="l3">${escHTML(line3)}</div>
-      <div class="l3" style="margin-top:6px;">${escHTML(nowStr())} • ${escHTML(session?.name||session?.username||"")} (${escHTML(session?.role||"")})</div>
+      <div class="l1" title="${escHTML(line1)}">${escHTML(line1)}</div>
+      <div class="l2 hc323PatientLocation" title="${escHTML(context)}">${escHTML(context)}</div>
+      <div class="l3" title="${escHTML(line2)}">${escHTML(line2)}</div>
+      <div class="l3" title="${escHTML(detail)}">${escHTML(detail)}</div>
     `;
   }
   renderInstitutionHeader();
@@ -14926,6 +14927,7 @@ function renderBAL(){
   root.innerHTML = `
   <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
     <button class="btn" id="btnPrintBal" type="button">Imprimir</button>
+    <button class="btn" type="button" id="hc323BalancePeriod">Calcular por período</button>
   </div>
 
   ${isEnfermero ? `
@@ -14998,6 +15000,7 @@ function renderBAL(){
   renderBalList(cur.balances);
   renderBalTrend(cur.balances);
   renderBalTotals(cur.balances);
+  $("#hc323BalancePeriod").onclick = () => window.hc323OpenBalancePeriod(pid);
 
   if(isEnfermero){
     const btn = document.getElementById("btnSaveBal");
@@ -15467,6 +15470,7 @@ function renderBalTotals(arr){
   const now = new Date();
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
+  const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1);
   let totIng = 0;
   let totEgr = 0;
 
@@ -15475,7 +15479,7 @@ function renderBalTotals(arr){
 
   arr.forEach(r=>{
     const d = new Date(r.dateTime);
-    if(d >= startOfDay){
+    if(d >= startOfDay && d < endOfDay){
       const ing = Number(r.ingresos || 0);
       const egr = Number(r.egresos || 0);
 
@@ -15540,6 +15544,7 @@ function renderBalTotals(arr){
   const now = new Date();
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
+  const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1);
   let totIng = 0;
   let totEgr = 0;
 
@@ -15548,7 +15553,7 @@ function renderBalTotals(arr){
 
   arr.forEach(r=>{
     const d = new Date(r.dateTime);
-    if(d >= startOfDay){
+    if(d >= startOfDay && d < endOfDay){
       const ing = Number(r.ingresos || 0);
       const egr = Number(r.egresos || 0);
 
@@ -15854,7 +15859,6 @@ cur.invasiones.push({
             </div>
 
             <div class="invRow">
-              ${buildInvCircleSVG(item)}
 
               <div style="flex:1;">
                 <div class="invMeta">
@@ -15864,8 +15868,8 @@ cur.invasiones.push({
 </div>
 
                 <div class="invActions">
-                  <button class="btn small" data-inv-end="${item.id}" data-action="Recambio" type="button">Tildar recambio</button>
-                  <button class="btn small danger" data-inv-end="${item.id}" data-action="Retiro" type="button">Tildar retiro</button>
+                  <button class="btn small" data-inv-end="${item.id}" data-action="Recambio" type="button">Recambio</button>
+                  <button class="btn small danger" data-inv-end="${item.id}" data-action="Retiro" type="button">Retiro</button>
                 </div>
               </div>
             </div>
@@ -18375,7 +18379,7 @@ function renderIMG(){
   root.innerHTML = `${isImagenologo ? `<div class="card moduleTinyCard"><button type="button" class="btn small" id="btnImgGeneral">← Vista general de solicitudes</button><span class="moduleMeta" style="margin-left:8px;">Paciente: ${escHTML(buildPatientDisplayName(p))}</span></div>` : ``}<div class="imgWorkspaceGrid">
     <div class="card moduleTinyCard imgRequestCard">
       <div class="labSectionTitle">Solicitar estudio</div>
-      ${isMedico ? `<div class="field"><label>Estudios disponibles</label><div class="imgStudyOptions">${catalog.map(x=>`<label class="imgStudyChoice"><input type="checkbox" data-img-study value="${hcEscAttr(x)}" ${draft.studies.includes(x) ? "checked" : ""}><span>${escHTML(x)}</span></label>`).join("")}</div></div><div class="field" style="margin-top:6px;"><label>Motivo / observaciones</label><textarea id="imgReqNote" placeholder="Motivo clínico, región, contraste, urgencia...">${escHTML(draft.note)}</textarea></div><div class="imgTimingControls"><div class="field"><label>Prioridad y programación</label><select id="imgReqTiming"><option value="" ${!draft.timing?"selected":""}>Elegir prioridad y horario…</option><option value="urgent" ${draft.timing==="urgent"?"selected":""}>Urgente</option><option value="morning" ${draft.timing==="morning"?"selected":""}>Programado · turno mañana</option><option value="afternoon" ${draft.timing==="afternoon"?"selected":""}>Programado · turno tarde</option><option value="night" ${draft.timing==="night"?"selected":""}>Programado · turno noche</option><option value="custom" ${draft.timing==="custom"?"selected":""}>Programado · fecha y hora</option></select></div><div class="field" id="imgReqDateField"><label>Fecha del turno</label><input id="imgReqScheduledDate" type="date" value="${escHTML(draft.scheduledDate)}"></div><div class="field" id="imgReqDateTimeField"><label>Fecha y hora programada</label><input id="imgReqScheduledAt" type="datetime-local" value="${escHTML(draft.scheduledAt)}"></div></div><div style="margin-top:6px;"><button class="btn primary" id="btnSaveImgReq" type="button">Guardar solicitud</button></div>` : `<div class="muted" style="font-size:11px;">Las solicitudes las realiza el médico.</div>`}
+      ${isMedico ? `<div class="field"><label>Estudios disponibles</label><div class="imgStudyOptions">${catalog.map(x=>`<label class="imgStudyChoice"><input type="checkbox" data-img-study value="${hcEscAttr(x)}" ${draft.studies.includes(x) ? "checked" : ""}><span>${escHTML(x)}</span></label>`).join("")}</div></div><div class="field" style="margin-top:6px;"><label>Motivo / observaciones</label><textarea id="imgReqNote" placeholder="Motivo clínico, región, contraste, urgencia...">${escHTML(draft.note)}</textarea></div><div class="imgTimingControls"><div class="field"><label>Prioridad y programación</label><select id="imgReqTiming"><option value="" ${!draft.timing?"selected":""}>Elegir prioridad y horario…</option><option value="urgent" ${draft.timing==="urgent"?"selected":""}>Urgente</option><option value="morning" ${draft.timing==="morning"?"selected":""}>Turno mañana</option><option value="afternoon" ${draft.timing==="afternoon"?"selected":""}>Turno tarde</option><option value="night" ${draft.timing==="night"?"selected":""}>Turno noche</option><option value="custom" ${draft.timing==="custom"?"selected":""}>Fecha y hora específica</option></select></div><div class="field" id="imgReqDateField"><label>Fecha del turno</label><input id="imgReqScheduledDate" type="date" value="${escHTML(draft.scheduledDate)}"></div><div class="field" id="imgReqDateTimeField"><label>Fecha y hora programada</label><input id="imgReqScheduledAt" type="datetime-local" value="${escHTML(draft.scheduledAt)}"></div></div><div style="margin-top:6px;"><button class="btn primary" id="btnSaveImgReq" type="button">Guardar solicitud</button></div>` : `<div class="muted" style="font-size:11px;">Las solicitudes las realiza el médico.</div>`}
       <div style="margin-top:9px;"><div class="labSectionTitle">Pendientes</div><div class="imgPendingList">${pending.length ? pending.map(r=>`<div class="moduleListItem imgRequestCard ${hcImageTimingClass(r)}" data-img-request-id="${hcEscAttr(r.id)}"><b>${escHTML((r.studies||[]).join(", "))}</b><br><span class="imgPriorityBadge ${hcImageTimingClass(r)}">${escHTML(hcImageTimingLabel(r))}</span><div class="moduleMeta">${escHTML(dmyhmFromISODateTime(r.createdAt||""))} • ${escHTML(r.createdByName||"—")}</div>${r.note ? `<div style="margin-top:4px;font-size:11px;white-space:pre-wrap;">${escHTML(r.note)}</div>` : ``}</div>`).join("") : `<div class="muted" style="font-size:11px;">Sin solicitudes pendientes.</div>`}</div></div>
     </div>
     <div class="card moduleTinyCard imgViewerCard">
@@ -18466,7 +18470,7 @@ function renderIMG(){
 }
 
 function hc264RequestTimingHTML(prefix){
-  return `<div class="imgTimingControls"><div class="field"><label>Prioridad y programación</label><select id="${prefix}Timing"><option value="">Elegir prioridad y horario…</option><option value="urgent">Urgente</option><option value="morning">Programado · turno mañana</option><option value="afternoon">Programado · turno tarde</option><option value="night">Programado · turno noche</option><option value="custom">Programado · fecha y hora</option></select></div><div class="field"><label>Fecha programada</label><input id="${prefix}Date" type="date" value="${isoNowLocalFull().slice(0,10)}"></div><div class="field"><label>Hora (para fecha y hora)</label><input id="${prefix}At" type="time"></div></div>`;
+  return `<div class="imgTimingControls"><div class="field"><label>Prioridad y programación</label><select id="${prefix}Timing"><option value="">Elegir prioridad y horario…</option><option value="urgent">Urgente</option><option value="morning">Turno mañana</option><option value="afternoon">Turno tarde</option><option value="night">Turno noche</option><option value="custom">Fecha y hora específica</option></select></div><div class="field"><label>Fecha programada</label><input id="${prefix}Date" type="date" value="${isoNowLocalFull().slice(0,10)}"></div><div class="field"><label>Hora (para fecha y hora)</label><input id="${prefix}At" type="time"></div></div>`;
 }
 function hc264ReadRequestTiming(root,prefix){
   const timing=root.querySelector(`#${prefix}Timing`)?.value||"";
@@ -23690,6 +23694,7 @@ function patientHasPendingNurseAlert(patientId){
       return `<div class="card prListItem hcRxCompactItem hcRxMedicationItem" data-pr-item-id="${id}">
         <div class="hcRxMedicationGrid">
           <div class="hcRxCompactMain">
+            ${window.hc323RxGlyph(window.hc323RxKind(viaText),viaText)}
             <div class="hcRxCompactDrug" title="${escHTML(title)}"><span class="${needsAttention ? "hc275MedicationNameAlert" : ""}">${escHTML(title)}</span></div>
           </div>
           <div class="hcRxMedicationVia" aria-label="Vía ${escHTML(viaText)}">${escHTML(viaText)}</div>
@@ -23728,12 +23733,15 @@ function patientHasPendingNurseAlert(patientId){
       const isNutrition = hc286IsDiet(it);
       const freeText = String(it.text || it.freeText || it.preparationText || "");
       const displayText = isNutrition ? hc286DietText(it,selectedPatientId) : freeText;
+      const nutritionKind = window.hc323NutritionKind(it,displayText);
+      const nutritionLabel = ({plate:"Dieta",enteral:"Nutrición enteral",parenteral:"Nutrición parenteral"})[nutritionKind];
       return `
-        <div class="card prListItem freeTextRxItem ${alertBlink ? "hcNurseItemAlert" : ""}" data-pr-item-id="${escHTML(it.id)}" style="${alertBlink ? "animation:nurseBlink 1s infinite; border-color:rgba(255,165,0,.8) !important;" : ""}">
+        <div class="card prListItem freeTextRxItem ${nutritionKind ? "hc323NutritionRow" : ""} ${alertBlink ? "hcNurseItemAlert" : ""}" data-pr-item-id="${escHTML(it.id)}" style="${alertBlink ? "animation:nurseBlink 1s infinite; border-color:rgba(255,165,0,.8) !important;" : ""}">
           <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
             <div class="hcRxInfo" style="min-width:0; flex:1;">
+              ${nutritionKind ? window.hc323RxGlyph(nutritionKind,nutritionLabel) : ""}
               <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-                <div class="${isNutrition ? "hc275NutritionTitle" : ""}" style="font-weight:1000; font-size:12px;">${isNutrition ? "Dieta" : "Indicación libre"}</div>
+                <div class="${isNutrition ? "hc275NutritionTitle" : ""}" style="font-weight:1000; font-size:12px;">${nutritionLabel || "Indicación libre"}</div>
                 <span style="display:inline-block; padding:1px 6px; border-radius:999px; font-size:10px; font-weight:900; color:${statusColor}; background:${statusBg}; border:1px solid rgba(255,255,255,.12);">${escHTML(statusLabel)}</span>
                 ${alertBlink ? `<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:900; background:rgba(255,165,0,.22); color:#f6ad55; border:1px solid rgba(255,165,0,.55);">Nueva indicación médica</span>` : ``}
                 ${alertBlink ? `<label style="display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:900; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.18); cursor:pointer;"><input type="checkbox" data-pr-action="nurse-ack" data-pr-id="${escHTML(it.id)}" style="width:auto; margin:0;"> Visto enfermería</label>` : ``}
@@ -23745,8 +23753,8 @@ function patientHasPendingNurseAlert(patientId){
             </div>
             ${!historicalView && isMedicoNow ? `
               <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end; flex:0 0 auto;">
-                <button type="button" class="btn small" data-pr-action="edit-free-text" data-pr-id="${escHTML(it.id)}">Editar</button>
-                <button type="button" class="btn small danger" data-pr-action="delete-free-text" data-pr-id="${escHTML(it.id)}">Eliminar</button>
+                <button type="button" class="btn small" data-pr-action="edit-free-text" data-pr-id="${escHTML(it.id)}" title="Editar ${escHTML(nutritionLabel || "indicación")}" aria-label="Editar ${escHTML(nutritionLabel || "indicación")}">${window.hc323RxButton("Editar","edit")}</button>
+                ${nutritionKind ? "" : `<button type="button" class="btn small danger" data-pr-action="delete-free-text" data-pr-id="${escHTML(it.id)}">Eliminar</button>`}
               </div>
             ` : ``}
           </div>
@@ -23928,6 +23936,7 @@ function patientHasPendingNurseAlert(patientId){
            style="${rowBlink ? "animation:nurseBlink 1s infinite;border-color:rgba(255,165,0,.8) !important;" : ""}">
         <div class="hcRxCompactGrid">
           <div class="hcRxCompactMain">
+            ${window.hc323RxGlyph(window.hc323RxKind(viaTxt,nombre,true),nombre)}
             <div class="hcRxCompactDrug">${escHTML(nombre)}</div>
             <div class="hcRxCompactPrep">${escHTML(compactPreparation || prepTxt || "—")}</div>
             ${(compactScheduleText || compactAlert || alertBlink) ? `<div class="hcRxCompactScheduleLine">
@@ -25572,7 +25581,7 @@ function patientHasPendingNurseAlert(patientId){
       <div class="presDailyToolbar">
         <div class="presDailyMain">
           <div class="presDailyTitle">Prescripciones del día</div>
-          ${isMedico && isCurrentPlanView ? `<button type="button" class="btn primary hc275NewRxButton" id="btnToggleNewPrescription">${showRxPanel ? "Cerrar panel" : "+ Nueva prescripción"}</button>` : ``}
+          ${isMedico && isCurrentPlanView ? `<button type="button" class="btn primary hc275NewRxButton hc323IconOnly" title="${showRxPanel ? 'Cerrar nueva prescripción' : 'Nueva prescripción'}" aria-label="${showRxPanel ? 'Cerrar nueva prescripción' : 'Nueva prescripción'}" id="btnToggleNewPrescription">${window.hc323RxButton(showRxPanel ? "Cerrar nueva prescripción" : "Nueva prescripción",showRxPanel ? "close" : "plus")}</button>` : ``}
           <div class="presDailyClock">Plan activo: ${escHTML(activePlanDate)} (06 a 04 h) • Ahora: ${escHTML(dmyhmFromISODateTime(isoNowLocalFull()) || isoNowLocalFull())}</div>
         </div>
         <div class="presDailyActions">
@@ -26012,12 +26021,10 @@ function patientHasPendingNurseAlert(patientId){
     ${nurseTasks.length ? `<div class="hcNursePendingStrip" role="status"><b>⚠ Enfermería: ${nurseTasks.length} pendiente${nurseTasks.length === 1 ? "" : "s"}</b>${nurseTasks.slice(0,5).map(task=>`<button type="button" class="btn small" data-pr-action="jump-nurse-task" data-pr-id="${escHTML(task.itemId)}" title="${escHTML(task.name + " · " + task.label)}">${escHTML(task.name)} · ${escHTML(task.label)}</button>`).join("")}</div>` : ``}
 
     <div class="card" style="margin-top:7px;">
-      <div class="labSectionTitle hc275ListHeader">Infusiones continuas / no continuas / hidratación</div>
       ${buildRows(visibleItems.filter(it => !hcIsDeletedPrescriptionItem(it) && !hcIsFreeTextPrescriptionItem(it) && (hcIsHydrationDisplayItem(it) || hcIsIntermittentInfusionItem(it) || !hcIsMedicationOrderItem(it))).sort((a,b)=>Number(b.active !== false)-Number(a.active !== false)), { historicalView: !isCurrentPlanView, selectedDate: selectedPrescriptionDate })}
     </div>
 
     <div class="card" style="margin-top:7px;">
-      <div class="hc274MedicationHeaders"><span>Medicación reglada</span><span>Vía</span><span>Horarios</span><span>Acciones</span></div>
       ${buildCompactScheduledMedicationHTML(visibleItems, { selectedDate: selectedPrescriptionDate, historicalView: !isCurrentPlanView })}
     </div>
 
@@ -30022,6 +30029,7 @@ function getDoctorSchedule(doctorId){
   out.updatedAt = raw.updatedAt || "";
   out.updatedBy = raw.updatedBy || "";
   out.updatedByName = raw.updatedByName || "";
+  out.unavailableDates = Array.isArray(raw.unavailableDates) ? raw.unavailableDates.filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)) : [];
   HC_WEEKDAYS.forEach(d=>{
     const r = raw?.days?.[String(d.n)] || {};
     out.days[String(d.n)] = {
@@ -30087,7 +30095,8 @@ function consultorioForDoctorDate(doctorId, dateISO){
   const date = String(dateISO || "").trim();
   if(!id || !date) return "";
   const weekday = hcDateAtNoon(date).getDay();
-  const block = getDoctorSchedule(id)?.days?.[String(weekday)] || {};
+  const schedule = getDoctorSchedule(id);
+  const block = schedule.unavailableDates.includes(date) ? {} : schedule.days[String(weekday)] || {};
   return block.active ? String(block.consultorio || "").trim() : "";
 }
 
@@ -30122,7 +30131,7 @@ function buildDoctorAgendaWeek(doctorId, startISO){
     const date = hcAddDaysISO(startISO || apptTodayISO(), i);
     const weekday = hcDateAtNoon(date).getDay();
     const block = schedule.days[String(weekday)];
-    if(!block?.active) continue;
+    if(!block?.active || schedule.unavailableDates.includes(date)) continue;
     const start = hcTimeMinutes(block.start);
     const end = hcTimeMinutes(block.end);
     const step = Math.max(5, Number(block.minutes || 30));
@@ -30189,6 +30198,7 @@ function renderProfessionalAgenda(containerId, hintId, doctorId, startISO, mode)
     container.innerHTML = "";
     return;
   }
+  if(mode==="turnos"&&window.hc323RenderAppointmentCalendar)return window.hc323RenderAppointmentCalendar(container,hint,id,startISO || apptTodayISO());
   const data = buildDoctorAgendaWeek(id, startISO || apptTodayISO());
   if(!doctorScheduleIsConfigured(data.schedule)){
     hint.innerHTML = `<div class="scheduleNotice"><b>${escHTML(doctorLabelById(id))}</b> todavía no informó días y horarios de atención. El profesional puede cargarlos desde su panel de Consultorios.</div>`;
@@ -30243,6 +30253,7 @@ function renderOwnScheduleEditorHTML(){
       <div class="muted" style="font-size:12px; margin-top:4px;">
         Informá tu disponibilidad para que Administración pueda asignar turnos en espacios libres.
       </div>
+      ${window.hc323ScheduleExceptions?.(schedule)||""}
       <div class="doctorScheduleEditor">
         <table class="doctorScheduleTable">
           <thead>
@@ -30279,6 +30290,7 @@ function saveOwnDoctorScheduleFromUI(){
   if(me?.role !== "medico") return;
   const schedule = blankDoctorSchedule(me.username);
   schedule.updatedAt = isoNowLocalFull();
+  schedule.unavailableDates = window.hc323ReadScheduleExceptions?.(me.username)||getDoctorSchedule(me.username).unavailableDates;
   schedule.updatedBy = me.username || "";
   schedule.updatedByName = me.name || me.username || "";
   document.querySelectorAll("[data-doctor-schedule-day]").forEach(row=>{
@@ -30306,6 +30318,7 @@ function saveOwnDoctorScheduleFromUI(){
   appts.forEach(a=>{
     if(String(a.doctorId || "") !== String(me.username || "")) return;
     if(["atendido", "cancelado"].includes(String(a.status || "turno"))) return;
+    if(schedule.unavailableDates.includes(a.date)) return;
     const room = consultorioForDoctorDate(me.username, a.date);
     if(String(a.consultorio || "") !== room){
       a.consultorio = room;
@@ -35073,7 +35086,9 @@ pickFreeAgendaSlot=function(doctorId,dateISO,time){
     specialty.value=hcV185SpecialtyValue(doctor);
   }
   hcV185RefreshTurnosProfessionalFilters(doctorId);
-  return pickFreeAgendaSlotBeforeV185.call(this,doctorId,dateISO,time);
+  const result=pickFreeAgendaSlotBeforeV185.call(this,doctorId,dateISO,time);
+  window.hc323HighlightAppointment(doctorId,dateISO,time);
+  return result;
 };
 
 document.getElementById("apptSpecialty")?.addEventListener("change",()=>{
@@ -48885,7 +48900,9 @@ document.title="Hospitalito v271 · Supabase";
     const signatureStatus = record.signatureData ? `Firmado en pantalla: ${date(record.signedAt)}` : record.paperSignedAt ? `Firma en papel registrada: ${date(record.paperSignedAt)}` : 'Espacio para firma en papel';
     printClinical('Consentimiento de alta voluntaria',`<div class="box"><div class="pre">${esc(record.text)}</div></div><div style="margin-top:26px">${sig}<div>${esc(record.signerName || 'Paciente / representante')} · DNI ${esc(record.signerDni || '—')}</div><div class="meta">${esc(signatureStatus)}</div></div>`);
   }
+  window.hc323PrintHistoricalConsent=record=>consentPrint(record,current());
   function renderConsentimientos(){
+    if(window.hc323RenderArchivedConsents)return window.hc323RenderArchivedConsents();
     const root=document.getElementById('medConsent'); if(!root) return;
     const p=current(), adm=admission();
     if(!p || !adm){ root.innerHTML='<div class="muted">Seleccioná un paciente internado para preparar el consentimiento.</div>'; return; }
@@ -49646,10 +49663,10 @@ else{html=formField('code','Código único de unidad / etiqueta',p.code)+selectF
 html+=formField('notes','Observaciones / motivo del movimiento',p.notes);modal(kind==='donor'?'Ficha de donante':'Ficha de unidad',`<p class="muted">${kind==='donor'?'Registro de donación voluntaria. Evaluación y consentimiento a cargo de Hemoterapia.':'Las unidades se cargan en cuarentena. Hemoterapia registra su validación, estado y receptor; cada cambio conserva su trazabilidad.'}</p><div class="hc283Grid">${html}</div><div class="hc283Actions">${edit?'<button class="btn primary" id="hc283ServiceSave">Guardar registro</button>':''}<button class="btn" id="hc283ServiceBack">Volver a la lista</button></div><div id="hc283ServiceStatus" role="status"></div>`);if(kind==='blood_unit'&&edit){try{const j=await request('list',{kind:'donor'});const sel=$('#hc283DonorOrigin');if(sel){sel.innerHTML='<option value="">Sin asociación</option>'+j.records.map(r=>`<option value="${esc(r.id)}" ${r.id===p.donorId?'selected':''}>${esc(r.payload.donationCode||'')} · ${esc(r.payload.name)}</option>`).join('')}}catch(e){$('#hc283ServiceStatus').textContent=e.message}}if(!edit)$('#hc283Modal').querySelectorAll('input,select').forEach(e=>e.disabled=true);$('#hc283ServiceBack').onclick=()=>openService(kind);if(edit)$('#hc283ServiceSave').onclick=async()=>{const b=$('#hc283ServiceSave');b.disabled=true;try{const payload={};$('#hc283Modal').querySelectorAll('[data-hc283-f]').forEach(e=>payload[e.dataset.hc283F]=e.type==='datetime-local'&&e.value?new Date(e.value).toISOString():e.value);await request('save',{kind,payload,id:record?.id,revision:record?.revision});await openService(kind);toast?.('Registro guardado')}catch(e){$('#hc283ServiceStatus').textContent=e.message;b.disabled=false}}}
 // Plantillas institucionales y documentos del paciente se guardan en archivos privados.
 let consentLoad=0;
-function consentPanel(){const root=$('#medConsent');if(!root||$('#hc283ConsentFiles'))return;const writable=['medico','admin'].includes(session?.role),e=document.createElement('div');e.id='hc283ConsentFiles';e.className='hc283Panel';e.innerHTML=`<b>Archivos de consentimientos</b><p class="muted">Biblioteca de modelos de la institución y documentos del paciente. PDF, imágenes y texto se pueden imprimir; los archivos Word se descargan para abrirlos e imprimirlos.</p>${writable?'<div class="hc283Grid"><div class="field"><label>Título / procedimiento</label><input id="hc283ConsentTitle" placeholder="Traqueostomía, neurocirugía…"></div><div class="field"><label>Guardar como</label><select id="hc283ConsentKind"><option value="consent_template">Modelo para toda la institución</option><option value="consent_patient">Documento del paciente seleccionado</option></select></div><div class="field"><label>Archivo (hasta 10 MB)</label><input id="hc283ConsentFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx"></div></div><div class="hc283Actions"><label style="display:flex;align-items:center;gap:7px"><input type="checkbox" id="hc283PaperFile" style="width:auto"> Documento firmado en papel</label><button class="btn primary" id="hc283UploadConsent" type="button">Cargar y guardar archivo</button></div>':''}<div id="hc283ConsentStatus" role="status"></div><div class="hc283Actions"><button class="btn" id="hc283RefreshConsents" type="button">Actualizar biblioteca</button></div><b>Modelos institucionales</b><div id="hc283ConsentTemplates">Cargando…</div><b>Documentos de este paciente</b><div id="hc283ConsentPatient">Cargando…</div>`;root.prepend(e);$('#hc283RefreshConsents').onclick=loadConsents;if(writable)$('#hc283UploadConsent').onclick=uploadConsent;loadConsents()}
-async function loadConsents(){const generation=++consentLoad,pid=String(selectedPatientId||'');try{const [a,b]=await Promise.all([request('list',{kind:'consent_template'}),request('list',{kind:'consent_patient',patientId:pid})]);if(generation!==consentLoad||pid!==String(selectedPatientId))return;for(const [kind,records,target]of [['consent_template',a.records,'#hc283ConsentTemplates'],['consent_patient',b.records,'#hc283ConsentPatient']]){const box=$(target);if(!box)continue;box.innerHTML=records.map(r=>`<div class="hc283Row"><b>${esc(r.payload.title)}</b><div class="muted">${esc(r.payload.filename)} · ${esc(r.updated_at)} · ${r.payload.signedPaper?'Firma en papel registrada':'Archivo guardado'}</div><div class="hc283Actions"><button class="btn small" data-consent-open="${r.id}" data-kind="${kind}">Abrir / imprimir</button><button class="btn small" data-consent-download="${r.id}" data-kind="${kind}">Descargar archivo</button></div></div>`).join('')||'<p class="muted">Sin archivos guardados.</p>';box.querySelectorAll('[data-consent-open],[data-consent-download]').forEach(b=>b.onclick=()=>openConsentFile(b.dataset.kind,b.dataset.consentOpen||b.dataset.consentDownload,!!b.dataset.consentDownload))}}catch(e){if($('#hc283ConsentStatus'))$('#hc283ConsentStatus').textContent=e.message}}
-async function uploadConsent(){const f=$('#hc283ConsentFile')?.files?.[0],title=$('#hc283ConsentTitle')?.value.trim(),kind=$('#hc283ConsentKind').value,pid=String(selectedPatientId||''),btn=$('#hc283UploadConsent');btn.disabled=true;try{if(!f||!title)throw Error('Elegí un archivo y escribí el título.');if(!institution()||!token())throw Error('Vinculá este equipo a la institución para guardar archivos compartidos.');const u=await request('uploadConsent',{kind,filename:f.name,size:f.size});$('#hc283ConsentStatus').textContent='Guardando archivo…';const r=await fetch(u.uploadUrl,{method:'PUT',headers:{'content-type':u.mime,'x-upsert':'false'},body:f});if(!r.ok)throw Error('No se pudo subir el archivo. Reintentá.');const j=await request('finishConsent',{kind,id:u.id,path:u.path,filename:f.name,title,patientId:pid,signedPaper:$('#hc283PaperFile').checked});if(kind==='consent_patient'){const cl=getClinical();cl[pid]||={};cl[pid].consentimientos||=[];cl[pid].consentimientos.push({id:j.record.id,type:title,admissionId:getAdmissionByPatientId(pid)?.id,fileRecord:true,createdAt:j.record.created_at,createdBy:session.username,paperSignedAt:j.record.payload.signedPaper?j.record.created_at:null});setClinical(cl);hc224MarkClinicalFieldDirty?.(pid,'consentimientos')}$('#hc283ConsentStatus').textContent='Archivo guardado en la institución.';await loadConsents()}catch(e){$('#hc283ConsentStatus').textContent=e.message}finally{btn.disabled=false}}
-async function openConsentFile(kind,id,download){const w=download?null:window.open('','_blank');try{const j=await request('openConsent',{kind,id}),r=await fetch(j.url);if(!r.ok)throw Error('No se pudo abrir el documento.');const blob=await r.blob(),url=window.URL.createObjectURL(blob),p=j.payload;if(download||/word|msword/.test(p.mime)){if(w)w.close();const a=document.createElement('a');a.href=url;a.download=p.filename;a.click();setTimeout(()=>window.URL.revokeObjectURL(url),60000);return}if(!w)throw Error('Permití abrir una pestaña para imprimir.');if(p.mime==='application/pdf'){w.location.href=url;return}const body=p.mime==='text/plain'?`<pre style="white-space:pre-wrap;font:16px/1.5 system-ui">${esc(await blob.text())}</pre>`:`<img src="${url}" style="max-width:100%;height:auto" alt="Documento">`;w.document.write('<!doctype html><html><head><title>'+esc(p.title)+'</title></head><body>'+hc283BrandHeader(true)+'<button onclick="window.print()" style="margin:10px">Imprimir documento</button>'+body+'<style>@media print{button{display:none}}</style></body></html>');w.document.close()}catch(e){w?.close();alert(e.message)}}
+function consentPanel(){const root=$('#medConsent');if(!root||$('#hc283ConsentFiles'))return;const writable=['medico','admin'].includes(session?.role),e=document.createElement('div');e.id='hc283ConsentFiles';e.className='hc283Panel';e.innerHTML=`<b>Archivos de consentimientos</b><p class="muted">Biblioteca de modelos de la institución y documentos del paciente. PDF, imágenes y texto se pueden imprimir; los archivos Word se descargan para abrirlos e imprimirlos.</p>${writable?'<div class="hc283Grid"><div class="field"><label>Título / procedimiento</label><input id="hc283ConsentTitle" placeholder="Traqueostomía, neurocirugía…"></div><div class="field"><label>Tipo</label><select id="hc323ConsentPurpose"><option value="general">General</option><option value="voluntary_discharge">Alta voluntaria</option></select></div><div class="field"><label>Guardar como</label><select id="hc283ConsentKind"><option value="consent_template">Modelo para toda la institución</option><option value="consent_patient">Documento del paciente seleccionado</option></select></div><div class="field"><label>Archivo (hasta 10 MB)</label><input id="hc283ConsentFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx"></div></div><div class="hc283Actions"><label style="display:flex;align-items:center;gap:7px"><input type="checkbox" id="hc283PaperFile" style="width:auto"> Documento firmado en papel</label><button class="btn primary" id="hc283UploadConsent" type="button">Cargar y guardar archivo</button></div>':''}<div id="hc283ConsentStatus" role="status"></div><div class="hc283Actions"><button class="btn" id="hc283RefreshConsents" type="button">Actualizar biblioteca</button></div><b>Modelos institucionales</b><div id="hc283ConsentTemplates">Cargando…</div><b>Documentos de este paciente</b><div id="hc283ConsentPatient">Cargando…</div>`;root.prepend(e);$('#hc283RefreshConsents').onclick=loadConsents;if(writable)$('#hc283UploadConsent').onclick=uploadConsent;loadConsents()}
+async function loadConsents(){const generation=++consentLoad,pid=String(selectedPatientId||'');try{const [a,b]=await Promise.all([request('list',{kind:'consent_template'}),request('list',{kind:'consent_patient',patientId:pid})]);if(generation!==consentLoad||pid!==String(selectedPatientId))return;for(const [kind,records,target]of [['consent_template',a.records,'#hc283ConsentTemplates'],['consent_patient',b.records,'#hc283ConsentPatient']]){const box=$(target);if(!box)continue;box.innerHTML=records.map(r=>`<div class="hc283Row"><button type="button" class="btn small hc323ConsentTitle" data-consent-open="${r.id}" data-kind="${kind}">${esc(r.payload.title)}</button><div class="muted">${esc(r.payload.filename)} · ${esc(r.updated_at)} · ${r.payload.signature?'Firmado en pantalla':r.payload.signedPaper?'Firma en papel registrada':'Archivo guardado'}</div><div class="hc283Actions"><button class="btn small" data-consent-download="${r.id}" data-kind="${kind}">Descargar archivo</button></div></div>`).join('')||'<p class="muted">Sin archivos guardados.</p>';box.querySelectorAll('[data-consent-open],[data-consent-download]').forEach(b=>b.onclick=()=>openConsentFile(b.dataset.kind,b.dataset.consentOpen||b.dataset.consentDownload,!!b.dataset.consentDownload))}}catch(e){if($('#hc283ConsentStatus'))$('#hc283ConsentStatus').textContent=e.message}}
+async function uploadConsent(){const f=$('#hc283ConsentFile')?.files?.[0],title=$('#hc283ConsentTitle')?.value.trim(),kind=$('#hc283ConsentKind').value,pid=String(selectedPatientId||''),btn=$('#hc283UploadConsent');btn.disabled=true;try{if(!f||!title)throw Error('Elegí un archivo y escribí el título.');if(!institution()||!token())throw Error('Vinculá este equipo a la institución para guardar archivos compartidos.');const u=await request('uploadConsent',{kind,filename:f.name,size:f.size});$('#hc283ConsentStatus').textContent='Guardando archivo…';const r=await fetch(u.uploadUrl,{method:'PUT',headers:{'content-type':u.mime,'x-upsert':'false'},body:f});if(!r.ok)throw Error('No se pudo subir el archivo. Reintentá.');const j=await request('finishConsent',{kind,id:u.id,path:u.path,filename:f.name,title,purpose:document.getElementById('hc323ConsentPurpose')?.value,patientId:pid,signedPaper:$('#hc283PaperFile').checked});if(kind==='consent_patient'){const cl=getClinical();cl[pid]||={};cl[pid].consentimientos||=[];cl[pid].consentimientos.push({id:j.record.id,type:title,admissionId:getAdmissionByPatientId(pid)?.id,fileRecord:true,createdAt:j.record.created_at,createdBy:session.username,paperSignedAt:j.record.payload.signedPaper?j.record.created_at:null});setClinical(cl);hc224MarkClinicalFieldDirty?.(pid,'consentimientos')}$('#hc283ConsentStatus').textContent='Archivo guardado en la institución.';await loadConsents()}catch(e){$('#hc283ConsentStatus').textContent=e.message}finally{btn.disabled=false}}
+async function openConsentFile(kind,id,download){if(!download&&window.hc323OpenConsent)return window.hc323OpenConsent(kind,id,loadConsents);const w=download?null:window.open('','_blank');try{const j=await request('openConsent',{kind,id}),r=await fetch(j.url);if(!r.ok)throw Error('No se pudo abrir el documento.');const blob=await r.blob(),url=window.URL.createObjectURL(blob),p=j.payload;if(download||/word|msword/.test(p.mime)){if(w)w.close();const a=document.createElement('a');a.href=url;a.download=p.filename;a.click();setTimeout(()=>window.URL.revokeObjectURL(url),60000);return}if(!w)throw Error('Permití abrir una pestaña para imprimir.');if(p.mime==='application/pdf'){w.location.href=url;return}const body=p.mime==='text/plain'?`<pre style="white-space:pre-wrap;font:16px/1.5 system-ui">${esc(await blob.text())}</pre>`:`<img src="${url}" style="max-width:100%;height:auto" alt="Documento">`;w.document.write('<!doctype html><html><head><title>'+esc(p.title)+'</title></head><body>'+hc283BrandHeader(true)+'<button onclick="window.print()" style="margin:10px">Imprimir documento</button>'+body+'<style>@media print{button{display:none}}</style></body></html>');w.document.close()}catch(e){w?.close();alert(e.message)}}
 // Preferencias de alerta propias de cada usuario y dispositivo.
 let audio=null,lastAlarm=0,seenTasks=new Set(),alarmScope='';
 const alarmKey=()=>`hc.alertPreferences.v283.${institution()}.${session?.username||''}`;
@@ -50110,7 +50127,7 @@ body.hc286ArchiveOpen #medPanel>.medModuleTabs,body.hc286ArchiveOpen #medPanel>#
   const key=context();if(root.dataset.hc288Context===key&&root.childElementCount){window.hc306RenderScaleHistory?.();return;}
   root.dataset.hc288Context=key;
   let state=memory.get(key);if(!state){try{state=JSON.parse(sessionStorage.getItem('hc306.scaleForm.'+key)||'null');}catch{}state||={selected:'nihss',query:'',values:{}};memory.set(key,state);if(memory.size>40)memory.delete(memory.keys().next().value);}
-  root.innerHTML='<p>Calculadoras clínicas · '+tools.length+' herramientas disponibles. Completá los datos, calculá y usá Guardar en este paciente. Las escalas guardadas se pueden adjuntar desde Evolución.</p><div class="hc288ScaleLayout"><div><label for="hc288ScaleSearch">Buscar escala</label><input id="hc288ScaleSearch" type="search" placeholder="NIHSS, TIMI, APACHE…" value="'+esc(state.query)+'"><div id="hc288ScaleList" class="hc288ScaleList" style="margin-top:10px"></div></div><div id="hc288ScaleForm" class="card"></div></div>';
+  root.innerHTML='<p>Calculá una escala para guardarla en la ficha del paciente y adjuntarla desde Evolución.</p><div class="hc288ScaleLayout"><div><label for="hc288ScaleSearch">Buscar escala</label><input id="hc288ScaleSearch" type="search" placeholder="NIHSS, TIMI, APACHE…" value="'+esc(state.query)+'"><div id="hc288ScaleList" class="hc288ScaleList" style="margin-top:10px"></div></div><div id="hc288ScaleForm" class="card"></div></div>';
   const list=root.querySelector('#hc288ScaleList'),host=root.querySelector('#hc288ScaleForm');
   function paintList(){
    const q=apiNormalize(state.query),found=tools.filter(t=>apiNormalize(t.title+' '+t.category).includes(q));
@@ -50132,7 +50149,13 @@ body.hc286ArchiveOpen #medPanel>.medModuleTabs,body.hc286ArchiveOpen #medPanel>#
    form.onsubmit=event=>{event.preventDefault();try{
     const r=calculate(tool,values);result.className='hc288Result';
     result.innerHTML=(r.score!==undefined?'<div class="hc288Score">'+esc(r.score)+' / '+esc(r.max)+' puntos</div>':'')+(r.parts?.length?'<details><summary>Ver puntos por componente</summary><table>'+r.parts.map(p=>'<tr><td>'+esc(p[0])+'</td><td>'+esc(p[1])+'</td></tr>').join('')+'</table></details>':'')+(r.extra||[]).map(p=>'<p><b>'+esc(p[0])+':</b> '+esc(p[1])+'</p>').join('')+'<p>'+esc(r.note||'')+'</p><button class="btn small" type="button" id="hc288CopyScale">Copiar resultado</button><span id="hc288CopyScaleStatus" style="margin-left:8px"></span>';
-    const save=document.createElement('button');save.type='button';save.className='btn primary';save.id='hc306SaveScale';save.textContent='Guardar en este paciente';save.disabled=!selectedPatientId||!['medico','enfermero','bioquimico','microbiologo','imagenologo','farmaceutico'].includes(session?.role);result.append(save);const capturedPid=String(selectedPatientId||'');save.onclick=()=>{try{window.hc306SaveScale(capturedPid,tool,values,r);save.disabled=true;save.textContent='Guardada en este paciente';}catch(e){alert(e.message);}};
+    const savedStatus=document.createElement('span');
+    savedStatus.className='hc323ScaleSaved';
+    if(selectedPatientId&&['medico','enfermero','bioquimico','microbiologo','imagenologo','farmaceutico'].includes(session?.role)){
+      try{window.hc306SaveScale(String(selectedPatientId),tool,values,r);savedStatus.textContent='Guardada en la ficha del paciente.';}
+      catch(error){savedStatus.textContent=error.message;}
+    }else savedStatus.textContent='Seleccioná un paciente con acceso de edición para guardar.';
+    result.append(savedStatus);
     result.querySelector('button').onclick=async()=>{const text=tool.title+' · '+dmyhmFromISODateTime(isoNowLocalFull())+'\n'+(r.score!==undefined?'Puntaje: '+r.score+'/'+r.max+'\n':'')+[...(r.parts||[]),...(r.extra||[])].map(p=>p[0]+': '+p[1]).join('\n')+'\n'+(r.note||'');try{await navigator.clipboard.writeText(text);$('#hc288CopyScaleStatus').textContent='Copiado';}catch(_){$('#hc288CopyScaleStatus').textContent='Seleccioná el texto y copialo manualmente.';}};
    }catch(error){result.className='hc288Error';result.textContent=error.message||'Revisá los datos.';}};
   }
@@ -50660,6 +50683,7 @@ async function loadPersonalDocuments(el){
 }
 function registrationUsername(value){
   const v=String(value||'').trim().toLowerCase();
+  if(!v.includes('@'))return false;
   return /^[a-z0-9][a-z0-9_.+@-]{2,99}$/.test(v)&&(!v.includes('@')||/^[^@\s]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(v))&&!['admin','hospitalito'].includes(v);
 }
 async function signup(){
@@ -50667,7 +50691,7 @@ async function signup(){
     const face=side==='front'?'frente':'dorso',id='hc290Document'+side;
     return '<fieldset class="hc290Document" data-document-side="'+side+'"><legend>'+label+'</legend><p class="hc290PhotoHint">Poné el DNI en horizontal, con buena luz y sin reflejos.</p><div class="hc290PhotoPreview hc316DniFrame" hidden><img alt="Vista previa del '+face+' del DNI"></div><input class="hc290File" id="'+id+'" name="'+(side==='front'?'document':'documentBack')+'" type="file" accept="image/*" data-photo-source="album" aria-label="Elegir foto del '+face+' del DNI"><input class="hc290File" type="file" accept="image/*" capture="environment" data-photo-source="camera" aria-label="Sacar foto del '+face+' del DNI"><input class="hc290File" type="file" data-photo-source="files" aria-label="Buscar foto del '+face+' del DNI en archivos"><div class="hc290PhotoActions"><button type="button" class="hc290Choose" data-pick-document="album">Elegir del álbum</button><button type="button" data-open-camera aria-expanded="false" aria-controls="hc291Camera'+side+'">Usar cámara</button><button type="button" data-dni-rotate hidden aria-label="Girar '+face+' del DNI 90°">Girar foto</button><button type="button" data-remove-document hidden>Eliminar foto</button></div><div id="hc291Camera'+side+'" class="hc291Camera" hidden><video autoplay playsinline muted aria-label="Cámara para el '+face+' del DNI"></video><p data-camera-status role="status" aria-live="polite"></p><div class="hc290PhotoActions"><button type="button" data-take-photo disabled>Sacar foto</button><button type="button" data-pick-document="camera" hidden>Abrir cámara del dispositivo</button><button type="button" data-close-camera>Cerrar cámara</button></div></div><details class="hc291PhotoHelp"><summary>¿No aparece tu foto reciente?</summary><p>Volvé a abrir el álbum y buscá en Recientes o Cámara. Si no aparece, podés buscarla en Archivos o usar la cámara de arriba. Revisá también que el navegador tenga permiso para ver esa foto.</p><button type="button" data-pick-document="files">Buscar en archivos</button></details><p class="hc290PhotoStatus" role="status" aria-live="polite"></p></fieldset>';
   };
-  const el=dialog('Registro de paciente','<p>Creá tu cuenta para consultar turnos y resultados. Las fotos del DNI se guardan de forma privada en tus datos personales.</p><form id="hc289Signup" class="hc289Form" novalidate><h3 class="hc289Full hc290Step">1. Tu acceso</h3><label>Correo electrónico o nombre de usuario<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="100" required aria-describedby="hc290UsernameHelp hc290UsernameStatus"><small id="hc290UsernameHelp">Lo vas a usar para iniciar sesión.</small><span id="hc290UsernameStatus" role="status"></span></label><label>Contraseña<input name="password" type="password" minlength="10" maxlength="200" autocomplete="new-password" required><small>Usá 10 caracteres o más.</small></label><h3 class="hc289Full hc290Step">2. Fotos del DNI</h3>'+photoPanel('front','Frente del DNI')+photoPanel('back','Dorso del DNI')+'<div class="hc289Full"><button type="button" id="hc289Scan" disabled>Leer datos del DNI</button><progress id="hc290OCRProgress" max="100" value="0" hidden aria-label="Progreso de lectura del DNI"></progress><p id="hc289OCRStatus" role="status" aria-live="polite">Agregá las fotos. Intentaremos completar tus datos automáticamente.</p><p class="hc290PhotoHint">Revisá lo que se leyó. Si falta algún dato, podés escribirlo abajo.</p></div><h3 class="hc289Full hc290Step">3. Revisá tus datos</h3><label class="hc289Full">Nombre completo<input name="name" autocomplete="name" maxlength="150" required></label><label>DNI<input name="dni" inputmode="numeric" autocomplete="off" pattern="[0-9]{6,9}" maxlength="9" required></label><label>Fecha de nacimiento<input name="dob" type="date" min="1900-01-01" max="'+new Date().toISOString().slice(0,10)+'" required></label><label class="hc289Full">Institución<select name="institutionId"><option value="">Elegir después</option></select><small>También podés elegirla más adelante.</small></label><label class="hc289Full hc289Check"><input name="confirmedData" type="checkbox" required>Revisé mis datos y autorizo el uso de las fotos del DNI para verificar mi identidad y vincular mi ficha en la institución que elija.</label><button class="hc289Primary hc289Full" type="submit">Crear cuenta</button><p id="hc289SignupStatus" class="hc289Full" role="status" aria-live="polite"></p><button type="button" id="hc290ExistingLogin" class="hc289Full">Ya tengo cuenta · Iniciar sesión</button></form>');
+  const el=dialog('Registro de paciente','<p>Creá tu cuenta para consultar turnos y resultados. Las fotos del DNI se guardan de forma privada en tus datos personales.</p><form id="hc289Signup" class="hc289Form" novalidate><h3 class="hc289Full hc290Step">1. Tu acceso</h3><label>Correo electrónico<input type="email" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="100" required aria-describedby="hc290UsernameHelp hc290UsernameStatus"><small id="hc290UsernameHelp">Lo vas a usar para iniciar sesión.</small><span id="hc290UsernameStatus" role="status"></span></label><label>Contraseña<input name="password" type="password" minlength="10" maxlength="200" autocomplete="new-password" required><small>Usá 10 caracteres o más.</small></label><h3 class="hc289Full hc290Step">2. Fotos del DNI</h3>'+photoPanel('front','Frente del DNI')+photoPanel('back','Dorso del DNI')+'<div class="hc289Full"><button type="button" id="hc289Scan" disabled>Leer datos del DNI</button><progress id="hc290OCRProgress" max="100" value="0" hidden aria-label="Progreso de lectura del DNI"></progress><p id="hc289OCRStatus" role="status" aria-live="polite">Agregá las fotos. Intentaremos completar tus datos automáticamente.</p><p class="hc290PhotoHint">Revisá lo que se leyó. Si falta algún dato, podés escribirlo abajo.</p></div><h3 class="hc289Full hc290Step">3. Revisá tus datos</h3><label class="hc289Full">Nombre completo<input name="name" autocomplete="name" maxlength="150" required></label><label>DNI<input name="dni" inputmode="numeric" autocomplete="off" pattern="[0-9]{6,9}" maxlength="9" required></label><label>Fecha de nacimiento<input name="dob" type="date" min="1900-01-01" max="'+new Date().toISOString().slice(0,10)+'" required></label><label class="hc289Full">Institución<select name="institutionId"><option value="">Elegir después</option></select><small>También podés elegirla más adelante.</small></label><label class="hc289Full hc289Check"><input name="confirmedData" type="checkbox" required>Revisé mis datos y autorizo el uso de las fotos del DNI para verificar mi identidad y vincular mi ficha en la institución que elija.</label><button class="hc289Primary hc289Full" type="submit">Crear cuenta</button><p id="hc289SignupStatus" class="hc289Full" role="status" aria-live="polite"></p><button type="button" id="hc290ExistingLogin" class="hc289Full">Ya tengo cuenta · Iniciar sesión</button></form>');
   el.classList.add('hc290Registration');
   const form=el.querySelector('form'),status=el.querySelector('#hc289SignupStatus'),ocrStatus=el.querySelector('#hc289OCRStatus'),scanButton=el.querySelector('#hc289Scan'),progress=el.querySelector('#hc290OCRProgress');
   form.querySelectorAll('button').forEach(b=>b.dataset.hc289Icon='text');
@@ -50814,7 +50838,7 @@ async function signup(){
   form.onsubmit=async event=>{
     event.preventDefault();if(saving)return;
     if(photoBusy.front||photoBusy.back){status.textContent='Esperá a que termine de cargar la foto antes de crear tu cuenta.';return;}
-    const user=form.elements.username;user.value=user.value.trim().toLowerCase();user.setCustomValidity(registrationUsername(user.value)?'':'Escribí un correo válido o un usuario de 3 a 100 caracteres, sin espacios.');
+    const user=form.elements.username;user.value=user.value.trim().toLowerCase();user.setCustomValidity(registrationUsername(user.value)?'':'Escribí un correo electrónico válido.');
     if(!registration.validateAll()){status.textContent='Revisá los campos señalados antes de continuar.';return;}
     for(const side of ['front','back'])if(!photos[side]){status.textContent='Agregá la foto del '+(side==='front'?'frente':'dorso')+' del DNI para crear tu cuenta.';registration.show(1);el.querySelector('[data-document-side="'+side+'"] .hc290Choose').scrollIntoView({block:'center',behavior:'smooth'});return;}
     const values=Object.fromEntries(new FormData(form)),snapshot={...photos},credentials={username:user.value,password:form.elements.password.value};values.username=credentials.username;values.password=credentials.password;values.confirmedData=form.elements.confirmedData.checked;
@@ -50822,6 +50846,7 @@ async function signup(){
     try{
       const documents={};for(const side of ['front','back']){const canvas=await identityCanvas(snapshot[side].file,false,snapshot[side].ocrRotation);documents[side]={name:'dni-'+(side==='front'?'frente':'dorso')+'.jpg',data:canvas.toDataURL('image/jpeg',.9)};canvas.width=canvas.height=1;}
       values.document=documents.front;values.documentBack=documents.back;
+      values.emailProof=await window.hc323VerifyEmail(credentials.username,'register');
       await api('register',values);created=true;form.elements.password.value='';status.textContent='Cuenta creada. Abriendo tu portal…';
       try{const auth=await window.hc230AuthRequest('authenticateUser',credentials);if(auth.user?.role!=='cliente')throw Error('Iniciá sesión para continuar.');el.remove();dispose();await window.hc289EnterClient(auth);window.hc289Toast('Tu cuenta está lista. Las fotos del DNI están en Datos personales.');}
       catch{el.querySelector('h2').textContent='Cuenta creada';form.innerHTML='<p class="hc289Full">Tu cuenta se creó correctamente. Iniciá sesión con <strong>'+E(credentials.username)+'</strong> para abrir tu portal.</p><button type="button" id="hc290CreatedLogin" class="hc289Primary hc289Full">Iniciar sesión</button>';el.querySelector('#hc290CreatedLogin').onclick=()=>{el.remove();dispose();const field=q('#loginUser');if(field)field.value=credentials.username;q('#loginPass')?.focus();};}
@@ -51186,8 +51211,8 @@ function mountProviderHours(form){
 async function providerAgenda(privatePractice=false){
  const captured=scope(),el=dialog('Mi agenda para el Portal','<p id="hc289AgendaStatus" role="status">Cargando…</p><div id="hc289AgendaSettings"></div><div id="hc289AgendaCalendar"></div><h3>Reservas de clientes</h3><div id="hc289AgendaBookings"></div>');
  try{const [a,b]=await Promise.all([api('providerSettings'),api('listBookings')]);if(!el.isConnected||scope()!==captured)return;let provider=a.providers.find(p=>p.private_practice===privatePractice),weekly=(!privatePractice&&stamp(a.weekly?.updatedAt)>stamp(provider?.weekly?.updatedAt)?a.weekly:provider?.weekly)||a.weekly||{days:{}};q('#hc289AgendaStatus').textContent='';
- q('#hc289AgendaSettings').innerHTML='<div class="hc289Slots"><button id="hc289InstitutionAgenda" aria-pressed="'+!privatePractice+'">Institución</button><button id="hc289PrivateAgenda" aria-pressed="'+privatePractice+'">Consultorio particular</button></div><details '+(!provider?'open':'')+'><summary>Publicación y horarios disponibles</summary><form id="hc289ProviderForm" class="hc289Form"><label>Especialidad<input name="specialty" value="'+E(provider?.specialty||getCurrentUser?.()?.specialty)+'" required></label><label>Dirección de atención<input name="address" value="'+E(provider?.address)+'" '+(privatePractice?'required':'')+'></label><label class="hc289Full">Presentación<textarea name="description">'+E(provider?.description)+'</textarea></label>'+check('telemedicine','Ofrezco Telemedicina',provider?.telemedicine)+check('public_visible','Publicar mi perfil y agenda para clientes',provider?.public_visible)+'<section class="hc289Full" data-hc318-provider-hours><h3>Horarios mensuales</h3><div data-hc318-hours-calendar></div><p data-hc318-hours-day aria-live="polite"></p>'+HC_WEEKDAYS.map(d=>{const row=weekly.days?.[d.n]||{};return '<div class="hc289Row" data-weekday="'+d.n+'"><label class="hc289Check"><input type="checkbox" data-active '+(row.active?'checked':'')+'>'+d.label+'</label><label>Desde<input type="time" data-start value="'+E(row.start||'08:00')+'"></label><label>Hasta<input type="time" data-end value="'+E(row.end||'12:00')+'"></label><label>Minutos<select data-minutes>'+[10,15,20,30,40,60].map(m=>'<option '+(Number(row.minutes||30)===m?'selected':'')+'>'+m+'</option>').join('')+'</select></label></div>';}).join('')+'</section>'+check('consent','Autorizo publicar estos datos profesionales y su disponibilidad')+'<button type="submit">Guardar agenda</button></form></details><p class="hc289Notice">Se combinan reservas del portal, bloqueos y turnos registrados en Hospitalito, incluso entre tus instituciones. Los turneros externos todavía no están conectados.</p>';
- q('#hc289InstitutionAgenda').onclick=()=>providerAgenda(false);q('#hc289PrivateAgenda').onclick=()=>providerAgenda(true);const form=q('#hc289ProviderForm');mountProviderHours(form);form.onsubmit=e=>{e.preventDefault();action(e.submitter,async()=>{if(scope()!==captured)throw Error('Cambió la institución.');const days={};form.querySelectorAll('[data-weekday]').forEach(row=>days[row.dataset.weekday]={active:row.querySelector('[data-active]').checked,start:row.querySelector('[data-start]').value,end:row.querySelector('[data-end]').value,minutes:Number(row.querySelector('[data-minutes]').value)});const j=await api('saveProvider',{provider:{specialty:form.elements.specialty.value,address:form.elements.address.value,description:form.elements.description.value,public_visible:form.elements.public_visible.checked,telemedicine:form.elements.telemedicine.checked,private_practice:privatePractice,weekly:{days}},consentPublish:form.elements.consent.checked});provider=j.provider;window.hc289Toast('Agenda guardada. La institución debe publicar su dirección para aparecer en el Portal.');await draw();},q('#hc289AgendaStatus'));};
+ q('#hc289AgendaSettings').innerHTML='<details '+(!provider?'open':'')+'><summary>Publicación y horarios disponibles</summary><form id="hc289ProviderForm" class="hc289Form"><label>Especialidad<input name="specialty" value="'+E(provider?.specialty||getCurrentUser?.()?.specialty)+'" required></label><label>Dirección de atención<input name="address" value="'+E(provider?.address)+'" '+(privatePractice?'required':'')+'></label><label class="hc289Full">Presentación<textarea name="description">'+E(provider?.description)+'</textarea></label>'+check('telemedicine','Ofrezco Telemedicina',provider?.telemedicine)+check('public_visible','Publicar mi perfil y agenda para clientes',provider?.public_visible)+'<section class="hc289Full" data-hc318-provider-hours><h3>Horarios mensuales</h3><div data-hc318-hours-calendar></div><p data-hc318-hours-day aria-live="polite"></p>'+HC_WEEKDAYS.map(d=>{const row=weekly.days?.[d.n]||{};return '<div class="hc289Row" data-weekday="'+d.n+'"><label class="hc289Check"><input type="checkbox" data-active '+(row.active?'checked':'')+'>'+d.label+'</label><label>Desde<input type="time" data-start value="'+E(row.start||'08:00')+'"></label><label>Hasta<input type="time" data-end value="'+E(row.end||'12:00')+'"></label><label>Minutos<select data-minutes>'+[10,15,20,30,40,60].map(m=>'<option '+(Number(row.minutes||30)===m?'selected':'')+'>'+m+'</option>').join('')+'</select></label></div>';}).join('')+'</section>'+check('consent','Autorizo publicar estos datos profesionales y su disponibilidad')+'<button type="submit">Guardar agenda</button></form></details><p class="hc289Notice">Se combinan reservas del portal, bloqueos y turnos registrados en Hospitalito, incluso entre tus instituciones. Los turneros externos todavía no están conectados.</p>';
+ const form=q('#hc289ProviderForm');mountProviderHours(form);form.onsubmit=e=>{e.preventDefault();action(e.submitter,async()=>{if(scope()!==captured)throw Error('Cambió la institución.');const days={};form.querySelectorAll('[data-weekday]').forEach(row=>days[row.dataset.weekday]={active:row.querySelector('[data-active]').checked,start:row.querySelector('[data-start]').value,end:row.querySelector('[data-end]').value,minutes:Number(row.querySelector('[data-minutes]').value)});const j=await api('saveProvider',{provider:{specialty:form.elements.specialty.value,address:form.elements.address.value,description:form.elements.description.value,public_visible:form.elements.public_visible.checked,telemedicine:form.elements.telemedicine.checked,private_practice:privatePractice,weekly:{days}},consentPublish:form.elements.consent.checked});provider=j.provider;window.hc289Toast('Agenda guardada. La institución debe publicar su dirección para aparecer en el Portal.');await draw();},q('#hc289AgendaStatus'));};
  async function draw(){if(!provider){q('#hc289AgendaCalendar').innerHTML='<p>Guardá tu agenda para administrar los bloqueos.</p>';return;}const [c,bl]=await Promise.all([api('calendar',{providerId:provider.id,month:monthKey(agendaMonth)}),api('providerBlocks',{providerId:provider.id})]);if(!el.isConnected)return;q('#hc289AgendaCalendar').innerHTML='<div class="hc289MonthNav"><button data-agenda-month="-1">‹</button><button type="button" data-agenda-month-picker aria-label="Elegir mes y año">'+E(agendaMonth.toLocaleDateString('es-AR',{month:'long',year:'numeric'}))+'</button><button data-agenda-month="1">›</button></div>'+window.hc289CalendarHTML(agendaMonth,'provider',c.days)+'<p>Elegí un día para bloquearlo o indicar horas no disponibles.</p><div id="hc289BlockEditor"></div><h3>Bloqueos manuales</h3>'+bl.blocks.map(b=>'<div class="hc289Row"><div>'+E(window.HC313.dateTime(b.starts_at,{timeZone:window.HC313.argentina}))+' — '+E(window.HC313.dateTime(b.ends_at,{timeZone:window.HC313.argentina}))+'<p>'+E(b.note)+'</p></div><button data-unblock="'+E(b.id)+'">Quitar bloqueo</button></div>').join('');q('#hc289AgendaCalendar [data-agenda-month-picker]').onclick=event=>window.HC320Month.open(event.currentTarget,agendaMonth,date=>{agendaMonth=date;draw().catch(e=>q('#hc289AgendaStatus').textContent=e.message);});q('#hc289AgendaCalendar').querySelectorAll('[data-agenda-month]').forEach(b=>b.onclick=()=>{agendaMonth=new Date(agendaMonth.getFullYear(),agendaMonth.getMonth()+Number(b.dataset.agendaMonth),1);draw().catch(e=>q('#hc289AgendaStatus').textContent=e.message);});q('#hc289AgendaCalendar').querySelectorAll('[data-289-day]').forEach(b=>{if(bl.blocks.some(x=>x.starts_at.slice(0,10)<=b.dataset['289Day']&&x.ends_at.slice(0,10)>=b.dataset['289Day']))b.classList.add('hc289Blocked');b.onclick=()=>{const day=b.dataset['289Day'];q('#hc289BlockEditor').innerHTML='<form class="hc289Form"><h4 class="hc289Full">No disponible · '+E(window.HC313.date(day))+'</h4><label>Desde<input name="start" type="datetime-local" value="'+day+'T00:00" required></label><label>Hasta<input name="end" type="datetime-local" value="'+day+'T23:59" required></label><label class="hc289Full">Motivo<input name="note" maxlength="500"></label><button type="submit">Bloquear horario</button></form>';q('#hc289BlockEditor form').onsubmit=e=>{e.preventDefault();action(e.submitter,async()=>{await api('saveBlock',{providerId:provider.id,start:e.target.elements.start.value+':00-03:00',end:e.target.elements.end.value+':00-03:00',note:e.target.elements.note.value});await draw();},q('#hc289AgendaStatus'));};};});q('#hc289AgendaCalendar').querySelectorAll('[data-unblock]').forEach(b=>b.onclick=()=>action(b,async()=>{await api('removeBlock',{id:b.dataset.unblock});await draw();},q('#hc289AgendaStatus')));}
  q('#hc289AgendaBookings').innerHTML=b.bookings.map(b=>'<article class="hc289Row"><div><b>'+E(b.client?.legal_name||b.username)+'</b><p>'+E(window.HC313.dateTime(b.starts_at,{timeZone:window.HC313.argentina}))+' · '+E(b.status)+'</p><p>'+E(b.reason)+'</p></div>'+(['pending','confirmed'].includes(b.status)?'<button data-booking-id="'+E(b.id)+'" data-state="confirmed">Confirmar</button><button data-booking-id="'+E(b.id)+'" data-state="attended">Atendido</button><button data-booking-id="'+E(b.id)+'" data-state="cancelled">Cancelar</button>':'')+'</article>').join('')||'<p>No hay reservas todavía.</p>';q('#hc289AgendaBookings').querySelectorAll('[data-booking-id]').forEach(b=>b.onclick=()=>action(b,async()=>{await api('bookingStatus',{id:b.dataset.bookingId,status:b.dataset.state});await providerAgenda(privatePractice);},q('#hc289AgendaStatus')));await draw();
  }catch(e){if(el.isConnected)q('#hc289AgendaStatus').textContent=e.message;}
@@ -51197,7 +51222,8 @@ window.hc289StaffDecorate=()=>{
  const allowed=['medico','bioquimico','microbiologo','imagenologo'],right=q('.hc321MainActions');
  if(right&&allowed.includes(role())&&!q('#hc289OutpatientTop')){const b=document.createElement('button');b.id='hc289OutpatientTop';b.textContent='Ambulatorios';b.className='btn small';b.onclick=outpatient;right.insertBefore(b,q('#btnLogout'));}
  if(q('#hc289OutpatientTop'))q('#hc289OutpatientTop').hidden=!allowed.includes(role());
- if(['admin','superadmin'].includes(role())&&!q('#hc289ManagePortal')){const root=q('#adminApp .topbar .right')||right||q('#adminPanel');if(root){const b=document.createElement('button');b.id='hc289ManagePortal';b.className='btn';b.textContent='Portal · clientes';b.onclick=()=>adminPortal();root.append(b);}}
+ if(q('#hc289ManagePortal'))q('#hc289ManagePortal').hidden=role()!=='superadmin';
+ if(role()==='superadmin'&&!q('#hc289ManagePortal')){const root=q('#adminApp .topbar .right')||right||q('#adminPanel');if(root){const b=document.createElement('button');b.id='hc289ManagePortal';b.className='btn';b.textContent='Portal pacientes';b.onclick=()=>adminPortal();root.append(b);}}
  const profile=q('#hcSettingsContent:has([data-hc314-profile-page])');if(profile&&['medico','enfermero','bioquimico','microbiologo','imagenologo','kinesiologo','nutricionista','hemoterapia'].includes(role())&&!q('#hc289ProfileAgenda')){const button=document.createElement('button');button.id='hc289ProfileAgenda';button.className='hcSettingsBtn';button.textContent='Mi agenda y reservas';button.onclick=()=>{window.hcSettingsClose?.();providerAgenda();};profile.querySelector('.hcSettingsActions')?.append(button);}
  const consult=q('#medConsult');if(consult&&['medico','enfermero','bioquimico','microbiologo','imagenologo','kinesiologo','nutricionista','hemoterapia'].includes(role())&&!consult.querySelector('[data-hc289-agenda]')){const section=document.createElement('section');section.className='hc289Panel';section.innerHTML='<h3>Agenda para clientes del Portal</h3><p>Publicá tus horarios y bloqueá días u horas no disponibles. Revisá las reservas de clientes.</p><button data-hc289-agenda>Mi agenda y reservas</button>';section.querySelector('button').onclick=()=>providerAgenda();consult.prepend(section);}
 };window.hc289AdminPortal=adminPortal;window.hc289Outpatient=outpatient;window.hc289ProviderAgenda=providerAgenda;
@@ -51379,7 +51405,7 @@ async function documents(root,id,visit){const j=await api('documents',{visitId:i
 window.hc292Documents=documents;
 function template(j){const el=dialog('Preparar documento','<p>Prepará el texto, imprimilo para completar la firma o incorporalo a tu sistema de firma autorizado. Luego adjuntá el PDF firmado en la consulta.</p><form class="hc289Form"><label>Plantilla<select name="kind"><option>Informe profesional</option><option>Receta médica</option><option>Certificado médico</option><option>Valoración prequirúrgica</option></select></label><label class="hc289Full">Contenido<textarea name="body" rows="12" required></textarea></label><button type="submit">Vista para imprimir o guardar como PDF</button></form>');const f=el.querySelector('form');if(j.role!=='medico')f.elements.kind.innerHTML='<option>Informe profesional</option>';const templates={'Informe profesional':'Motivo de consulta:\nEvaluación:\nConducta e indicaciones:\nSeguimiento:', 'Receta médica':'Medicamento (nombre genérico):\nConcentración y forma farmacéutica:\nDosis y vía:\nFrecuencia y duración:\nCantidad y observaciones:', 'Certificado médico':'Se deja constancia de:\nFecha y alcance del certificado:\nObservaciones:', 'Valoración prequirúrgica':'Cirugía / procedimiento previsto:\nAntecedentes y medicación:\nExamen físico:\nECG y estudios complementarios:\nEvaluación del riesgo:\nConclusión e indicaciones:'};f.elements.body.value=templates[f.elements.kind.value];f.elements.kind.onchange=()=>f.elements.body.value=templates[f.elements.kind.value];f.onsubmit=e=>{e.preventDefault();const w=window.open('about:blank','_blank');if(!w)return window.hc289Toast('Permití abrir la vista de impresión');w.opener=null;w.document.write('<!doctype html><html lang="es-AR"><meta charset="utf-8"><title>Documento para revisión y firma</title><style>body{font:16px Arial;max-width:760px;margin:40px auto;padding:24px}pre{white-space:pre-wrap;font:inherit;line-height:1.6}.draft{border:1px solid #777;padding:12px}@media print{button{display:none}}</style><h1>'+E(f.elements.kind.value)+'</h1><p>Paciente: '+E(j.patient?.legal_name||'')+' · DNI '+E(j.patient?.dni||'')+'</p><p>Fecha: '+E(window.HC313.date(dateKey()))+'</p><pre>'+E(f.elements.body.value)+'</pre><p>Profesional: '+E(window.hc297CurrentProfessionalName?.()||session?.name||'')+'</p><p>Firma y matrícula: _______________________________</p><p class="draft">Borrador para revisión y firma. Este archivo no incorpora firma electrónica ni digital.</p><button onclick="window.print()">Imprimir / guardar como PDF</button></html>');w.document.close();};}
 window.hc292Admin=async function(){const el=dialog('Hospitalito · Telemedicina y cobros','<p id="hc292AdminStatus" role="status">Cargando…</p><div id="hc292AdminBody"></div>');try{const j=await api('adminSettings');if(!el.isConnected)return;const s=j.settings;q('#hc292AdminStatus').textContent=j.credentialsReady?'Pasarela configurada en el servidor.':'Falta configurar la aplicación Marketplace de Mercado Pago y sus credenciales en el servidor. No se realizan cobros.';q('#hc292AdminBody').innerHTML='<form class="hc289Form"><label>Comisión Hospitalito sobre el total (%)<input name="percent" type="number" min="0.01" max="99.99" step="0.01" value="'+E(s.commission_bps==null?'':s.commission_bps/100)+'" required></label><label>Anticipo para reservar Consultorio Privado (%)<input name="officeDeposit" type="number" min="0.01" max="99.99" step="0.01" value="'+E(s.office_deposit_bps==null?'':s.office_deposit_bps/100)+'" placeholder="A definir por Hospitalito" required></label><label class="hc289Full">Condiciones de cancelación y reintegros<textarea name="policy" rows="5" required>'+E(s.cancellation_policy)+'</textarea></label><label class="hc289Check hc289Full"><input name="enabled" type="checkbox" '+(s.enabled?'checked':'')+'>Habilitar cobros reales con la cuenta configurada</label><p class="hc289Notice">Telemedicina: pago total antes de la consulta y reparto por comisión. Consultorio Privado: anticipo al reservar y saldo al iniciar la atención; ambos se acreditan en Hospitalito. El anticipo forma parte del precio y es independiente de la comisión. Los honorarios del profesional quedan registrados para su liquidación.</p><button type="submit">Guardar configuración</button></form><h3>Calidad de videollamada</h3><p>'+E(j.relayConfigured?'Relevo TURN configurado.':'Falta configurar el relevo TURN para redes que impiden una conexión directa.')+'</p><h3>Reintegros por revisar</h3>'+j.refunds.map(r=>'<article class="hc289Panel">'+E(r.reason)+' · '+money(r.hc_tele_payments?.amount_cents)+'<p>Pago: '+E(r.hc_tele_payments?.payment_id||'Ver revisión de pagos')+'</p><p>Gestioná el reintegro desde Mercado Pago y comprobá su estado antes de informar al paciente.</p></article>').join('')+'<h3>Pagos duplicados o fuera de reserva</h3>'+j.paymentReviews.map(r=>'<p>'+E(r.payment_id)+' · '+E(r.review_reason)+'</p>').join('');el.querySelector('form').onsubmit=e=>{e.preventDefault();const f=e.target;run(e.submitter,async()=>{await api('saveAdminSettings',{revision:s.revision,settings:{commission_bps:Math.round(Number(f.elements.percent.value)*100),office_deposit_bps:Math.round(Number(f.elements.officeDeposit.value)*100),cancellation_policy:f.elements.policy.value,enabled:f.elements.enabled.checked}});await window.hc292Admin();},q('#hc292AdminStatus'));};}catch(e){if(el.isConnected)q('#hc292AdminStatus').textContent=e.message;}};
-let decorating=false;function decorate(){if(decorating)return;decorating=true;try{const professional=session&&roles[session.role]&&!window.hc289ClientSession;const shift=q('#hc229ShiftServices');if(shift&&professional&&!q('#hc292ShiftService')){const b=document.createElement('button');b.id='hc292ShiftService';b.type='button';b.className='hcSettingsBtn';b.textContent='Telemedicina de esta institución';b.onclick=()=>window.hc297InstitutionTele();shift.parentElement.append(b);}const right=q('.hc321MainActions');if(right&&professional&&!q('#hc292ProTop')){const b=document.createElement('button');b.id='hc292ProTop';b.className='btn';b.textContent='Telemedicina institucional';b.onclick=()=>window.hc297InstitutionTele();right.insertBefore(b,q('#btnLogout'));}if(q('#hc292ProTop'))q('#hc292ProTop').hidden=!professional;if(session?.role==='superadmin'&&!q('#hc292AdminTop')){const parent=q('#adminApp .topbar .right')||right;if(parent){const b=document.createElement('button');b.id='hc292AdminTop';b.className='btn';b.textContent='Telemedicina · cobros';b.onclick=()=>window.hc292Admin();parent.append(b);}}}finally{decorating=false;}}
+let decorating=false;function decorate(){if(decorating)return;decorating=true;try{const professional=session&&roles[session.role]&&!window.hc289ClientSession;const shift=q('#hc229ShiftServices');if(shift&&professional&&!q('#hc292ShiftService')){const b=document.createElement('button');b.id='hc292ShiftService';b.type='button';b.className='hcSettingsBtn';b.textContent='Telemedicina de esta institución';b.onclick=()=>window.hc297InstitutionTele();shift.parentElement.append(b);}const right=q('.hc321MainActions');if(right&&professional&&!q('#hc292ProTop')){const b=document.createElement('button');b.id='hc292ProTop';b.className='btn';b.textContent='Telemedicina institucional';b.onclick=()=>window.hc297InstitutionTele();right.insertBefore(b,q('#btnLogout'));}if(q('#hc292ProTop'))q('#hc292ProTop').hidden=!professional;if(q('#hc292AdminTop'))q('#hc292AdminTop').hidden=session?.role!=='superadmin';if(session?.role==='superadmin'&&!q('#hc292AdminTop')){const parent=q('#adminApp .topbar .right')||right;if(parent){const b=document.createElement('button');b.id='hc292AdminTop';b.className='btn';b.textContent='Telemedicina · cobros';b.onclick=()=>window.hc292Admin();parent.append(b);}}}finally{decorating=false;}}
 let queued=false;new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;decorate();});}}).observe(document.body,{childList:true,subtree:true});decorate();
 })();
 
@@ -52078,7 +52104,7 @@ window.hc306SaveScale=(pid,tool,values,result)=>{
 };
 window.hc306RenderScaleHistory=()=>{
  const root=q('#medScales');if(!root)return;let box=q('#hc306ScaleHistory');if(!box){box=document.createElement('section');box.id='hc306ScaleHistory';box.className='hc306ScaleHistory';root.append(box);}
- const rows=selectedPatientId?scaleRecords(selectedPatientId):[],html='<h3>Escalas guardadas de este paciente</h3>'+(!selectedPatientId?'<p>Seleccioná un paciente para guardar y consultar sus escalas.</p>':rows.length?rows.map(r=>'<article><b>'+esc(r.title)+'</b> · '+esc(dmyhmFromISODateTime(r.createdAt))+' · '+esc(r.createdByName||r.createdBy)+'<details><summary>Ver resultado guardado</summary><pre>'+esc(r.text)+'</pre></details></article>').join(''):'<p>Todavía no hay escalas guardadas. Calculá una y pulsá Guardar en este paciente.</p>');
+ const rows=selectedPatientId?scaleRecords(selectedPatientId):[],html='<h3>Escalas guardadas de este paciente</h3>'+(!selectedPatientId?'<p>Seleccioná un paciente para guardar y consultar sus escalas.</p>':rows.length?rows.map(r=>'<article><b>'+esc(r.title)+'</b> · '+esc(dmyhmFromISODateTime(r.createdAt))+' · '+esc(r.createdByName||r.createdBy)+'<details><summary>Ver resultado guardado</summary><pre>'+esc(r.text)+'</pre></details></article>').join(''):'<p>Todavía no hay escalas guardadas. Calculá una para agregarla a la lista.</p>');
  if(box.hcHistoryContent!==html){box.innerHTML=html;box.hcHistoryContent=html;}
 };
 window.hc306ChooseScales=pid=>{
@@ -52827,7 +52853,7 @@ body :is(#hc289Portal,#hc289Dialog) .hc289Slots button[aria-pressed=true] {
     button.innerHTML = src ? '<img alt="" src="'+src+'">' : window.hc289Icon('user');
   }
   function portalMarkup(user) {
-    return '<header><button type="button" data-hc310-home aria-label="Volver al calendario">Hospitalito <small>v322</small></button>'+
+    return '<header><button type="button" data-hc310-home aria-label="Volver al calendario">Hospitalito <small>v323</small></button>'+
       '<span class="hc289PortalWho">'+E(user.name)+'</span><div class="hc314AccountActions"><button id="hc289PortalAccount" type="button" aria-haspopup="menu">Perfil</button><button id="hc314AccountMenuTrigger" type="button" class="hc314Ghost hc312IconOnly" aria-haspopup="menu" aria-expanded="false" aria-label="Opciones de cuenta" title="Opciones de cuenta">'+window.hc289Icon('down')+'</button></div></header>'+
       '<div class="hc289PortalLayout hc310Layout"><aside id="hc289Registry" class="hc289Registry">'+
       '<nav class="hc310SideNav" aria-label="Portal del paciente">'+
@@ -54811,6 +54837,10 @@ const tagNames=new Map([
  ['BR','br'],['DIV','div'],['P','div'],['OL','ol'],['UL','ul'],['LI','li'],['FONT','span'],['SPAN','span']
 ]);
 const excluded='[data-hc320-plain],#hcsDiagnosticsText,#hcBackendRaw,#accSignature,.hc320Dialog';
+function hc323TextColour(value){
+ const map={'#d63333':'red','rgb(214, 51, 51)':'red','#168040':'green','rgb(22, 128, 64)':'green','#1762b8':'blue','rgb(23, 98, 184)':'blue','#853bbe':'purple','rgb(133, 59, 190)':'purple','#a85b00':'ochre','rgb(168, 91, 0)':'ochre'};
+ return ['red','green','blue','purple','ochre'].includes(value)?value:map[String(value||'').toLowerCase()]||'';
+}
 function safeTree(source,doc){
  const out=doc.createDocumentFragment();
  function visit(from,to){
@@ -54821,11 +54851,13 @@ function safeTree(source,doc){
      if(!name){visit(child,to);continue;}
      const element=doc.createElement(name);
      if(name==='span'){
+       const colour=hc323TextColour(child.dataset.hc323Colour||child.style.color||child.getAttribute('color'));
+       if(colour)element.dataset.hc323Colour=colour;
        const size=child.getAttribute('size');
        const font=/^(12|14|16|18|24|32)px$/.test(child.style.fontSize)?child.style.fontSize:
          ({2:'12px',3:'14px',4:'18px',5:'24px',6:'32px'})[size];
        if(font)element.style.fontSize=font;
-       else{visit(child,to);continue;}
+       else if(!colour){visit(child,to);continue;}
      }
      visit(child,element);
      to.append(element);
@@ -54892,7 +54924,7 @@ function print(html){
  hydrate(doc.body);
  window.HC320UI.decorateButtons(doc.body);
  const style=doc.createElement('style');
- style.textContent='.hc320RichOutput{white-space:pre-wrap}.hc320RichOutput ol,.hc320RichOutput ul{margin-block:0}.hc320IconButton svg{width:18px;height:18px}';
+ style.textContent='.hc320RichOutput{white-space:pre-wrap}.hc320RichOutput ol,.hc320RichOutput ul{margin-block:0}[data-hc323-colour=red]{color:#a51f21}[data-hc323-colour=green]{color:#126536}[data-hc323-colour=blue]{color:#124e93}[data-hc323-colour=purple]{color:#682693}[data-hc323-colour=ochre]{color:#774400}.hc320IconButton svg{width:18px;height:18px}';
  doc.head.append(style);
  return '<!doctype html>\n'+doc.documentElement.outerHTML;
 }
@@ -54909,6 +54941,7 @@ function mount(textarea){
  '<button type="button" data-command="underline" title="Subrayado" aria-label="Subrayado"><u>U</u></button>'+
  '<button type="button" data-command="strikeThrough" title="Tachado" aria-label="Tachado"><s>T</s></button>'+
  '<select aria-label="Tamaño del texto" title="Tamaño del texto"><option value="">Tamaño</option><option value="2">12</option><option value="3">14</option><option value="4">18</option><option value="5">24</option><option value="6">32</option></select>'+
+ '<select data-hc323-colours aria-label="Color del texto" title="Color del texto"><option value="">Color</option><option value="#d63333">Rojo</option><option value="#168040">Verde</option><option value="#1762b8">Azul</option><option value="#853bbe">Violeta</option><option value="#a85b00">Ocre</option></select>'+
  '<button type="button" data-command="insertOrderedList" title="Lista numerada" aria-label="Lista numerada">1. ≡</button>'+
  '<button type="button" data-command="insertUnorderedList" title="Lista con viñetas" aria-label="Lista con viñetas">• ≡</button>'+
  '<button type="button" data-command="removeFormat" title="Quitar formato" aria-label="Quitar formato">Tx</button></div>'+
@@ -54934,7 +54967,7 @@ function mount(textarea){
  function sync(){
    let value=editor.innerText;
    const limit=textarea.maxLength>0?textarea.maxLength:textarea.closest('#hc297Workspace')?12000:Infinity;
-   const formatted=editor.querySelector('b,strong,i,em,u,s,strike,ol,ul,font,span[style]');
+   const formatted=editor.querySelector('b,strong,i,em,u,s,strike,ol,ul,font,span[style],span[data-hc323-colour]');
    if(formatted&&value.trim()){
      const holder=document.createElement('div');
      holder.append(safeTree(editor,document));
@@ -54957,7 +54990,8 @@ function mount(textarea){
      const current=document.getSelection();
      current.removeAllRanges();current.addRange(saved);
    }
-   document.execCommand(key,false,value);
+   if(key==='removeFormat'){const selected=document.getSelection();if(selected&&!selected.isCollapsed)document.execCommand('insertText',false,selected.toString());else document.execCommand(key,false,value);editor.normalize();}
+   else document.execCommand(key,false,value);
    remember();sync();
  };
  for(const event of ['keyup','pointerup','focusout'])editor.addEventListener(event,remember);
@@ -54974,6 +55008,8 @@ function mount(textarea){
    if(button)command(button.dataset.command);
  });
  const size=tools.querySelector('select');
+ const colours=tools.querySelector('[data-hc323-colours]');
+ colours.onchange=()=>{if(colours.value)command('foreColor',colours.value);colours.value='';};
  size.onchange=()=>{if(size.value)command('fontSize',size.value);size.value='';};
  textarea.insertAdjacentElement('afterend',wrapper);
  textarea.classList.add('hc320RichSource');
@@ -55371,14 +55407,14 @@ function compressSignature(file){
   });
 }
 function professionalSignup(){
- const el=dialog('Registro de profesional de la salud','<p>Tu cuenta es personal e independiente de las instituciones. Tu usuario inicial será el CUIL (11 números). Los permisos institucionales se otorgan por separado.</p><form class="hc289Form hc322Form" data-professional-signup><label class="hc289Full">Apellido y nombre<input name="name" autocomplete="name" required maxlength="150"></label><label>DNI<input name="dni" inputmode="numeric" required pattern="[0-9]{6,8}" maxlength="8"></label><label>CUIL<input name="cuil" inputmode="numeric" required placeholder="XX-XXXXXXXX-X" maxlength="13"></label><label>Rol<select name="role" required><option value="">Seleccionar rol</option>'+Object.entries(roles).map(([r,l])=>'<option value="'+r+'">'+E(l)+'</option>').join('')+'</select></label><label>Título profesional<input name="professionalTitle" required maxlength="200"></label><label>Número de matrícula<input name="licenseNumber" required maxlength="160"></label><label>Entidad que otorga la matrícula<input name="licenseIssuer" required maxlength="200"></label><label>Especialidad<input name="specialty" required maxlength="200" placeholder="Ej.: Clínica médica"></label><label>Entidad de consulta de habilitación<input name="verificationEntity" required maxlength="200"></label><label class="hc289Full">Página web oficial de consulta<input type="url" name="verificationWebsite" required maxlength="500" placeholder="https://…"></label><fieldset class="hc289Full"><legend>Sello y firma</legend><p>Elegí una imagen o tomá una foto donde se vean claramente ambos.</p><input name="signatureFile" type="file" accept="image/*"><button type="button" data-remove-photo hidden>Quitar foto</button><img data-sign-preview class="hc322Signature" hidden alt="Vista previa del sello y la firma"><p data-image-status role="status"></p></fieldset><label>Creá tu contraseña<input name="password" type="password" required minlength="10" maxlength="200" autocomplete="new-password"></label><label>Repetí la contraseña<input name="repeat" type="password" required minlength="10" maxlength="200" autocomplete="new-password"></label><label class="hc289Full hc289Check"><input type="checkbox" name="confirmed" required>Declaro que los datos profesionales son propios y correctos. Autorizo su uso para mi cuenta. La declaración no acredita por sí sola la habilitación profesional.</label><button class="hc289Primary hc289Full" type="submit">Crear cuenta profesional</button><p class="hc289Full" data-status role="status"></p></form>');
+ const el=dialog('Registro de profesional de la salud','<p>Tu cuenta es personal e independiente de las instituciones. Usá tu correo electrónico para confirmar el alta e iniciar sesión. Los permisos institucionales se otorgan por separado.</p><form class="hc289Form hc322Form" data-professional-signup><label class="hc289Full">Apellido y nombre<input name="name" autocomplete="name" required maxlength="150"></label><label>DNI<input name="dni" inputmode="numeric" required pattern="[0-9]{6,8}" maxlength="8"></label><label>CUIL<input name="cuil" inputmode="numeric" required placeholder="XX-XXXXXXXX-X" maxlength="13"></label><label>Correo electrónico<input type="email" name="email" autocomplete="email" required maxlength="100"></label><label>Rol<select name="role" required><option value="">Seleccionar rol</option>'+Object.entries(roles).map(([r,l])=>'<option value="'+r+'">'+E(l)+'</option>').join('')+'</select></label><label>Título profesional<input name="professionalTitle" required maxlength="200"></label><label>Número de matrícula<input name="licenseNumber" required maxlength="160"></label><label>Entidad que otorga la matrícula<input name="licenseIssuer" required maxlength="200"></label><label>Especialidad<input name="specialty" required maxlength="200" placeholder="Ej.: Clínica médica"></label><label>Entidad de consulta de habilitación<input name="verificationEntity" required maxlength="200"></label><label class="hc289Full">Página web oficial de consulta<input type="url" name="verificationWebsite" required maxlength="500" placeholder="https://…"></label><fieldset class="hc289Full"><legend>Sello y firma</legend><p>Elegí una imagen o tomá una foto donde se vean claramente ambos.</p><input name="signatureFile" type="file" accept="image/*"><button type="button" data-remove-photo hidden>Quitar foto</button><img data-sign-preview class="hc322Signature" hidden alt="Vista previa del sello y la firma"><p data-image-status role="status"></p></fieldset><label>Creá tu contraseña<input name="password" type="password" required minlength="10" maxlength="200" autocomplete="new-password"></label><label>Repetí la contraseña<input name="repeat" type="password" required minlength="10" maxlength="200" autocomplete="new-password"></label><label class="hc289Full hc289Check"><input type="checkbox" name="confirmed" required>Declaro que los datos profesionales son propios y correctos. Autorizo su uso para mi cuenta. La declaración no acredita por sí sola la habilitación profesional.</label><button class="hc289Primary hc289Full" type="submit">Crear cuenta profesional</button><p class="hc289Full" data-status role="status"></p></form>');
  const f=q('form',el),status=q('[data-status]',el),preview=q('[data-sign-preview]',el),imgStatus=q('[data-image-status]',el);let signature='',job=0;
  const issuer='Consejo de Médicos de la Provincia de Córdoba',site='https://cmpc.org.ar/';
  f.elements.role.onchange=()=>{for(const [key,value] of Object.entries({licenseIssuer:issuer,verificationEntity:issuer,verificationWebsite:site})){const input=f.elements[key];if(f.elements.role.value==='medico'){if(!input.value)input.value=value;}else if(input.value===value)input.value='';}};
  f.elements.signatureFile.onchange=async()=>{const file=f.elements.signatureFile.files?.[0];if(!file)return;const version=++job;signature='';preview.hidden=true;imgStatus.textContent='Preparando imagen…';try{const result=await compressSignature(file);if(version!==job||!el.isConnected)return;signature=result;preview.src=result;preview.hidden=false;q('[data-remove-photo]',el).hidden=false;imgStatus.textContent='Foto lista.';}catch(e){if(version===job)imgStatus.textContent=e.message;}};
  q('[data-remove-photo]',el).onclick=()=>{job++;signature='';f.elements.signatureFile.value='';preview.hidden=true;preview.removeAttribute('src');q('[data-remove-photo]',el).hidden=true;imgStatus.textContent='';};
  f.onsubmit=async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(f)),cuil=data.cuil.replace(/[-\s]/g,'');if(!/^\d{11}$/.test(cuil)||cuil.slice(2,10)!==data.dni.padStart(8,'0')){status.textContent='El DNI debe coincidir con el CUIL.';return;}if(data.password!==data.repeat){status.textContent='Las contraseñas no coinciden.';return;}if(!signature){status.textContent='Agregá la foto del sello y la firma.';return;}if(data.password.includes(cuil)||data.password===data.dni){status.textContent='La contraseña debe ser distinta del CUIL y del DNI.';return;}
-   const button=event.submitter||q('[type=submit]',f);button.disabled=true;status.textContent='Creando tu cuenta…';try{delete data.signatureFile;delete data.repeat;await window.hc230AuthRequest('registerProfessional',{professional:{...data,cuil,confirmed:f.elements.confirmed.checked,signature}});if(!el.isConnected)return;el.remove();q('#loginUser').value=cuil;q('#loginPass').value='';hcLoginMessage('Cuenta creada. Ingresá con tu CUIL y la contraseña que elegiste.','info');q('#loginPass').focus();}catch(e){if(el.isConnected)status.textContent=e.message;}finally{if(button.isConnected)button.disabled=false;}};
+   const button=event.submitter||q('[type=submit]',f);button.disabled=true;status.textContent='Creando tu cuenta…';try{delete data.signatureFile;delete data.repeat;data.email=String(data.email).trim().toLowerCase();const emailProof=await window.hc323VerifyEmail(data.email,'register');await window.hc230AuthRequest('registerProfessional',{professional:{...data,cuil,confirmed:f.elements.confirmed.checked,signature},emailProof});if(!el.isConnected)return;el.remove();q('#loginUser').value=data.email;q('#loginPass').value='';hcLoginMessage('Cuenta creada. Ingresá con tu correo y la contraseña que elegiste.','info');q('#loginPass').focus();}catch(e){if(el.isConnected)status.textContent=e.message;}finally{if(button.isConnected)button.disabled=false;}};
 }
 window.HC322ChooseRegistration=patient=>{
  const el=dialog('Registrarme','<p>Seleccioná cómo vas a utilizar Hospitalito.</p><div class="hc322RegistrationChoices"><button type="button" data-patient>Paciente<br><small>Turnos, estudios y atención</small></button><button type="button" data-professional>Profesional de la salud<br><small>Actividad particular y acceso a instituciones</small></button></div>');
@@ -55391,7 +55427,7 @@ function enhanceProfile(){
  const box=document.createElement('section');box.className='hcSettingsCard hc322Account';box.dataset.hc322Profile='';box.innerHTML='<h3>Registro profesional</h3><p data-profile-status role="status">Cargando datos…</p><dl data-details></dl><form class="hc289Form" data-alias><label>Nombre de usuario para ingresar<input name="alias" maxlength="80" required autocomplete="username"></label><label>Contraseña actual<input name="currentPassword" type="password" autocomplete="current-password" required></label><button class="hcSettingsBtn primary" type="submit">Cambiar usuario</button><p data-alias-status role="status"></p></form>';
  (q('.hcSettingsGrid',page)||page).append(box);
  const current=token(),status=q('[data-profile-status]',box),f=q('form',box);
- request('myProfessionalRegistration').then(j=>{if(!box.isConnected||current!==token())return;const r=j.registration;if(!r){status.textContent='Sin datos de registro.';return;}status.textContent='Datos declarados al registrarte.';const website=safeSite(r.verificationWebsite);q('[data-details]',box).innerHTML=[['DNI',r.dni],['CUIL',r.cuil],['Título',r.professionalTitle],['Matrícula',r.licenseNumber],['Entidad otorgante',r.licenseIssuer],['Especialidad',r.specialty],['Rol',roles[r.role]]].map(([k,v])=>'<dt>'+E(k)+'</dt><dd>'+E(v)+'</dd>').join('')+'<dt>Consultar habilitación</dt><dd>'+(website?'<a href="'+E(website)+'" target="_blank" rel="noopener noreferrer">'+E(r.verificationEntity)+'</a>':E(r.verificationEntity))+'</dd>';f.elements.alias.value=j.loginAlias;const row=q('[data-hc314-row="username"] .hc314Value',page);if(row)row.textContent=j.loginAlias;}).catch(e=>{if(box.isConnected)status.textContent=e.message;});
+ request('myProfessionalRegistration').then(j=>{if(!box.isConnected||current!==token())return;const r=j.registration;if(!r){status.textContent='Sin datos de registro.';return;}status.textContent='Datos declarados al registrarte.';const website=safeSite(r.verificationWebsite);q('[data-details]',box).innerHTML=[['DNI',r.dni],['CUIL',r.cuil],['Título',r.professionalTitle],['Matrícula',r.licenseNumber],['Entidad otorgante',r.licenseIssuer],['Especialidad',r.specialty],['Rol',roles[r.role]]].map(([k,v])=>'<dt>'+E(k)+'</dt><dd>'+E(v)+'</dd>').join('')+'<dt>Consultar habilitación</dt><dd>'+(website?'<a href="'+E(website)+'" target="_blank" rel="noopener noreferrer">'+E(r.verificationEntity)+'</a>':E(r.verificationEntity))+'</dd>';f.elements.alias.value=j.loginAlias;if(j.verifiedEmail){f.hidden=true;const emailRow=document.createElement('p');emailRow.textContent='Correo de acceso: '+j.verifiedEmail;f.before(emailRow);}const row=q('[data-hc314-row="username"] .hc314Value',page);if(row)row.textContent=j.loginAlias;}).catch(e=>{if(box.isConnected)status.textContent=e.message;});
  f.onsubmit=async event=>{event.preventDefault();const b=event.submitter||q('[type=submit]',f),s=q('[data-alias-status]',f);b.disabled=true;try{const result=await request('changeLoginAlias',{alias:f.elements.alias.value,currentPassword:f.elements.currentPassword.value});if(current!==token()||!box.isConnected)return;const next={...actor(),loginAlias:result.loginAlias};saveJSON(LS.globalAuthUser,next);f.elements.currentPassword.value='';f.elements.alias.value=result.loginAlias;const row=q('[data-hc314-row="username"] .hc314Value',page);if(row)row.textContent=result.loginAlias;s.textContent='Usuario actualizado. Usalo en tu próximo inicio de sesión.';}catch(e){s.textContent=e.message;}finally{b.disabled=false;}};
 }
 // Institution admins assign access to an existing professional. Staff creation remains available.
@@ -55449,7 +55485,547 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v322';document.title='Hospitalito · Historia Clínica Digital · v322';
+window.HC_DEMO_VERSION='v323';document.title='Hospitalito · Historia Clínica Digital · v323';
+})();
+
+</script>
+<style id="hc-v323-styles">
+/* Institutional module surfaces and legibility across themes. */
+body #medPanel :is(#medIngreso,#medEvol) {
+  background:var(--hc-theme-surface,var(--hc310-bg,#102439))!important;
+  color:var(--hc-theme-text,var(--hc310-text,#edf7ff))!important;
+}
+body[data-hc-theme] #medPanel :is(#medIngreso,#medEvol) :is(.card,.miniBox,#evoViewer,#evoOpenViewer,#ingresoPrettyWrap,#evoEditorWrap,#hc306EvoAttachments,.hc278MediaPicker,.formSection,.evoSection) {
+  background:var(--hc-theme-surface-2,var(--hc-theme-surface))!important;
+  color:var(--hc-theme-text)!important;
+  border-color:var(--hc-theme-line)!important;
+}
+body[data-hc-theme] #medPanel :is(#medIngreso,#medEvol) :is(pre,.muted,label,h3,.labSectionTitle,.hc278MediaHelp) {
+  color:var(--hc-theme-text)!important;
+}
+body[data-hc-theme] :is(#medPanel,#appAdmin,#hcSettingsModal) :is(input:not([type=checkbox],[type=radio],[type=color]),select,textarea,.hc320RichInput) {
+  color:var(--hc-theme-text)!important;
+  background-color:var(--hc-theme-input,var(--hc-theme-surface))!important;
+  border-color:var(--hc-theme-line)!important;
+  color-scheme:dark;
+}
+body[data-hc-theme=light] :is(#medPanel,#appAdmin,#hcSettingsModal) :is(input,select,textarea){color-scheme:light}
+body[data-hc289-mode=light] :is(#medPanel,#appAdmin,#hcSettingsModal) :is(input,select,textarea){color-scheme:light}
+body[data-hc-theme] :is(#medPanel,#appAdmin,#hcSettingsModal) :is(input,textarea)::placeholder{color:var(--hc-theme-muted,var(--hc-theme-text));opacity:.86}
+body[data-hc-theme] :is(#medPanel,#appAdmin,#hcSettingsModal) select option{color:var(--hc-theme-text);background:var(--hc-theme-surface)}
+#hc289ManagePortal[hidden],#hc292AdminTop[hidden],#hcSettingsContent form[data-alias][hidden]{display:none!important}
+body #medPanel #pacHdrBar:has(.hc323PatientLocation) {
+  grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
+  grid-template-rows:18px 16px;
+}
+#pacHdrBar:has(.hc323PatientLocation)>div:not(.hc320DniThumb){overflow:hidden!important;text-overflow:ellipsis!important}
+#pacHdrBar .hc323PatientLocation{text-align:right;font-weight:750}
+.hc323IconOnly{display:inline-flex!important;align-items:center;justify-content:center;min-width:30px;min-height:29px;padding:4px 6px!important}
+.hc323IconOnly svg,.hc323RxGlyph svg{display:block;width:19px;height:19px;flex:none}
+.hc323IconOnly .hcSettingsNavIcon{display:inline-grid;place-items:center}
+#hcSettingsNav .hc323IconOnly{justify-content:center}
+body #medPanel #medPres #btnToggleNewPrescription{min-width:36px!important;min-height:30px!important;padding:3px 7px!important;font-size:1rem!important}
+body #medPanel #medPres :is(.prListItem.hcRxCompactItem,.prListItem.hc323NutritionRow) {
+  border:0!important;border-bottom:1px solid var(--hc-theme-line,#7395ac)!important;border-radius:0!important;
+  margin:0!important;padding:4px 5px!important;box-shadow:none!important;min-height:50px!important;
+  background:transparent!important;color:var(--hc-theme-text,#edf7ff)!important;
+}
+body #medPanel #medPres :is(.prListItem.hcRxCompactItem,.prListItem.hc323NutritionRow) :is(.hcRxCompactMain,.hcRxMedicationGrid,.hcRxCompactGrid,.hcRxInfo,.freeTextRxText) {
+  background:transparent!important;
+}
+#medPres :is(.hcRxCompactMain,.hc323NutritionRow .hcRxInfo):has(>.hc323RxGlyph){position:relative;padding-inline-start:32px!important;min-width:0}
+#medPres .hc323RxGlyph{position:absolute;left:2px;top:50%;transform:translateY(-50%);display:grid;place-items:center;color:var(--hc-theme-accent,var(--hc310-focus,#65cfff));width:24px}
+#medPres .hc323RxGlyph svg{width:23px;height:23px}
+body #medPanel #medPres .hcRxMedicationGrid>.hcRxMedicationVia{border-inline-start:1px solid var(--hc-theme-line,#7395ac)!important;font-weight:800;text-align:center;align-self:stretch;display:grid;place-items:center}
+body #medPanel #medPres .hcRxMedicationGrid>.hcRxMedicationSchedule{border-inline-start:1px solid var(--hc-theme-line,#7395ac)!important;min-width:0;overflow-x:auto}
+body #medPanel #medPres .hcRxMedicationGrid .hc260Dose{border:0!important;border-inline-start:1px solid var(--hc-theme-line,#7395ac)!important;border-radius:0!important;min-width:max-content}
+body #medPanel #medPres :is(.hcRxCompactItem,.hcRxMedicationItem) :is(.hcRxCompactDrug,.hcRxCompactPrep){white-space:nowrap!important;text-overflow:ellipsis;overflow:hidden;line-height:1.22!important}
+body #medPanel #medPres :is(.hcRxCompactSchedule,.hcRxCompactPrep,.freeTextRxMeta,.hc260PlanDate){font-size:11px!important;color:var(--hc-theme-text)!important}
+#medPres .hcRxCompactItem .hcRxCompactDrug{font-weight:850}
+#medPres .hc323NutritionRow .freeTextRxMeta{display:none}
+#medPres .hc323NutritionRow .freeTextRxText{margin:2px 0!important;padding:0!important}
+body #medPanel #medPres .hcNurseItemAlert{border-inline-start:3px solid #e9a64b!important}
+@media(max-width:750px){
+ body #medPanel #medPres .hcRxMedicationItem .hcRxMedicationGrid{grid-template-columns:3.4rem minmax(0,1fr) auto!important}
+ body #medPanel #medPres .hcRxMedicationGrid>.hcRxCompactMain{grid-column:1/-1}
+ body #medPanel #medPres .hcRxMedicationGrid>.hcRxMedicationSchedule{grid-column:auto!important}
+ body #medPanel #medPres .hcRxMedicationGrid>.hcRxMedicationControls{grid-column:auto!important;display:flex;flex-wrap:wrap}
+}
+body #medPanel :is(#medSV,#medBAL,#medInv) .card{padding:6px 8px!important;margin-block:4px!important}
+body #medPanel :is(#medSV,#medBAL,#medInv) .field{gap:2px!important;margin:0!important}
+body #medPanel :is(#medSV,#medBAL,#medInv) .field label{font-size:11px!important;line-height:1.15!important}
+body #medPanel :is(#medSV,#medBAL,#medInv) .card :is(input:not([type=checkbox],[type=radio]),select,button){min-height:28px!important;padding:3px 6px!important}
+body #medPanel :is(#medSV,#medBAL,#medInv) :is(.row,.row3,.row4){gap:5px!important;margin-block:4px!important}
+body #medPanel :is(#medSV,#medBAL) .card:has(#sv_tam,#bal_ing_ml){
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));gap:5px!important;align-items:end;
+}
+body #medPanel :is(#medSV,#medBAL) .card:has(#sv_tam,#bal_ing_ml)>div:not(.row3,.row4){grid-column:1/-1;margin:0!important}
+body #medPanel :is(#medSV,#medBAL) .card:has(#sv_tam,#bal_ing_ml)>:is(.row3,.row4){display:contents!important}
+body #medPanel #medBAL .field:empty{display:none!important}
+body #medPanel #medInv :is(.invGrid,.invCard,.invActions,.invRow){gap:4px!important}
+body #medPanel #medInv .invCard{padding:5px 7px!important;min-height:0!important}
+body #medPanel #medInv .invMeta{display:flex;flex-wrap:wrap;gap:3px 8px;margin:0!important;font-size:11px!important}
+body #medPanel #medInv .invHead{margin:0!important}
+body #medPanel #medInv .invActions{margin-block:3px 0!important}
+body #medPanel #medImg .imgTimingControls{display:flex;align-items:end;flex-wrap:wrap;gap:5px 10px;padding:0;background:transparent;border:0}
+body #medPanel #medImg select[id$=Timing]{width:auto;min-height:30px!important;border-radius:6px;max-width:100%}
+body #medPanel #medScales [data-hc288-scale][aria-pressed=true]{
+ color:#fff!important;background:#0d6252!important;border-color:#63deba!important;
+ box-shadow:inset 4px 0 #65dfba!important;
+}
+.hc323ScaleSaved{margin-inline-start:8px;font-size:.88em}
+body .hc320Rich .hc320RichTools{padding:2px 4px!important;gap:3px!important;min-height:0!important;flex-wrap:wrap}
+body .hc320Rich .hc320RichTools :is(button,select){min-width:25px!important;min-height:25px!important;height:25px!important;padding:2px 4px!important;font-size:11px!important}
+body .hc320Rich .hc320RichInput{padding:5px 7px!important}
+[data-hc323-colour=red]{color:#ff9c9c!important}[data-hc323-colour=green]{color:#79e2a4!important}
+[data-hc323-colour=blue]{color:#91c8ff!important}[data-hc323-colour=purple]{color:#d9acff!important}[data-hc323-colour=ochre]{color:#ffcf81!important}
+:is(body[data-hc-theme=light],body[data-hc289-mode=light]) [data-hc323-colour=red]{color:#a51f21!important}
+:is(body[data-hc-theme=light],body[data-hc289-mode=light]) [data-hc323-colour=green]{color:#126536!important}
+:is(body[data-hc-theme=light],body[data-hc289-mode=light]) [data-hc323-colour=blue]{color:#124e93!important}
+:is(body[data-hc-theme=light],body[data-hc289-mode=light]) [data-hc323-colour=purple]{color:#682693!important}
+:is(body[data-hc-theme=light],body[data-hc289-mode=light]) [data-hc323-colour=ochre]{color:#774400!important}
+.hc323Dialog{color:var(--hc-theme-text,var(--hc310-text,#eaf5ff));background:var(--hc-theme-surface,var(--hc310-bg,#142639))}
+.hc323Dialog :is(input,select){color:inherit;background:var(--hc-theme-input,var(--hc-theme-surface-2,#183951))}
+.hc323Period,.hc323Actions,.hc323CalendarNav{display:flex;gap:7px;align-items:end;flex-wrap:wrap}
+.hc323Period label,.hc323Recovery label{display:grid;gap:3px;min-width:0}
+.hc323PeriodTotals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hc323PeriodTotals>div{padding:6px;border-inline-start:1px solid var(--hc-theme-line,#7395ac)}
+.hc323PeriodTotals dd{margin:0;font-weight:bold}
+.hc323CalendarNav{justify-content:space-between;margin-block:5px;text-transform:capitalize}
+.hc323CalendarGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.hc323CalendarGrid button{min-width:0;display:grid;justify-items:center;padding:3px 2px!important;min-height:40px;white-space:normal}
+.hc323CalendarGrid small{font-size:clamp(8px,1.6vw,11px)}
+.hc323CalendarGrid button[data-available=true]{background:#15564d!important;color:#fff!important;border-color:#68a99a!important}
+.hc323CalendarGrid button[aria-pressed=true]{outline:2px solid var(--hc-theme-accent,#31cde2);outline-offset:-2px}
+.hc323ApptDay{margin-top:7px;display:grid;gap:4px}
+.hc323ApptDay [data-slots]{display:flex;flex-wrap:wrap;gap:4px}
+.hc323ApptDay .agendaSlot{width:auto!important;min-width:74px}
+body #appAdmin .hc323AutoFilled{background:#d0f0f1!important;color:#12313a!important;border:2px solid #168079!important;font-weight:800}
+.hc323Exceptions{margin:5px 0}
+.hc323ExceptionTag{display:inline-flex;align-items:center;gap:3px;padding:2px 4px;margin:2px;border:1px solid var(--hc-theme-line,#809eac);border-radius:4px}
+.hc323ConsentTitle{display:block;text-align:left;margin:3px 0}
+.hc323ConsentDialog{width:min(880px,calc(100vw - 24px))!important}
+.hc323ConsentDialog :is(iframe,[data-consent-view]>img){display:block;width:100%;max-height:65vh;object-fit:contain;border:0}
+.hc323ConsentDialog iframe{height:58vh}
+.hc323ConsentText{white-space:pre-wrap;overflow-wrap:anywhere}
+.hc323ConsentSign canvas{display:block;width:min(100%,800px);height:105px;background:#fff;border:1px solid #7891a5;border-radius:4px;touch-action:none;margin:7px 0}
+.hc323SavedSignature{max-width:250px;max-height:85px;object-fit:contain;background:#fff}
+.hc323Recovery{display:grid;gap:6px}
+.hc323RecoveryLink{margin:3px 0}
+
+</style>
+<script id="hc-v323">
+(()=>{
+'use strict';
+const find=(selector,root=document)=>root.querySelector(selector);
+const escape=escHTML;
+const icons={
+  pump:'<rect x="5" y="2" width="14" height="18" rx="2"/><path d="M8 6h8v5H8zM8 15h2m4 0h2m-4 5v3"/>',
+  syringe:'<path d="m4 20 5-5m-2-3 5 5 8-8-5-5zM13 6l5 5m-1-9 5 5m-2-3 2-2M10 11l3 3"/>',
+  pill:'<path d="M5 19a5 5 0 0 1 0-7l7-7a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7 0zm4-10 6 6"/>',
+  plate:'<circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="3"/><path d="M2 3v7a2 2 0 0 0 4 0V3M4 3v18m17-18c-2 3-2 7 0 8h1m0-8v18"/>',
+  enteral:'<path d="M4 3h10v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM5 8h8m-4 6v4a3 3 0 0 0 6 0v-3a3 3 0 0 1 6 0v5"/>',
+  parenteral:'<rect x="5" y="4" width="14" height="14" rx="2"/><path d="M10 4V2h4v2m-2 14v4m-4-9h8m-4-4v8"/>',
+  plus:'<path d="M12 4v16M4 12h16"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  edit:'<path d="m16 4 4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4m-8 7h2m4 0h2m-8 3h2"/>',
+  detail:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
+  pause:'<path d="M9 5v14m6-14v14"/>',
+  play:'<path d="m8 5 11 7-11 7z"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="1"/>',
+  observation:'<path d="M4 4h16v12H9l-5 4zM8 8h8m-8 4h5"/>'
+};
+const svg=kind=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[kind]+'</svg>';
+window.hc323RxButton=(_,kind)=>svg(kind);
+const labels={pump:'Bomba de infusión',syringe:'Medicación inyectable',pill:'Medicación por vía oral',plate:'Dieta',enteral:'Nutrición enteral',parenteral:'Nutrición parenteral'};
+window.hc323RxGlyph=(kind,label)=>'<span class="hc323RxGlyph" title="'+escape(labels[kind]||label||'Medicación')+'" aria-hidden="true">'+svg(kind)+'</span>';
+const normalized=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function nutritionKind(value){
+ const name=normalized(value);
+ if(/\b(?:nutricion\s+)?parenteral\b|\bnpt\b/.test(name))return 'parenteral';
+ if(/\b(?:nutricion\s+)?enteral\b|\bsonda\s+nasogastrica\b/.test(name))return 'enteral';
+ return '';
+}
+window.hc323RxKind=(via,name,infusion)=>nutritionKind(name)||(infusion?'pump':/^(vo|oral|via oral|bucal|sublingual)$/i.test(normalized(via).trim())?'pill':/\b(?:ev|iv|im|sc|id|intravenosa|endovenosa|intramuscular|subcutanea)\b/.test(normalized(via))?'syringe':'detail');
+window.hc323NutritionKind=(item,text)=>hc286IsDiet(item)||/^nutricion\b/.test(normalized(item.drugName||item.nombre))
+ ?nutritionKind([item.nutritionType,item.via,item.drugName,item.nombre,text].join(' '))||'plate':'';
+
+function dialog(title,body,extra=''){
+ const header='<header><b>'+escape(title)+'</b>'+window.HC320UI.closeButton()+'</header>';
+ return window.HC320UI.openDialog(header+body,title,'hc323Dialog '+extra);
+}
+const dateFormat=new Intl.NumberFormat('es-AR',{maximumFractionDigits:2});
+function summarizePeriod(rows,start,end){
+ const result={income:0,output:0,count:0};
+ for(const entry of rows){
+   const at=Date.parse(entry.dateTime);
+   if(!Number.isFinite(at)||at<start||at>=end)continue;
+   for(const [key,value] of [['income',entry.ingresos],['output',entry.egresos]]){
+     const n=Number(value||0);
+     if(Number.isFinite(n))result[key]+=n;
+   }
+   result.count++;
+ }
+ return {...result,balance:result.income-result.output};
+}
+window.hc323BalanceSummary=summarizePeriod;
+window.hc323OpenBalancePeriod=pid=>{
+ const end=isoNowLocalFull().slice(0,16);
+ const d=dialog('Balance por período','<form class="hc323Period"><label>Inicio<input name="start" type="datetime-local" value="'+end.slice(0,10)+'T00:00" required></label><label>Fin<input name="end" type="datetime-local" value="'+end+'" required></label><button class="btn primary" type="submit">Calcular</button></form><div data-period-result role="status" aria-live="polite"></div>');
+ const form=find('form',d),result=find('[data-period-result]',d);
+ form.onsubmit=event=>{
+   event.preventDefault();
+   if(String(selectedPatientId)!==String(pid)){result.textContent='Volvé a abrir el cálculo para el paciente seleccionado.';return;}
+   const start=Date.parse(form.elements.start.value),end=Date.parse(form.elements.end.value);
+   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){result.textContent='El final debe ser posterior al inicio.';return;}
+   const totals=summarizePeriod(getBalanceData(pid).cur.balances,start,end);
+   const values=[['Ingresos',totals.income],['Egresos',totals.output],['Balance',totals.balance]];
+   result.innerHTML='<dl class="hc323PeriodTotals">'+values.map(([key,value])=>'<div><dt>'+key+'</dt><dd>'+escape(key==='Balance'&&value>0?'+':'')+dateFormat.format(value)+' ml</dd></div>').join('')+'</dl><p>'+totals.count+' registro(s) · Desde '+escape(dmyhmFromISODateTime(form.elements.start.value))+' hasta '+escape(dmyhmFromISODateTime(form.elements.end.value))+'</p>';
+ };
+};
+
+const appointmentViews=new Map();
+const weekdays=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+function appointmentDay(doctor,date,schedule){
+ const day=schedule.days[String(hcDateAtNoon(date).getDay())];
+ const blocked=schedule.unavailableDates.includes(date);
+ const appointments=agendaAppointmentsForDoctor(doctor,date);
+ const slots=appointments.map(appt=>({time:appt.time,appt}));
+ if(day?.active&&!blocked){
+   const from=hcTimeMinutes(day.start),until=hcTimeMinutes(day.end),duration=Math.max(5,Number(day.minutes)||30);
+   for(let minute=from;minute+duration<=until;minute+=duration){
+     const time=hcMinutesTime(minute);
+     if(!appointments.some(appt=>appt.time===time))slots.push({time});
+   }
+ }
+ return {slots:slots.sort((a,b)=>String(a.time).localeCompare(String(b.time))),blocked,room:day?.consultorio||''};
+}
+window.hc323RenderAppointmentCalendar=(host,hint,doctor,start)=>{
+ const scope=String(session?.institutionId||'')+'|'+doctor;
+ const state=appointmentViews.get(scope)||{month:start.slice(0,7),date:start,source:start};
+ if(state.source!==start){state.month=start.slice(0,7);state.date=start;state.source=start;}
+ appointmentViews.set(scope,state);
+ const schedule=getDoctorSchedule(doctor);
+ hint.textContent=doctorLabelById(doctor);
+ host.className='hc323ApptCalendar';
+ const [year,month]=state.month.split('-').map(Number);
+ const first=new Date(year,month-1,1,12);
+ const offset=(first.getDay()+6)%7;
+ const count=new Date(year,month,0).getDate();
+ const rows=[];
+ for(let day=1;day<=count;day++){
+   const date=state.month+'-'+String(day).padStart(2,'0');
+   rows.push({date,day,...appointmentDay(doctor,date,schedule)});
+ }
+ const current=rows.find(row=>row.date===state.date)||rows[0];
+ const heading=first.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+ host.innerHTML='<div class="hc323CalendarNav"><button class="btn small" type="button" data-month="-1" title="Mes anterior" aria-label="Mes anterior">‹</button><b>'+escape(heading)+'</b><button class="btn small" type="button" data-month="1" title="Mes siguiente" aria-label="Mes siguiente">›</button></div><div class="hc323CalendarGrid">'+weekdays.map(day=>'<b>'+day+'</b>').join('')+'<span></span>'.repeat(offset)+rows.map(row=>{
+   const free=row.slots.filter(slot=>!slot.appt).length;
+   return '<button class="btn small" type="button" data-date="'+row.date+'" data-available="'+(free>0)+'" aria-pressed="'+(row.date===current.date)+'" title="'+escape(dmyFromDateISO(row.date)+' · '+(row.blocked?'No disponible':free+' libres'))+'"><b>'+row.day+'</b><small>'+ (row.blocked?'No disponible':free?free+' libre'+(free===1?'':'s'):row.slots.length?'Con turnos':'—')+'</small></button>';
+ }).join('')+'</div><div class="hc323ApptDay"><b>'+escape(dmyFromDateISO(current.date)+(current.room&&!current.blocked?' · '+consultorioDisplay(current.room):''))+'</b><div data-slots></div></div>';
+ const slots=find('[data-slots]',host);
+ if(!current.slots.length)slots.textContent=current.blocked?'Fecha marcada como no disponible.':'Sin turnos disponibles.';
+ for(const slot of current.slots){
+   const button=document.createElement('button');
+   button.type='button';
+   button.className='agendaSlot '+agendaSlotState(slot.appt);
+   button.textContent=window.HC313.time(slot.time)+' · '+(slot.appt?apptPatientName(slot.appt):'Libre');
+   button.onclick=()=>slot.appt?showTurnosDayFromAgenda(current.date):pickFreeAgendaSlot(doctor,current.date,slot.time);
+   slots.append(button);
+ }
+ for(const b of host.querySelectorAll('[data-month]'))b.onclick=()=>{
+   const next=new Date(year,month-1+Number(b.dataset.month),1,12);
+   state.month=hcDateISO(next).slice(0,7);state.date=hcDateISO(next);window.hc323RenderAppointmentCalendar(host,hint,doctor,start);
+ };
+ for(const b of host.querySelectorAll('[data-date]'))b.onclick=()=>{state.date=b.dataset.date;window.hc323RenderAppointmentCalendar(host,hint,doctor,start);find('[aria-pressed=true]',host)?.focus();};
+};
+window.hc323HighlightAppointment=(doctor,date,time)=>{
+ const ids=['apptDoctor','apptSpecialty','apptDate','apptTime','apptRoom'];
+ const row=ids.map(id=>document.getElementById(id)).filter(Boolean);
+ if(find('#apptDoctor')?.value!==doctor||find('#apptDate')?.value!==date||find('#apptTime')?.value!==time)return;
+ row.forEach(field=>{if(field.value)field.classList.add('hc323AutoFilled');});
+};
+document.addEventListener('change',event=>{if(event.target.matches?.('.hc323AutoFilled'))event.target.classList.remove('hc323AutoFilled');});
+const scheduleDrafts=new Map();
+window.hc323ScheduleExceptions=schedule=>{
+ const access=String(session?.institutionId||'')+'|'+schedule.doctorId;
+ const dates=scheduleDrafts.get(access)||schedule.unavailableDates;
+ return '<details class="hc323Exceptions" data-hc323-exceptions><summary>Fechas sin atención</summary><div class="hc323Actions"><input type="date" aria-label="Fecha sin atención"><button type="button" class="btn small" data-add-unavailable>Marcar fecha</button></div><div data-unavailable-list>'+exceptionRows(dates)+'</div></details>';
+};
+function exceptionRows(dates){
+ return dates.map(date=>'<span class="hc323ExceptionTag"><time datetime="'+date+'">'+escape(dmyFromDateISO(date))+'</time><button class="btn small" type="button" data-remove-unavailable="'+date+'" title="Quitar fecha" aria-label="Quitar '+escape(dmyFromDateISO(date))+'">×</button></span>').join('');
+}
+window.hc323ReadScheduleExceptions=doctor=>{
+ const key=String(session?.institutionId||'')+'|'+doctor;
+ const dates=scheduleDrafts.get(key)||getDoctorSchedule(doctor).unavailableDates;
+ scheduleDrafts.delete(key);
+ return dates;
+};
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-add-unavailable],[data-remove-unavailable]');
+ if(!button||session?.role!=='medico')return;
+ const group=button.closest('[data-hc323-exceptions]'),input=find('input',group),key=String(session?.institutionId||'')+'|'+session.username;
+ const dates=new Set(scheduleDrafts.get(key)||getDoctorSchedule(session.username).unavailableDates);
+ if(button.hasAttribute('data-add-unavailable')){if(!input.value||!input.reportValidity())return;dates.add(input.value);input.value='';}
+ else dates.delete(button.dataset.removeUnavailable);
+ const next=[...dates].sort();
+ scheduleDrafts.set(key,next);
+ find('[data-unavailable-list]',group).innerHTML=exceptionRows(next);
+});
+
+function regulateIconButtons(root){
+ const buttons=root.matches?.('button')?[root]:root.querySelectorAll?.('button')||[];
+ for(const button of buttons){
+   if(button.dataset.hc323Icon||button.closest('.hc320RichTools')||button.querySelector('input,select,button'))continue;
+   const action=button.dataset.prAction;
+   const icon={pause:'pause',resume:'play','edit-scheduled':'edit','suspend-scheduled':'stop','view-prescription-details':'detail','dose-observation':'observation','intermittent-infusion-observation':'observation'}[action];
+   const text=button.textContent.trim();
+   let graphic=button.querySelector(':scope > svg,:scope > .hcSettingsNavIcon,:scope > .hc308ActionIcon,:scope > .hc309Icon');
+   const plainText=button.querySelector(':scope > .hc308ActionLabel')?.textContent.trim()||text;
+   const safe=graphic&&plainText&&plainText.length<=80&&!button.querySelector(':scope > small,:scope > strong,:scope > [data-workspace-name]')&&!button.matches('[data-calendar-visit],[data-hc318-visit],[data-hc322-transport],.institutionChoiceBtn');
+   const symbol=text.match(/^([+＋×✎✏✕←→↑↓✓▸])\s+(.+)$/);
+   if(!icon&&!safe&&!symbol)continue;
+   const descriptive=button.getAttribute('aria-label')||((icon==='observation'&&text==='Obs')?'Registrar observación':symbol?.[2]||plainText)||button.title;
+   if(!descriptive||!text)continue;
+   button.dataset.hc323Icon='true';
+   button.classList.add('hc323IconOnly');
+   button.setAttribute('aria-label',descriptive);button.title=descriptive;
+   if(icon)button.innerHTML=svg(icon);
+   else if(symbol)button.textContent=symbol[1];
+   else{
+     graphic.setAttribute('aria-hidden','true');
+     button.replaceChildren(graphic);
+   }
+ }
+}
+const scanIcons=new MutationObserver(records=>{
+ for(const record of records)for(const node of record.addedNodes){
+   if(node.nodeType===Node.ELEMENT_NODE)regulateIconButtons(node);
+   else if(node.parentElement?.matches('button'))regulateIconButtons(node.parentElement);
+ }
+});
+scanIcons.observe(document.body,{childList:true,subtree:true});
+regulateIconButtons(document.body);
+
+// Signed copies keep the original document and the signature together.
+const services=(action,payload)=>window.hc283ServicesRequest(action,payload);
+window.hc323RenderArchivedConsents=()=>{
+ const root=find('#medConsent'),pid=String(selectedPatientId||'');
+ if(!root)return;
+ if(!pid){if(root.dataset.hc323Patient!=='')root.textContent='Seleccioná un paciente.';root.dataset.hc323Patient='';return;}
+ if(root.dataset.hc323Patient===pid&&root.querySelector('#hc283ConsentFiles'))return;
+ root.dataset.hc323Patient=pid;
+ const admission=getAdmissionByPatientId(pid);
+ const saved=(getClinical()[pid]?.consentimientos||[]).filter(record=>!record.fileRecord&&(!admission||String(record.admissionId)===String(admission.id)));
+ root.innerHTML=saved.length?'<section class="card"><h3>Consentimientos guardados</h3>'+saved.map((record,index)=>'<button type="button" class="btn hc323ConsentTitle" data-legacy-consent="'+index+'">'+escape(record.type||'Consentimiento')+' · '+escape(dmyhmFromISODateTime(record.dateAt||record.createdAt))+'</button>').join('')+'</section>':'';
+ for(const b of root.querySelectorAll('[data-legacy-consent]'))b.onclick=()=>{
+   const record=saved[Number(b.dataset.legacyConsent)];
+   const d=dialog(record.type||'Consentimiento','<pre class="hc323ConsentText">'+escape(record.text)+'</pre><button data-print type="button" class="btn">Imprimir</button>');
+   if(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(record.signatureData||'')){
+     const image=new Image();image.src=record.signatureData;image.alt='Firma guardada';image.className='hc323SavedSignature';d.insertBefore(image,find('[data-print]',d));
+   }
+   find('[data-print]',d).onclick=()=>window.hc323PrintHistoricalConsent(record);
+ };
+};
+function drawSignature(canvas){
+ const context=canvas.getContext('2d');
+ context.lineWidth=3;context.lineCap='round';context.strokeStyle='#172331';
+ let active=false,ink=false;
+ const point=event=>{
+   const bounds=canvas.getBoundingClientRect();
+   return [(event.clientX-bounds.left)*canvas.width/bounds.width,(event.clientY-bounds.top)*canvas.height/bounds.height];
+ };
+ canvas.onpointerdown=event=>{
+   if(!event.isPrimary||event.button!==0)return;
+   canvas.setPointerCapture(event.pointerId);active=true;context.beginPath();context.moveTo(...point(event));event.preventDefault();
+ };
+ canvas.onpointermove=event=>{
+   if(!active||!event.isPrimary)return;
+   context.lineTo(...point(event));context.stroke();ink=true;
+ };
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,()=>active=false);
+ return {image:()=>ink?canvas.toDataURL('image/png'):'',clear:()=>{context.clearRect(0,0,canvas.width,canvas.height);ink=false;}};
+}
+let pdfLibPromise;
+function loadPdfLib(){
+ if(window.PDFLib)return Promise.resolve(window.PDFLib);
+ if(!pdfLibPromise)pdfLibPromise=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+   script.onload=()=>resolve(window.PDFLib);
+   script.onerror=()=>{pdfLibPromise=null;reject(Error('No se pudo preparar la impresión del PDF.'));};
+   document.head.append(script);
+ });
+ return pdfLibPromise;
+}
+function signedSheet(payload){
+ const signature=payload.signature;
+ if(!signature)return '';
+ const image=/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signature.image)?'<img src="'+signature.image+'" alt="Firma" style="width:240px;max-height:120px;object-fit:contain">':'';
+ return '<section><h2>Constancia de firma</h2>'+image+'<p>'+escape(signature.name)+' · DNI '+escape(signature.dni)+'</p><p>'+escape(dmyhmFromISODateTime(signature.at))+' · '+escape(signature.professional)+'</p></section>';
+}
+async function printConsent(blob,url,payload,patient){
+ const popup=window.open('','_blank');
+ if(!popup)throw Error('Permití abrir una pestaña para imprimir.');
+ try{
+   if(payload.mime==='application/pdf'){
+     let printUrl=url;
+     if(payload.signature){
+       const lib=await loadPdfLib();
+       const pdf=await lib.PDFDocument.load(await blob.arrayBuffer());
+       const page=pdf.addPage();
+       const font=await pdf.embedFont(lib.StandardFonts.Helvetica);
+       const safe=value=>String(value||'').normalize('NFC').replace(/[^\x20-\x7e\xa0-\xff]/g,' ').slice(0,150);
+       page.drawText('Constancia de firma', {x:40,y:760,size:18,font});
+       const fields=[payload.title,buildPatientDisplayName(patient),payload.signature.name+' - DNI '+payload.signature.dni,'Fecha: '+dmyhmFromISODateTime(payload.signature.at),'Profesional: '+payload.signature.professional];
+       fields.forEach((line,index)=>page.drawText(safe(line),{x:40,y:725-index*24,size:11,font,maxWidth:510}));
+       const image=await pdf.embedPng(payload.signature.image),size=image.scaleToFit(300,130);
+       page.drawImage(image,{x:40,y:465,width:size.width,height:size.height});
+       printUrl=URL.createObjectURL(new Blob([await pdf.save()],{type:'application/pdf'}));
+     }
+     popup.location.href=printUrl;
+     return;
+   }
+   const content=payload.mime==='text/plain'?'<pre style="white-space:pre-wrap">'+escape(await blob.text())+'</pre>':'<img src="'+url+'" style="max-width:100%;height:auto" alt="Documento">';
+   popup.document.write('<!doctype html><html lang="es"><meta charset="utf-8"><title>'+escape(payload.title)+'</title><body style="margin:20px;font:15px system-ui">'+window.hc283BrandHeader(true)+'<h1>'+escape(payload.title)+'</h1><p>'+escape(buildPatientDisplayName(patient))+'</p>'+content+signedSheet(payload)+'<button onclick="print()" style="margin:10px">Imprimir</button></body></html>');
+   popup.document.close();
+ }catch(error){popup.close();throw error;}
+}
+window.hc323OpenConsent=async(kind,id,refresh)=>{
+ const patientId=String(selectedPatientId||''),patient=findPatient(patientId),admission=getAdmissionByPatientId(patientId),scope=String(session?.institutionId||'');
+ const d=dialog('Consentimiento','<div data-consent-view></div><p role="status" data-consent-status>Cargando…</p>','hc323ConsentDialog');
+ const view=find('[data-consent-view]',d),status=find('[data-consent-status]',d);
+ let url='';
+ d.addEventListener('close',()=>{if(url)setTimeout(()=>URL.revokeObjectURL(url),60000);});
+ try{
+   const opened=await services('openConsent',{kind,id});
+   const {payload}=opened;
+   const response=await fetch(opened.url);
+   if(!response.ok)throw Error('No se pudo abrir el archivo.');
+   const source=await response.blob(),blob=new Blob([source],{type:payload.mime});
+   if(!d.open)return;
+   url=URL.createObjectURL(blob);
+   find('header b',d).textContent=payload.title;
+   const previewable=['application/pdf','image/png','image/jpeg','text/plain'].includes(payload.mime);
+   if(payload.mime==='application/pdf'){
+     const frame=document.createElement('iframe');frame.title='Documento de consentimiento';frame.src=url;view.append(frame);
+   }else if(payload.mime.startsWith('image/')){
+     const img=new Image();img.src=url;img.alt='Documento de consentimiento';view.append(img);
+   }else if(payload.mime==='text/plain'){
+     const pre=document.createElement('pre');pre.className='hc323ConsentText';pre.textContent=await blob.text();view.append(pre);
+   }
+   const actions=document.createElement('div');
+   actions.className='hc323Actions';
+   actions.innerHTML='<a class="btn" download="'+escape(payload.filename)+'" href="'+url+'">Descargar archivo</a>'+(previewable?'<button class="btn" data-print-consent type="button">Imprimir</button>':'');
+   view.append(actions);
+   status.textContent=previewable?'':'Abrí el archivo descargado en Word para leerlo e imprimirlo.';
+   find('[data-print-consent]',actions)?.addEventListener('click',async()=>{try{await printConsent(blob,url,payload,patient);}catch(error){status.textContent=error.message;}});
+   if(payload.signature){view.insertAdjacentHTML('beforeend',signedSheet(payload));return;}
+   if(!previewable||!['medico','admin'].includes(session?.role)||!patient)return;
+   const form=document.createElement('form');
+   form.className='hc323ConsentSign';
+   form.innerHTML='<h3>Firma en pantalla</h3><div class="hc323Period"><label>Nombre de quien firma<input name="name" maxlength="150" value="'+escape(buildPatientDisplayName(patient))+'" required></label><label>DNI<input name="dni" maxlength="12" inputmode="numeric" value="'+escape(patient.dni||'')+'" required></label></div><canvas width="800" height="185" aria-label="Área de firma"></canvas><div class="hc323Actions"><button type="button" class="btn small" data-clear>Borrar firma</button><button type="submit" class="btn primary">Guardar firma</button></div>';
+   view.append(form);
+   const pad=drawSignature(find('canvas',form));
+   const requestId=crypto.randomUUID();
+   find('[data-clear]',form).onclick=pad.clear;
+   form.onsubmit=async event=>{
+     event.preventDefault();
+     if(String(selectedPatientId)!==patientId||scope!==String(session?.institutionId||'')){status.textContent='El paciente o la institución cambió. Volvé a abrir el documento.';return;}
+     const image=pad.image();if(!image){status.textContent='Primero firmá en el recuadro.';return;}
+     const button=find('[type=submit]',form);button.disabled=true;
+     try{
+       const result=await services('signConsent',{kind,id,patientId,requestId,name:form.elements.name.value,dni:form.elements.dni.value,image});
+       Object.assign(payload,result.record.payload);
+       if(admission&&payload.purpose==='voluntary_discharge'){
+         const {cl,cur}=hcEnsureClinicalPatient(patientId);
+         cur.consentimientos=[...(cur.consentimientos||[]),{id:result.record.id,fileRecord:true,type:'Alta voluntaria',admissionId:admission.id,patientId,createdAt:payload.signature.at,signedAt:payload.signature.at,signatureData:payload.signature.image}];
+         cl[patientId]=cur;setClinical(cl);window.hc224MarkClinicalFieldDirty?.(patientId,'consentimientos');hcBackendScheduleUrgentPush?.();
+       }
+       form.remove();view.insertAdjacentHTML('beforeend',signedSheet(payload));status.textContent='Firma guardada.';
+       refresh?.();
+     }catch(error){status.textContent=error.message;}
+     finally{button.disabled=false;}
+   };
+ }catch(error){status.textContent=error.message;}
+};
+
+// Access proof is held in memory until the account or password is saved.
+const emailPattern=/^[a-z0-9][a-z0-9_.+-]{0,63}@[a-z0-9.-]+\.[a-z]{2,}$/i;
+const auth=(action,payload)=>window.hc230AuthRequest(action,payload);
+const channelName='hc323-confirmacion-correo';
+window.hc323VerifyEmail=(email,purpose)=>new Promise((resolve,reject)=>{
+ if(!emailPattern.test(email)||email.length>100){reject(Error('Ingresá un correo electrónico válido.'));return;}
+ const d=dialog(purpose==='recover'?'Recuperar acceso':'Confirmar tu correo','<p>Enviaremos un enlace a <strong>'+escape(email)+'</strong>.</p><button type="button" class="btn primary" data-send-email>Enviar correo</button><p role="status" data-mail-status></p><details><summary>Ingresar el código de confirmación</summary><p>Si abriste el enlace en otra ventana o dispositivo, copiá el código desde esa página.</p><form class="hc323Period"><label>Código de confirmación<input name="proof" autocomplete="off" required></label><button type="submit" class="btn">Continuar</button></form></details>');
+ const button=find('[data-send-email]',d),status=find('[data-mail-status]',d);
+ let complete=false,sent=false;
+ const channel=typeof BroadcastChannel==='function'?new BroadcastChannel(channelName):null;
+ const accept=async value=>{
+   if(!sent||complete||!value||!d.open)return;
+   try{
+     const verified=await auth('checkEmailProof',{email,emailProof:value});
+     if(!verified.ok||!d.open||complete)return;
+     complete=true;d.close();resolve(value);
+   }catch(error){if(d.open)status.textContent=error.message;}
+ };
+ if(channel)channel.onmessage=event=>accept(event.data?.proof);
+ d.addEventListener('close',()=>{channel?.close();if(!complete)reject(Error('Confirmación de correo cancelada.'));},{once:true});
+ find('form',d).onsubmit=event=>{event.preventDefault();accept(event.currentTarget.elements.proof.value.trim());};
+ button.onclick=async()=>{
+   if(button.disabled)return;
+   button.disabled=true;status.textContent='Enviando correo…';
+   try{await auth('sendEmailProof',{email,purpose});sent=true;status.textContent='Abrí el enlace del correo y volvé a esta ventana. Revisá también la carpeta de correo no deseado.';button.textContent='Reenviar correo';}
+   catch(error){status.textContent=error.message;}
+   finally{if(d.open)button.disabled=false;}
+ };
+});
+function emailCallback(){
+ const parameters=new URLSearchParams(location.hash.slice(1));
+ const proof=parameters.get('access_token');
+ if(!proof||!['magiclink','signup','email','recovery'].includes(parameters.get('type')))return;
+ history.replaceState(null,'',location.pathname+location.search);
+ const d=dialog('Correo confirmado','<p>Volvé a la ventana donde empezaste el registro o la recuperación de contraseña.</p><button type="button" class="btn" data-copy>Copia el código de confirmación</button><input aria-label="Código de confirmación" hidden readonly><p data-copy-status role="status"></p>');
+ let channel;
+ const notify=()=>{
+   if(typeof BroadcastChannel!=='function')return;
+   channel||=new BroadcastChannel(channelName);channel.postMessage({proof});
+ };
+ notify();
+ d.addEventListener('close',()=>channel?.close(),{once:true});
+ find('[data-copy]',d).onclick=async()=>{
+   notify();
+   try{await navigator.clipboard.writeText(proof);find('[data-copy-status]',d).textContent='Código copiado.';}
+   catch{const input=find('input',d);input.hidden=false;input.value=proof;input.select();}
+ };
+}
+function passwordRecovery(){
+ const d=dialog('Recuperar contraseña','<form class="hc323Recovery"><label>Correo electrónico<input name="email" type="email" maxlength="100" autocomplete="email" required></label><label>Nueva contraseña<input name="password" type="password" minlength="10" maxlength="200" autocomplete="new-password" required></label><label>Repetí la nueva contraseña<input name="repeat" type="password" minlength="10" maxlength="200" autocomplete="new-password" required></label><button class="btn primary" type="submit">Confirmar correo y cambiar contraseña</button><p role="status"></p></form>');
+ const form=find('form',d),status=find('[role=status]',d);
+ form.elements.email.value=find('#loginUser')?.value?.includes('@')?find('#loginUser').value:'';
+ form.onsubmit=async event=>{
+   event.preventDefault();
+   const email=form.elements.email.value.trim().toLowerCase(),password=form.elements.password.value;
+   if(password!==form.elements.repeat.value){status.textContent='Las contraseñas no coinciden.';return;}
+   const b=find('[type=submit]',form);b.disabled=true;
+   try{
+     const emailProof=await window.hc323VerifyEmail(email,'recover');
+     await auth('resetEmailPassword',{email,emailProof,password});
+     if(!d.open)return;
+     d.close();
+     find('#loginUser').value=email;
+     hcLoginMessage('Contraseña actualizada. Ya podés iniciar sesión.','info');
+     find('#loginPass')?.focus();
+   }catch(error){status.textContent=error.message;}
+   finally{b.disabled=false;}
+ };
+}
+const login=find('#loginPass');
+if(login){
+ const button=document.createElement('button');
+ button.type='button';button.className='btn small hc323RecoveryLink';button.textContent='Olvidé mi contraseña';button.onclick=passwordRecovery;
+ login.closest('.row')?.after(button);
+}
+emailCallback();
 })();
 
 </script>
