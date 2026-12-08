@@ -123,12 +123,105 @@ async function calendar(c:any,p:any,month:string){
  return{ok:true,days,externalConnected:false};
 }
 function publicOrder(r:any){return{id:r.id,institutionId:r.institution_id,kind:r.kind,requestedText:r.requested_text,status:r.status,createdAt:r.created_at,publishedAt:r.published_at,revision:r.revision,text:r.status==='published'?r.report_text:'',files:r.status==='published'?(r.report_files||[]).map((f:any,i:number)=>({index:i,name:f.name,mime:f.mime})):[]};}
+const STUDY_TABLE='hc_institution_study_reports';
+const STUDY_COLUMNS='id,institution_id,patient_id,title,report,attachment,created_at,author_name,created_by,published_at';
+const STUDY_WRITERS=['medico','imagenologo'];
+const STUDY_READERS=[...STUDY_WRITERS,'observador'];
+const studyUuid=(value:unknown)=>/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(value||''));
+
+function studySummary(row:any,author='',institutionName=''){
+ return {
+   id:row.id,institutionId:row.institution_id,institutionName,
+   kind:'image',source:'clinical-study',title:row.title,text:row.report,date:row.created_at,
+   authorName:row.author_name,attachmentName:row.attachment?.name||'',
+   published:!!row.published_at,canPublish:!!author&&row.created_by===author
+ };
+}
+
+async function studyAccess(c:any,a:any,inst:string,write=false){
+ const roles=write?STUDY_WRITERS:STUDY_READERS;
+ if(!inst||a.institutionId!==inst||!roles.includes(a.role))throw Error('Acceso a informes de estudios no autorizado.');
+ const site=await institution(c,inst);
+ if(write){
+   const permission=ok(await c.rpc('hc284_access_mode',{p_data_id:site.data_institution_id,p_username:a.username}));
+   if(permission==='ro')throw Error('La licencia permite consultar los informes.');
+ }
+ return site;
+}
+
+async function clinicalStudyAction(c:any,a:any,inst:string,action:string,b:any){
+ if(action==='clinicalStudyFile'){
+   const id=text(b.id,50);
+   if(!inst||!studyUuid(id))throw Error('Informe no disponible.');
+   if(a.role==='cliente')await institution(c,inst);
+   else await studyAccess(c,a,inst);
+   const row=ok(await c.from(STUDY_TABLE).select('id,patient_id,published_at,attachment').eq('institution_id',inst).eq('id',id).maybeSingle());
+   if(!row?.attachment)throw Error('Informe no disponible.');
+   if(a.role==='cliente'){
+     const link=await verified(c,a.username,inst);
+     if(!row.published_at||!link.patient_id||String(link.patient_id)!==String(row.patient_id))throw Error('Informe no disponible.');
+   }
+   await audit(c,a,'open_clinical_study',inst,id);
+   const signed=ok(await c.storage.from(BUCKET).createSignedUrl(row.attachment.path,60));
+   return response({ok:true,url:signed.signedUrl,name:row.attachment.name,mime:row.attachment.mime});
+ }
+
+ const site=await studyAccess(c,a,inst,action!=='clinicalStudyList');
+ const patientId=text(b.patientId,160);
+ if(!patientId)throw Error('Seleccioná un paciente.');
+ if(action==='clinicalStudyList'){
+   const reports=ok(await c.from(STUDY_TABLE).select(STUDY_COLUMNS).eq('institution_id',inst).eq('patient_id',patientId).order('created_at',{ascending:false}).limit(200));
+   const author=STUDY_WRITERS.includes(a.role)?a.username:'';
+   return response({ok:true,reports:reports.map((row:any)=>studySummary(row,author))});
+ }
+ if(action==='clinicalStudyPublish'){
+   const id=text(b.id,50);
+   if(!studyUuid(id)||typeof b.published!=='boolean')throw Error('Solicitud de publicación inválida.');
+   const row=ok(await c.from(STUDY_TABLE).update({published_at:b.published?new Date().toISOString():null})
+     .eq('id',id).eq('institution_id',inst).eq('patient_id',patientId).eq('created_by',a.username)
+     .select(STUDY_COLUMNS).maybeSingle());
+   if(!row)throw Error('El autor del informe puede cambiar su publicación.');
+   await audit(c,a,b.published?'publish_clinical_study':'withdraw_clinical_study',inst,id);
+   return response({ok:true,report:studySummary(row,a.username)});
+ }
+ const id=text(b.requestId,50),title=text(b.title,160),report=text(b.report,15000);
+ if(!studyUuid(id)||!title||!report&&!b.attachment)throw Error('Indicá el estudio y agregá un informe o un archivo.');
+ const prior=ok(await c.from(STUDY_TABLE).select(STUDY_COLUMNS).eq('id',id).eq('institution_id',inst).eq('patient_id',patientId).eq('created_by',a.username).maybeSingle());
+ if(prior)return response({ok:true,report:studySummary(prior,a.username)});
+ const patients=await stateValue(c,site.data_institution_id,'patients');
+ if(!Array.isArray(patients)||!patients.some((patient:any)=>String(patient.id)===patientId))throw Error('Esperá a que se sincronice la ficha de este paciente.');
+ let attachment:any=null,committed=false;
+ try{
+   if(b.attachment)attachment=await upload(c,b.attachment,'clinical-studies/'+encodeURIComponent(inst)+'/'+id);
+   const saved=await c.from(STUDY_TABLE).insert({
+     id,institution_id:inst,patient_id:patientId,title,report,attachment,
+     created_by:a.username,author_name:text(a.user?.name||a.username,160),published_at:b.published===true?new Date().toISOString():null
+   }).select(STUDY_COLUMNS).single();
+   if(saved.error?.code==='23505'){
+     const retry=ok(await c.from(STUDY_TABLE).select(STUDY_COLUMNS).eq('id',id).eq('institution_id',inst).eq('patient_id',patientId).eq('created_by',a.username).maybeSingle());
+     if(retry)return response({ok:true,report:studySummary(retry,a.username)});
+   }
+   const row=ok(saved);
+   committed=true;
+   await audit(c,a,b.published===true?'publish_clinical_study':'save_clinical_study',inst,id);
+   return response({ok:true,report:studySummary(row,a.username)});
+ }finally{
+   if(attachment&&!committed){
+     // If the response to the write was lost, keep any object referenced by the committed row.
+     const saved=await c.from(STUDY_TABLE).select('attachment').eq('id',id).maybeSingle();
+     if(!saved.error&&saved.data?.attachment?.path!==attachment.path)await c.storage.from(BUCKET).remove([attachment.path]);
+   }
+ }
+}
+
 async function clientData(c:any,a:any){
  client(a);const links=ok(await c.from('hc_portal_verifications').select('institution_id,patient_id,status').eq('username',a.username).eq('status','verified'));
  const [br,or]=await Promise.all([c.from('hc_portal_bookings').select('id,starts_at,ends_at,status,provider_id,reason,telemedicine').eq('username',a.username).order('starts_at',{ascending:false}).limit(300),c.from('hc_portal_orders').select('*').eq('username',a.username).order('created_at',{ascending:false}).limit(300)]);
  const results:any[]=[],admissions:any[]=[];
  for(const link of links){const inst=await institution(c,link.institution_id);if(!link.patient_id)continue;const fields=['labResults','microResults','imageResults'],ids=fields.map(f=>link.patient_id+'::'+f);const rows=ok(await c.from('hc_state').select('record_id,payload').eq('institution_id',inst.data_institution_id).eq('bucket','clinical').in('record_id',ids).eq('deleted',false));
   for(const row of rows){for(const item of Array.isArray(row.payload?.value)?row.payload.value:[]){if(!item.reportedAt&&!item.reported_at)continue;results.push({id:String(item.id),institutionId:inst.id,institutionName:inst.display_name||inst.name,kind:row.record_id.endsWith('labResults')?'lab':row.record_id.endsWith('microResults')?'micro':'image',date:item.editedAt||item.reportedAt||item.reported_at,text:text(item.prettyText||item.resultText||item.text,40000)});}}
+  const published=ok(await c.from(STUDY_TABLE).select(STUDY_COLUMNS).eq('institution_id',inst.id).eq('patient_id',link.patient_id).not('published_at','is',null).order('created_at',{ascending:false}).limit(200));
+  results.push(...published.map((row:any)=>studySummary(row,'',inst.display_name||inst.name)));
   const archived=await stateValue(c,inst.data_institution_id,'archive');for(const item of Array.isArray(archived)?archived:[]){if(String(item.patientId||item.patient?.id||'')!==link.patient_id)continue;admissions.push({id:String(item.id),institutionName:inst.display_name||inst.name,date:item.date||item.closedAt||item.admission?.closedAt||'',start:item.admission?.admDateTime||'',destination:text(item.destination,150),summary:text(item.historySnapshot?.modules?.epicrisisFull?.prettyText||item.epicrisis?.prettyText||'',40000)});}
  }
  return{ok:true,bookings:ok(br),orders:ok(or).filter((o:any)=>links.some((l:any)=>l.institution_id===o.institution_id)).map(publicOrder),results,admissions};
@@ -143,6 +236,7 @@ Deno.serve(async(req:Request)=>{
  const inst=text(b.institutionId),a=await actor(c,text(b.token,300),inst);
  if(action==='me')return response(await profile(c,a));
  if(action==='myIdentityDocuments'){client(a);const result=await identityDocuments(c,a.username);await audit(c,a,'view_own_identity','',a.username);return response(result);}
+ if(['clinicalStudyList','clinicalStudyFile','clinicalStudySave','clinicalStudyPublish'].includes(action))return await clinicalStudyAction(c,a,inst,action,b);
  if(action==='clientData')return response(await clientData(c,a));
  if(action==='updateClientProfile'){client(a);const p=b.profile||{},position=cleanPosition(p);const old=ok(await c.from('hc_portal_clients').select('profile').eq('username',a.username).single());ok(await c.from('hc_portal_clients').update({profile:{...old.profile,address:text(p.address),phone:text(p.phone,80),email:text(p.email,200),...position},updated_at:new Date().toISOString()}).eq('username',a.username));return response(await profile(c,a));}
  if(action==='requestVerification'){client(a);await institution(c,inst);const existing=ok(await c.from('hc_portal_verifications').select('status').eq('username',a.username).eq('institution_id',inst).maybeSingle());if(existing?.status==='verified')return response({ok:true});ok(await c.from('hc_portal_verifications').upsert({username:a.username,institution_id:inst,status:'pending',note:''},{onConflict:'username,institution_id'}));return response({ok:true});}
@@ -216,4 +310,5 @@ Deno.serve(async(req:Request)=>{
  throw Error('Acción no disponible.');
  }catch(error){const msg=String((error as any)?.message||error);return response({ok:false,error:msg,code:['USERNAME_TAKEN','INVALID_USERNAME','MISSING_FRONT','MISSING_BACK'].includes((error as any)?.code)?(error as any).code:undefined},/Sesión|sesión|acceso|autorizad/i.test(msg)?403:400);}
 });
+
 

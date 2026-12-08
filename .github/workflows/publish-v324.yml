@@ -1,0 +1,35 @@
+name: Publish Hospitalito v324
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v324.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and publish Hospitalito
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = 70e0a7669a05f9166f203bce86acbbe25085c71d
+          base64 -d .hospitalito/v324.patch.b64 | gzip -d > /tmp/v324.patch
+          git apply --check /tmp/v324.patch
+          git apply /tmp/v324.patch
+          test "$(git hash-object index.html)" = 22bb3ac526bada10a4bb8021fc8a6745c968b22e
+          cp index.html Hospitalito_v324.html
+          node <<'NODE'
+          const fs=require('fs'),vm=require('vm');
+          const html=fs.readFileSync('index.html','utf8');
+          const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(row=>!row[1].includes('src='));
+          scripts.forEach(row=>new vm.Script(row[2]));
+          if(scripts.length!==73)throw Error('Unexpected script count');
+          NODE
+          git config user.name 'Hospitalito releases'
+          git config user.email 'actions@users.noreply.github.com'
+          git add index.html Hospitalito_v324.html
+          git commit -m 'Hospitalito v324: informes, balances y ajustes de los módulos'
+          git push origin HEAD:main
