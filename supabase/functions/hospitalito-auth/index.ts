@@ -1,3 +1,4 @@
+import {emailAddress,verifiedEmail} from './email323.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const LEGACY_GLOBAL_URL='https://script.google.com/macros/s/AKfycbyRDABYjQFCbSo40PIBoZPbXilP9SmUfSIHCVdhTzeffkaLLylVd6HjFiT3uV1Vs_D0/exec';
@@ -111,6 +112,10 @@ async function target322(c:any,q:string){
  const clean=q.trim().replace(/^(\d{2})-(\d{8})-(\d)$/,'$1$2$3');
  const direct=check322(await c.from('hc_auth_users').select('username,active,default_role,is_global_admin,professional_registration').eq('username',clean).maybeSingle());
  if(direct)return direct;
+ if(/^\d{11}$/.test(clean)){
+   const registered=check322(await c.from('hc_auth_users').select('username,active,default_role,is_global_admin,professional_registration').eq('professional_registration->>cuil',clean).maybeSingle());
+   if(registered)return registered;
+ }
  return check322(await c.from('hc_auth_users').select('username,active,default_role,is_global_admin,professional_registration').eq('login_alias',clean.toLowerCase()).maybeSingle());
 }
 
@@ -122,15 +127,54 @@ Deno.serve(async(req:Request)=>{
 
     if(action==='publicBranding'){const {data}=await c.from('hc_platform_settings').select('value').eq('key','branding').maybeSingle();return reply({ok:true,settings:data?.value||{}})}
 
+    if(action==='sendEmailProof'){
+      const email=emailAddress(b.email),purpose=String(b.purpose||'');
+      if(!['register','recover'].includes(purpose))throw Error('Solicitud de correo inválida.');
+      const source=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
+      const ipAllowed=check322(await c.rpc('hc289_rate_hit',{p_key:await sha256('email323:ip:'+source),p_limit:24,p_seconds:3600}));
+      const emailAllowed=check322(await c.rpc('hc289_rate_hit',{p_key:await sha256('email323:address:'+email),p_limit:5,p_seconds:3600}));
+      if(!ipAllowed||!emailAllowed)throw Error('Esperá antes de volver a pedir un correo.');
+      if(purpose==='recover'){
+        const row=check322(await c.from('hc_auth_users').select('active,is_global_admin').eq('verified_email',email).maybeSingle());
+        if(!row?.active||row.is_global_admin)return reply({ok:true});
+      }
+      const mailer=createClient(Deno.env.get('SUPABASE_URL')!,String(req.headers.get('apikey')||''),{auth:{persistSession:false,autoRefreshToken:false}});
+      const {error}=await mailer.auth.signInWithOtp({email,options:{emailRedirectTo:'https://walterrigoni.github.io/hospitalito/',shouldCreateUser:purpose==='register'}});
+      if(error)throw Error('No se pudo enviar el correo de Hospitalito. Revisá la dirección o intentá más tarde.');
+      return reply({ok:true});
+    }
+    if(action==='checkEmailProof'){
+      await verifiedEmail(c,b.email,b.emailProof);
+      return reply({ok:true});
+    }
+    if(action==='resetEmailPassword'){
+      const proof=await verifiedEmail(c,b.email,b.emailProof);
+      const password=String(b.password||'');
+      if(password.length<10||password.length>200)throw Error('Usá una contraseña de 10 a 200 caracteres.');
+      const account=check322(await c.from('hc_auth_users').select('professional_registration,active,is_global_admin').eq('verified_email',proof.email).maybeSingle());
+      if(!account?.active||account.is_global_admin)throw Error('Ese correo no está verificado para recuperar una cuenta de Hospitalito.');
+      const professional=account.professional_registration;
+      if(professional&&(password.includes(professional.cuil)||password===professional.dni))throw Error('Elegí una contraseña distinta de tu identificación.');
+      const p=await newPassword(password);
+      const updated=check322(await c.rpc('hc323_reset_email_password',{
+        p_email:proof.email,p_proof:await sha256(proof.sessionId),p_hash:p.hash,p_salt:p.salt,p_iterations:p.iterations
+      }));
+      if(!updated)throw Error('Este enlace ya se usó o venció. Pedí uno nuevo.');
+      return reply({ok:true});
+    }
     if(action==='registerProfessional'){
       const x=b.professional||{},reg=registration322(x),name=field(x.name,150),password=String(x.password||'');
+      const {email}=await verifiedEmail(c,x.email,b.emailProof);
       if(name.length<3||password.length<10||password.length>200||password.includes(reg.cuil)||password===reg.dni||x.confirmed!==true)throw Error('Completá tus datos, elegí una contraseña de 10 caracteres o más distinta de tu identificación y confirmá la declaración.');
       const signature=signature322(x.signature);
       const source=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
       const allowed=check322(await c.rpc('hc322_register_limit',{p_key:await sha256('professional:'+source)}));if(!allowed)throw Error('Demasiados intentos de registro. Volvé a intentar más tarde.');
+      const legacyAccount=check322(await c.from('hc_auth_users').select('username').eq('username',reg.cuil).maybeSingle());
+      if(legacyAccount)throw Error('Ya existe una cuenta profesional con ese CUIL. Iniciá sesión con tu usuario anterior.');
+      if(await lookup322(c,email))throw Error('Ese correo ya está asociado a una cuenta de Hospitalito.');
       const p=await newPassword(password);
-      const result=await c.from('hc_auth_users').insert({username:reg.cuil,name,default_role:reg.role,profile:{professionalTitle:reg.professionalTitle,licenseNumber:reg.licenseNumber,specialty:reg.specialty,signature,signatureUpdatedAt:new Date().toISOString()},professional_registration:{...reg,declaredAt:new Date().toISOString()},password_salt:p.salt,password_hash:p.hash,password_iterations:p.iterations,active:true,legacy_migrated:true,is_global_admin:false,must_change_password:false});
-      if(result.error){if(result.error.code==='23505')throw Error('No se pudo registrar este CUIL. Si ya tenés cuenta, iniciá sesión.');throw result.error;}
+      const result=await c.from('hc_auth_users').insert({username:email,email,verified_email:email,name,default_role:reg.role,profile:{professionalTitle:reg.professionalTitle,licenseNumber:reg.licenseNumber,specialty:reg.specialty,signature,signatureUpdatedAt:new Date().toISOString()},professional_registration:{...reg,declaredAt:new Date().toISOString()},password_salt:p.salt,password_hash:p.hash,password_iterations:p.iterations,active:true,legacy_migrated:true,is_global_admin:false,must_change_password:false});
+      if(result.error){if(result.error.code==='23505')throw Error('El correo o el CUIL ya está asociado a una cuenta de Hospitalito.');throw result.error;}
       return reply({ok:true});
     }
     if(action==='authenticateUser'){
@@ -189,10 +233,11 @@ Deno.serve(async(req:Request)=>{
     if(action==='myInstitutions')return reply({ok:true,institutions:await memberships(c,actor.username)});
     if(action==='myProfessionalRegistration'){
       const u=await userRow(c,actor.username);if(!PROFESSIONAL_ROLES.has(u.default_role))throw Error('Cuenta profesional requerida.');
-      return reply({ok:true,registration:u.professional_registration,loginAlias:u.login_alias||u.username,signature:u.profile?.signature||''});
+      return reply({ok:true,registration:u.professional_registration,loginAlias:u.login_alias||u.username,verifiedEmail:u.verified_email||'',signature:u.profile?.signature||''});
     }
     if(action==='changeLoginAlias'){
       const u=await userRow(c,actor.username);if(!u.professional_registration)throw Error('Disponible para cuentas profesionales registradas.');
+      if(u.verified_email)throw Error('El usuario de acceso es el correo confirmado.');
       if(!await verifyPassword(String(b.currentPassword||''),u))throw Error('Contraseña actual incorrecta.');
       const alias=field(b.alias,80).toLowerCase();
       if(alias!==u.username&&!/^[a-z][a-z0-9_.-]{2,79}$/.test(alias))throw Error('Usá 3 a 80 caracteres, empezá con una letra y usá letras, números, punto, guion o guion bajo.');
@@ -253,5 +298,6 @@ Deno.serve(async(req:Request)=>{
     return reply({ok:false,error:'Acción no reconocida.'},400);
   }catch(e){const msg=String((e as any)?.message||e);const auth=/sesión vencida|no tenés acceso|sólo para Hospitalito|exclusiva del admin semilla/i.test(msg);return reply({ok:false,error:msg},auth?401:400)}
 });
+
 
 

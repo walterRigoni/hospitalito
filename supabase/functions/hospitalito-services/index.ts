@@ -119,12 +119,12 @@ Deno.serve(async(req:Request)=>{
     if(u.error&&u.error.code!=='23505')throw u.error;if(u.data?.length)return R({ok:true,branding});
    }throw Error('Hubo otro cambio de membrete. Reintentá.');
   }
-  if(a.role==='superadmin'||a.role==='contabilidad')throw Error('Este rol no accede a registros clínicos.');if(['save','uploadConsent','finishConsent'].includes(act)){const l=await c.rpc('hc284_access_mode',{p_data_id:a.dataId,p_username:a.username});if(l.error)throw l.error;if(l.data==='ro')throw Error('La licencia permite consulta. Revisá Facturación para habilitar nuevas cargas.');}
+  if(a.role==='superadmin'||a.role==='contabilidad')throw Error('Este rol no accede a registros clínicos.');if(['save','uploadConsent','finishConsent','signConsent'].includes(act)){const l=await c.rpc('hc284_access_mode',{p_data_id:a.dataId,p_username:a.username});if(l.error)throw l.error;if(l.data==='ro')throw Error('La licencia permite consulta. Revisá Facturación para habilitar nuevas cargas.');}
   if(!['donor','blood_unit','consent_template','consent_patient'].includes(kind))throw Error('Registro inválido.');
   if(act==='list'){
    if(kind==='donor'&&!['hemoterapia','admin'].includes(a.role))throw Error('Los datos personales de donantes son exclusivos de Hemoterapia.');
    let q=c.from('hc_service_records').select('*').eq('institution_id',i).eq('kind',kind).order('updated_at',{ascending:false}).limit(1000);if(kind==='consent_patient')q=q.eq('patient_id',text(b.patientId));
-   const r=await q;if(r.error)throw r.error;return R({ok:true,records:r.data||[]});
+   const r=await q;if(r.error)throw r.error;return R({ok:true,records:(r.data||[]).map((row:any)=>row.payload?.signature?{...row,payload:{...row.payload,signature:{at:row.payload.signature.at}}}:row)});
   }
   if(act==='save'){
    if(!permit(a.role,kind)||kind.startsWith('consent'))throw Error('Tu rol dispone de lectura en este registro.');
@@ -147,9 +147,36 @@ Deno.serve(async(req:Request)=>{
    if(!permit(a.role,kind)||!kind.startsWith('consent'))throw Error('Carga no autorizada.');const path=text(b.path),id=text(b.id);
    if(!new RegExp('^'+i.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'/'+kind+'/'+id+'\\.(pdf|png|jpg|jpeg|txt|docx|doc)$').test(path)||! /^[0-9a-f-]{36}$/.test(id))throw Error('Ruta de archivo inválida.');
    const ext=path.split('.').pop()!,folder=path.slice(0,path.lastIndexOf('/')),filename=path.slice(path.lastIndexOf('/')+1),info=await c.storage.from('hc-consents').list(folder,{search:filename,limit:5});if(info.error)throw info.error;const file=info.data.find((x:any)=>x.name===filename);if(!file)throw Error('El archivo todavía no terminó de subirse.');
-   const payload={title:text(b.title,200)||text(b.filename,200),filename:text(b.filename,200),path,mime:MIME[ext],size:Number(file.metadata?.size||0),signedPaper:!!b.signedPaper};
+   const payload={title:text(b.title,200)||text(b.filename,200),filename:text(b.filename,200),path,mime:MIME[ext],size:Number(file.metadata?.size||0),signedPaper:!!b.signedPaper,purpose:b.purpose==='voluntary_discharge'?'voluntary_discharge':'general'};
    if(kind==='consent_patient'&&!text(b.patientId))throw Error('Seleccioná el paciente.');
    const r=await c.from('hc_service_records').insert({institution_id:i,kind,id,patient_id:kind==='consent_patient'?text(b.patientId):null,payload,updated_by:a.username}).select('*');if(r.error)throw r.error;return R({ok:true,record:r.data[0]});
+  }
+  if(act==='signConsent'){
+   if(!kind.startsWith('consent')||!['admin','medico'].includes(a.role))throw Error('Tu rol no puede guardar firmas de consentimiento.');
+   const id=text(b.id,100),requestId=text(b.requestId,40),patientId=text(b.patientId,100),name=text(b.name,150),dni=text(b.dni,14).replace(/[.\s-]/g,''),image=String(b.image||'');
+   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId))throw Error('Solicitud de firma inválida.');
+   if(!patientId||!name||!/^\d{6,12}$/.test(dni))throw Error('Completá el paciente, el nombre y el DNI de quien firma.');
+   if(image.length>250000||!/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(image))throw Error('La firma en pantalla no tiene un formato válido.');
+   const source=await c.from('hc_service_records').select('payload,patient_id').eq('institution_id',i).eq('kind',kind).eq('id',id).maybeSingle();
+   if(source.error)throw source.error;
+   if(!source.data||kind==='consent_patient'&&source.data.patient_id!==patientId)throw Error('El documento no corresponde a este paciente.');
+   if(source.data.payload.signature)throw Error('El consentimiento ya tiene una firma.');
+   if(!['application/pdf','image/png','image/jpeg','text/plain'].includes(source.data.payload.mime))throw Error('Usá un PDF, una imagen o un archivo de texto para firmar en pantalla.');
+   const patients=await c.from('hc_state').select('payload,record_id').eq('institution_id',a.dataId).eq('bucket','patients').eq('deleted',false).or('record_id.eq.main,record_id.eq.'+(/^[a-zA-Z0-9_-]+$/.test(patientId)?patientId:'invalid'));
+   if(patients.error)throw patients.error;
+   const matches=patients.data.some((row:any)=>{
+     const value=row.payload?.value??row.payload;
+     return Array.isArray(value)?value.some((p:any)=>String(p.id)===patientId):String(value?.id||row.record_id)===patientId;
+   });
+   if(!matches)throw Error('La ficha del paciente todavía no está sincronizada con la institución.');
+   const payload={...source.data.payload,signedPaper:false,sourceId:id,signature:{image,name,dni,at:new Date().toISOString(),professional:a.username}};
+   const saved=await c.from('hc_service_records').insert({institution_id:i,kind:'consent_patient',id:requestId,patient_id:patientId,payload,updated_by:a.username}).select('*').single();
+   if(saved.error?.code==='23505'){
+     const prior=await c.from('hc_service_records').select('*').eq('institution_id',i).eq('kind','consent_patient').eq('id',requestId).eq('patient_id',patientId).maybeSingle();
+     if(prior.data?.payload?.sourceId===id&&prior.data?.updated_by===a.username)return R({ok:true,record:prior.data});
+   }
+   if(saved.error)throw saved.error;
+   return R({ok:true,record:saved.data});
   }
   if(act==='openConsent'){
    if(!kind.startsWith('consent'))throw Error('Documento inválido.');const r=await c.from('hc_service_records').select('payload,patient_id').eq('institution_id',i).eq('kind',kind).eq('id',text(b.id)).maybeSingle();if(r.error)throw r.error;if(!r.data)throw Error('Documento no encontrado.');
@@ -158,3 +185,4 @@ Deno.serve(async(req:Request)=>{
   return R({ok:false,error:'Acción no reconocida.'},400);
  }catch(e){return R({ok:false,error:String((e as any)?.message||e)},400)}
 });
+

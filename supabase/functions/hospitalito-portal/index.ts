@@ -1,3 +1,4 @@
+import {emailAddress,verifiedEmail} from './email323.ts';
 import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type, apikey','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'};
 const response=(body:any,status=200)=>new Response(JSON.stringify(body),{status,headers:CORS});
@@ -42,7 +43,8 @@ const literalLike=(value:string)=>value.replace(/[\\%_]/g,c=>'\\'+c);
 function validUsername(username:string){return /^[a-z0-9][a-z0-9_.+@-]{2,99}$/.test(username)&&(!username.includes('@')||/^[^@\s]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(username))&&!['admin','hospitalito'].includes(username);}
 async function register(c:any,b:any,req:Request){
  const username=text(b.username,101).toLowerCase(),password=String(b.password||''),legal_name=text(b.name,150),dni=text(b.dni,20).replace(/\D/g,''),dob=safeDate(b.dob);
- if(!validUsername(username))throw identityError('INVALID_USERNAME','Escribí un correo válido o un usuario de 3 a 100 caracteres, sin espacios.');
+ if(!validUsername(username)||!username.includes('@'))throw identityError('INVALID_USERNAME','Escribí un correo electrónico válido.');
+ await verifiedEmail(c,username,b.emailProof);
  if(password.length<10||password.length>200)throw Error('Usá una contraseña de 10 a 200 caracteres.');
  if(!legal_name||!/^\d{6,9}$/.test(dni)||dob>new Date().toISOString().slice(0,10)||dob<'1900-01-01')throw Error('Revisá nombre, DNI y nacimiento.');
  if(b.confirmedData!==true)throw Error('Confirmá tus datos y el uso de las fotos para verificar tu identidad.');
@@ -62,11 +64,12 @@ async function register(c:any,b:any,req:Request){
    saved.push(await upload(c,b.documentBack,'identity/'+username+'/back',true));
    const salt=crypto.getRandomValues(new Uint8Array(16)),iterations=210000,key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
    const derived=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations},key,256);
-   ok(await c.from('hc_auth_users').insert({username,name:legal_name,email:username.includes('@')?username:'',default_role:'cliente',profile:{preferences:{showSyncStatus:false}},password_salt:hex(salt),password_hash:hex(new Uint8Array(derived)),password_iterations:iterations,active:true,legacy_migrated:true}));created=true;
+   ok(await c.from('hc_auth_users').insert({username,name:legal_name,email:username,verified_email:username,default_role:'cliente',profile:{preferences:{showSyncStatus:false}},password_salt:hex(salt),password_hash:hex(new Uint8Array(derived)),password_iterations:iterations,active:false,legacy_migrated:true}));created=true;
    // Keep the original front column for existing accounts and clients. The reverse is server-owned profile metadata.
    ok(await c.from('hc_portal_clients').insert({username,legal_name,dni,dob,document_path:saved[0].path,profile:{email:username.includes('@')?username:'',identityDocuments:{front:saved[0],back:saved[1]}}}));
    if(institutionId)ok(await c.from('hc_portal_verifications').insert({username,institution_id:institutionId}));
    await audit(c,{username},'register',institutionId,username,{identity:'pending',documentSides:['front','back']});
+   ok(await c.from('hc_auth_users').update({active:true}).eq('username',username));
    return{ok:true,username,pending:true};
  }catch(error){
    if(created){await c.from('hc_portal_verifications').delete().eq('username',username);await c.from('hc_portal_clients').delete().eq('username',username);await c.from('hc_auth_users').delete().eq('username',username);}
@@ -213,3 +216,4 @@ Deno.serve(async(req:Request)=>{
  throw Error('Acción no disponible.');
  }catch(error){const msg=String((error as any)?.message||error);return response({ok:false,error:msg,code:['USERNAME_TAKEN','INVALID_USERNAME','MISSING_FRONT','MISSING_BACK'].includes((error as any)?.code)?(error as any).code:undefined},/Sesión|sesión|acceso|autorizad/i.test(msg)?403:400);}
 });
+

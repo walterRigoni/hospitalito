@@ -1,0 +1,35 @@
+name: Publish Hospitalito v323
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v323.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and publish Hospitalito
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = 9adba215edf440860cd69a50b65dafb64e0c12cd
+          base64 -d .hospitalito/v323.patch.b64 | gzip -d > /tmp/v323.patch
+          git apply --check /tmp/v323.patch
+          git apply /tmp/v323.patch
+          test "$(git hash-object index.html)" = 70e0a7669a05f9166f203bce86acbbe25085c71d
+          cp index.html Hospitalito_v323.html
+          node <<'NODE'
+          const fs=require('fs'), vm=require('vm');
+          const html=fs.readFileSync('index.html','utf8');
+          const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m=>!m[1].includes('src='));
+          scripts.forEach(m=>new vm.Script(m[2]));
+          if(scripts.length!==72)throw Error('Unexpected script count');
+          NODE
+          git config user.name 'Hospitalito releases'
+          git config user.email 'actions@users.noreply.github.com'
+          git add index.html Hospitalito_v323.html
+          git commit -m 'Hospitalito v323: ajustes clínicos, turnos y registro por correo'
+          git push origin HEAD:main
