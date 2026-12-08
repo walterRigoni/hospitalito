@@ -45,8 +45,8 @@ jobs:
               --host-resolver-rules='MAP * ~NOTFOUND' --disable-gpu --no-first-run \
               --user-data-dir="$(mktemp -d)" --window-size="$viewport" --virtual-time-budget=2200 \
               --dump-dom file:///tmp/hospitalito-rx-check.html >/tmp/hospitalito-rx-result.html 2>/tmp/hospitalito-chrome.log
-            if ! rg '<pre id="rx-check">RX325 PASS' /tmp/hospitalito-rx-result.html | cut -c1-220; then
-              rg -A 5 '<pre id="rx-check">' /tmp/hospitalito-rx-result.html | cut -c1-300 || true
+            if ! grep -m1 -F '<pre id="rx-check">RX325 PASS' /tmp/hospitalito-rx-result.html | cut -c1-220; then
+              grep -m1 -F -A 5 '<pre id="rx-check">' /tmp/hospitalito-rx-result.html | cut -c1-300 || true
               tail -15 /tmp/hospitalito-chrome.log
               exit 1
             fi
