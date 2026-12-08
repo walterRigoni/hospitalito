@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v324 · Historia Clínica Digital</title>
+<title>Hospitalito v325 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -1661,8 +1661,8 @@ button.agendaSlot{
 .prNewRxCompact.prWaitingDrug #prCalcBox,
 .prNewRxCompact.prWaitingDrug #btnAddInfusion{ display:none !important; }
 
-.prNewRxCompact.prModePending > :not(.labSectionTitle):not(.prDrugPickRow):not(.hcRxModeChooser){ display:none !important; }
-.prNewRxCompact.prModePending .prDrugPickRow > .field:nth-child(n+3){ display:none !important; }
+.prNewRxCompact.prModePending > :not(.labSectionTitle,.prDrugPickRow,.hc325RxFields,.hcRxModeChooser){ display:none !important; }
+.prNewRxCompact.prModePending .hc325RxFields > .field:not(:first-child){ display:none !important; }
 .hcRxModeChooser{ margin-top:9px; padding:9px; border:1px solid rgba(125,211,252,.3); border-radius:10px; background:rgba(10,35,65,.52); }
 .hcRxModeChooserTitle{ font-weight:800; margin-bottom:7px; }
 .hcRxModeChoices{ display:flex; flex-wrap:wrap; gap:7px; }
@@ -23713,57 +23713,61 @@ function patientHasPendingNurseAlert(patientId){
     }).join("");
   }
 
-  function buildFreeTextPrescriptionsHTML(allItems, options = {}){
-    const historicalView = !!options.historicalView;
-    let list = (Array.isArray(allItems) ? allItems : []).filter(it => !hcIsDeletedPrescriptionItem(it)).filter(hcIsFreeTextPrescriptionItem);
-    const currentUser = getCurrentUser ? getCurrentUser() : null;
-    const isMedicoNow = currentUser?.role === "medico";
-    const isEnfermeroNow = currentUser?.role === "enfermero";
-    if(isEnfermeroNow && !historicalView) list = list.filter(it => it.active !== false && !it.deletedAt);
-    else list = list.filter(it => !it.deletedAt);
+  function buildPrescriptionIndicationsHTML(allItems, {historicalView = false} = {}){
+    const role = getCurrentUser()?.role;
+    const canEdit = role === "medico" && !historicalView;
+    const canAcknowledge = role === "enfermero" && !historicalView;
+    const nutritionRows = [];
+    const freeTextRows = [];
 
-    if(!list.length){
-      return `<div class="muted" style="font-size:12px;">Sin indicaciones libres cargadas.</div>`;
+    for(const item of allItems){
+      if(hcIsDeletedPrescriptionItem(item) || !hcIsFreeTextPrescriptionItem(item)) continue;
+      if(canAcknowledge && item.active === false) continue;
+
+      const raw = String(item.text || item.freeText || item.preparationText || "");
+      const description = hc286IsDiet(item) ? hc286DietText(item,selectedPatientId) : raw;
+      const kind = window.hc323NutritionKind(item,description);
+      const nutritionLabel = {plate:"Dieta",enteral:"Nutrición enteral",parenteral:"Nutrición parenteral"}[kind];
+      const id = escHTML(item.id);
+      const pending = canAcknowledge && item.pendingNurseAlert && !nurseAckSuppressesPendingAlert(item);
+      const acknowledgement = pending ? `<label class="hc325RxAck">
+        <input type="checkbox" data-pr-action="nurse-ack" data-pr-id="${id}">
+        <span>Nueva indicación · Visto enfermería</span>
+      </label>` : "";
+      const editLabel = `Editar ${nutritionLabel || "indicación"}`;
+      const edit = canEdit ? `<button type="button" class="btn small hc325RxPencil" data-pr-action="edit-free-text" data-pr-id="${id}" title="${escHTML(editLabel)}" aria-label="${escHTML(editLabel)}">${window.hc323RxButton("Editar","edit")}</button>` : "";
+      const status = item.active === false ? "Inactiva" : "Vigente";
+
+      if(kind){
+        nutritionRows.push(`<div class="prListItem hc323NutritionRow ${pending ? "hcNurseItemAlert" : ""}" data-pr-item-id="${id}">
+          <div class="hc325NutritionDetails">
+            ${window.hc323RxGlyph(kind,nutritionLabel)}
+            <strong>${nutritionLabel}</strong>
+            <span class="hc325NutritionDescription">${escHTML(description)}</span>
+            ${item.active === false ? `<span class="hc325IndicationState">${status}</span>` : ""}
+            ${acknowledgement}
+          </div>
+          ${edit}
+        </div>`);
+        continue;
+      }
+
+      const created = dmyhmFromISODateTime(item.createdAt || item.startedAt || item.startAt || "") || "—";
+      const updated = item.updatedAt ? (dmyhmFromISODateTime(item.updatedAt) || item.updatedAt) : "";
+      freeTextRows.push(`<div class="prListItem freeTextRxItem ${pending ? "hcNurseItemAlert" : ""}" data-pr-item-id="${id}">
+        <div class="hc325FreeTextDetails">
+          <div class="hc325FreeTextHeading"><strong>${escHTML(item.modulePrescription ? item.drugName || "Indicación" : "Indicación libre")}</strong><span class="hc325IndicationState">${status}</span>${acknowledgement}</div>
+          <div class="freeTextRxText">${escHTML(description)}</div>
+          <div class="freeTextRxMeta">Indicada: ${escHTML(created)}${item.createdByName ? ` • ${escHTML(item.createdByName)}` : ""}${updated ? ` • Actualizada: ${escHTML(updated)}` : ""}</div>
+        </div>
+        ${edit}
+      </div>`);
     }
 
-    return list.map(it=>{
-      const alertBlink = !historicalView && isEnfermeroNow && !!it.pendingNurseAlert && !nurseAckSuppressesPendingAlert(it);
-      const createdTxt = dmyhmFromISODateTime(it.createdAt || it.startedAt || it.startAt || "") || "—";
-      const updatedTxt = it.updatedAt ? (dmyhmFromISODateTime(it.updatedAt) || it.updatedAt) : "";
-      const statusLabel = it.active === false ? "Inactiva" : "Vigente";
-      const statusColor = it.active === false ? "#7dd3fc" : "#68d391";
-      const statusBg = it.active === false ? "rgba(80,160,255,.18)" : "rgba(50,180,100,.18)";
-      const isNutrition = hc286IsDiet(it);
-      const freeText = String(it.text || it.freeText || it.preparationText || "");
-      const displayText = isNutrition ? hc286DietText(it,selectedPatientId) : freeText;
-      const nutritionKind = window.hc323NutritionKind(it,displayText);
-      const nutritionLabel = ({plate:"Dieta",enteral:"Nutrición enteral",parenteral:"Nutrición parenteral"})[nutritionKind];
-      return `
-        <div class="card prListItem freeTextRxItem ${nutritionKind ? "hc323NutritionRow" : ""} ${alertBlink ? "hcNurseItemAlert" : ""}" data-pr-item-id="${escHTML(it.id)}" style="${alertBlink ? "animation:nurseBlink 1s infinite; border-color:rgba(255,165,0,.8) !important;" : ""}">
-          <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
-            <div class="hcRxInfo" style="min-width:0; flex:1;">
-              ${nutritionKind ? window.hc323RxGlyph(nutritionKind,nutritionLabel) : ""}
-              <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-                <div class="${isNutrition ? "hc275NutritionTitle" : ""}" style="font-weight:1000; font-size:12px;">${nutritionLabel || "Indicación libre"}</div>
-                <span style="display:inline-block; padding:1px 6px; border-radius:999px; font-size:10px; font-weight:900; color:${statusColor}; background:${statusBg}; border:1px solid rgba(255,255,255,.12);">${escHTML(statusLabel)}</span>
-                ${alertBlink ? `<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:900; background:rgba(255,165,0,.22); color:#f6ad55; border:1px solid rgba(255,165,0,.55);">Nueva indicación médica</span>` : ``}
-                ${alertBlink ? `<label style="display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:900; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.18); cursor:pointer;"><input type="checkbox" data-pr-action="nurse-ack" data-pr-id="${escHTML(it.id)}" style="width:auto; margin:0;"> Visto enfermería</label>` : ``}
-              </div>
-              <div class="freeTextRxText">${escHTML(displayText)}</div>
-              <div class="freeTextRxMeta">
-                Indicada: ${escHTML(createdTxt)}${it.createdByName ? ` • ${escHTML(it.createdByName)}` : ``}${updatedTxt ? ` • Actualizada: ${escHTML(updatedTxt)}` : ``}
-              </div>
-            </div>
-            ${!historicalView && isMedicoNow ? `
-              <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end; flex:0 0 auto;">
-                <button type="button" class="btn small" data-pr-action="edit-free-text" data-pr-id="${escHTML(it.id)}" title="Editar ${escHTML(nutritionLabel || "indicación")}" aria-label="Editar ${escHTML(nutritionLabel || "indicación")}">${window.hc323RxButton("Editar","edit")}</button>
-                ${nutritionKind ? "" : `<button type="button" class="btn small danger" data-pr-action="delete-free-text" data-pr-id="${escHTML(it.id)}">Eliminar</button>`}
-              </div>
-            ` : ``}
-          </div>
-        </div>
-      `;
-    }).join("");
+    return [
+      nutritionRows.length ? `<section class="card hc325IndicationList" aria-label="Nutrición">${nutritionRows.join("")}</section>` : "",
+      freeTextRows.length ? `<section class="card hc325IndicationList" aria-label="Indicaciones libres y de otros módulos">${freeTextRows.join("")}</section>` : ""
+    ].join("");
   }
 
   function buildRows(items, options = {}){
@@ -23940,8 +23944,10 @@ function patientHasPendingNurseAlert(patientId){
         <div class="hcRxCompactGrid">
           <div class="hcRxCompactMain">
             ${window.hc323RxGlyph(window.hc323RxKind(viaTxt,nombre,true),nombre)}
-            <div class="hcRxCompactDrug">${escHTML(nombre)}</div>
-            <div class="hcRxCompactPrep">${escHTML(compactPreparation || prepTxt || "—")}</div>
+            <div class="hc325InfusionDescription">
+              <div class="hcRxCompactDrug" title="${escHTML(nombre)}">${escHTML(nombre)}</div>
+              <div class="hcRxCompactPrep" title="${escHTML(prepTxt || compactPreparation || "—")}">${escHTML(compactPreparation || prepTxt || "—")}</div>
+            </div>
             ${(compactScheduleText || compactAlert || alertBlink) ? `<div class="hcRxCompactScheduleLine">
               <span class="hcRxCompactSchedule ${intermittentSchedule?.dueSlot && !intermittentRunning ? "is-due" : ""}" title="${escHTML(compactScheduleText || compactAlert)}">${escHTML(compactScheduleText || compactAlert)}</span>
               <span class="hcRxCompactNurseInline">
@@ -25330,6 +25336,8 @@ function patientHasPendingNurseAlert(patientId){
   if(root.dataset.prPanelPatient !== String(pid || "")){
     root.dataset.prPanelPatient=String(pid || "");
     root.dataset.prPanelOpen="";
+    root.dataset.prFreeTextEditId="";
+    root.dataset.prFreeTextDraft="";
     root.dataset.prModeDetails="";
     root.dataset.prEditingId="";
     root.dataset.prDrug="";
@@ -25395,6 +25403,10 @@ function patientHasPendingNurseAlert(patientId){
     : null;
   const isEditingPrescription = !!currentEditingItem;
   const showRxPanel = isMedico && isCurrentPlanView && (root.dataset.prPanelOpen === "1" || isEditingPrescription);
+  const editingIndication = isMedico && isCurrentPlanView && (cur.prescripciones.infusionesContinuas || []).find(item=>
+    item.id === root.dataset.prFreeTextEditId && hcIsFreeTextPrescriptionItem(item) && !hcIsDeletedPrescriptionItem(item)
+  );
+  const editingNutrition = editingIndication && window.hc323NutritionKind(editingIndication, editingIndication.text || editingIndication.freeText || editingIndication.preparationText || "");
   const autoWeight = getPatientWeight(pid);
   const selectedDrugId = root.dataset.prDrug || "";
   const selectedProtocolProfileId = root.dataset.prProtocolProfile || "";
@@ -25584,7 +25596,7 @@ function patientHasPendingNurseAlert(patientId){
       <div class="presDailyToolbar">
         <div class="presDailyMain">
           <div class="presDailyTitle">Prescripciones del día</div>
-          ${isMedico && isCurrentPlanView ? `<button type="button" class="btn primary hc275NewRxButton hc323IconOnly" title="${showRxPanel ? 'Cerrar nueva prescripción' : 'Nueva prescripción'}" aria-label="${showRxPanel ? 'Cerrar nueva prescripción' : 'Nueva prescripción'}" id="btnToggleNewPrescription">${window.hc323RxButton(showRxPanel ? "Cerrar nueva prescripción" : "Nueva prescripción",showRxPanel ? "close" : "plus")}</button>` : ``}
+          ${isMedico && isCurrentPlanView ? `<button type="button" class="btn primary hc275NewRxButton hc323IconOnly" title="${showRxPanel ? 'Cerrar nueva prescripción' : 'Nueva prescripción'}" aria-label="${showRxPanel ? 'Cerrar nueva prescripción' : 'Nueva prescripción'}" aria-expanded="${showRxPanel}" id="btnToggleNewPrescription">${window.hc323RxButton(showRxPanel ? "Cerrar nueva prescripción" : "Nueva prescripción",showRxPanel ? "close" : "plus")}</button>` : ``}
           <div class="presDailyClock">Plan activo: ${escHTML(activePlanDate)} (06 a 04 h) • Ahora: ${escHTML(dmyhmFromISODateTime(isoNowLocalFull()) || isoNowLocalFull())}</div>
         </div>
         <div class="presDailyActions">
@@ -25599,24 +25611,29 @@ function patientHasPendingNurseAlert(patientId){
       ${!isCurrentPlanView ? `<div class="presHistoryBanner">Historial: ${escHTML(selectedPrescriptionDate)} • Solo consulta.</div>` : ``}
     </div>
     ${showRxPanel ? `
-      <div class="card prNewRxCompact ${currentDrug ? "prDrugChosen" : "prWaitingDrug"} ${modePending ? "prModePending" : ""}" style="margin-top:6px; padding:5px 7px;">
+      <div id="prMedicationEditor" class="card prNewRxCompact ${currentDrug ? "prDrugChosen" : "prWaitingDrug"} ${modePending ? "prModePending" : ""}" style="margin-top:6px; padding:5px 7px;">
         <div class="labSectionTitle">
           ${isEditingPrescription ? "Editar prescripción" : "Nueva prescripción"}
           ${isEditingPrescription ? `<span class="prEditBadge">modificando indicación reglada</span>` : ``}
         </div>
-        <div class="row4 prDrugPickRow">
+        <div class="prDrugPickRow">
           <div class="field">
-            <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">Droga ${currentDrug ? `<button type="button" class="btn small" id="btnDrugProtocol" style="padding:5px 9px;font-size:11px;">Configurar</button>` : ``}</label>
+            <label for="prDrugSearchInput" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">Medicamento ${currentDrug ? `<button type="button" class="btn small" id="btnDrugProtocol" style="padding:5px 9px;font-size:11px;">Configurar</button>` : ``}</label>
             <div class="prDrugCombo">
-              <input id="prDrugSearchInput" value="${escHTML(currentDrugSearch)}" placeholder="🔎 Buscar medicamento" autocomplete="off" />
-              <select id="prDrugSel" title="Desplegar lista alfabética de farmacia">
-                <option value="">— lista —</option>
+              <input id="prDrugSearchInput" value="${escHTML(currentDrugSearch)}" placeholder="Buscar medicamento" autocomplete="off" aria-controls="hcV246RxPortal" aria-describedby="prDrugSearchHint" />
+              <button type="button" class="btn small" id="prDrugCatalog" aria-controls="hcV246RxPortal" aria-expanded="false">Lista</button>
+              <select id="prDrugSel" hidden>
+                <option value="">Lista</option>
                 ${prescriptionDrugOptions.map(x => `<option value="${escHTML(x.value)}" ${x.value===currentChoiceValue?"selected":""}>${escHTML(x.label)}</option>`).join("")}
               </select>
             </div>
             <div id="prDrugSearchHint" class="muted" style="font-size:10px; margin-top:2px;">${escHTML(prescriptionDrugSearchHint)}</div>
             ${currentDrug && currentProtocol?.enabled ? `<div style="font-size:9.5px;margin-top:2px;color:#9ae6b4;font-weight:800;">${escHTML(currentProtocol.profileName||"Protocolo")} • ${escHTML(currentProtocol.via||"")}${currentProtocol.evMode?` • ${escHTML(evAdministrationModeLabel(currentProtocol.evMode))}`:""} • mín ${escHTML(formatDoseValue(currentProtocolEval?.minDose ?? currentProtocol.minDose))} • media ${escHTML(formatDoseValue(currentProtocolEval?.mediaDose ?? currentProtocol.mediaDose))} • máx ${escHTML(formatDoseValue(currentProtocolEval?.maxDose ?? currentProtocol.maxDose))} ${escHTML(currentProtocol.doseUnit || currentDrug.unidadLabel || "")} • inicia ${escHTML(hcProtocolDoseLevelLabel(currentProtocolEval?.startDoseLevel || currentProtocol.startDoseLevel))}</div>` : (currentDrug ? `<div style="font-size:10.5px;margin-top:3px;color:#fbd38d;">Prescripción manual • Configurar abre la ficha de esta medicación y presentación.</div>` : `<div class="muted" style="font-size:10.5px;margin-top:3px;">La medicación agregada por Farmacia aparece aquí con su presentación y puede configurarse.</div>`)}
+            <div id="hcV246RxPortal" role="group" aria-label="Medicamentos de Farmacia" hidden></div>
           </div>
+        </div>
+        ${currentDrug ? `
+        <div class="row3 hc325RxFields">
           <div class="field">
             <label for="prPresentationSel">Presentación</label>
             <select id="prPresentationSel">${(currentDrug?.presentaciones || []).map(p => `<option value="${escHTML(p.id)}" ${p.id===currentPresentation?.id?"selected":""}>${escHTML(p.label || p.forma || "Presentación")}</option>`).join("")}</select>
@@ -25636,9 +25653,9 @@ function patientHasPendingNurseAlert(patientId){
                 : PRESCRIPTION_FREQUENCY_OPTIONS.map(f => `<option value="${escHTML(f.value)}" ${f.value===currentRegularidad?"selected":""}>${escHTML(f.label)}</option>`).join("")}
             </select>
           </div>
-        </div>
+        </div>` : ``}
 
-        ${modePending ? `<div class="hcRxModeChooser"><div class="hcRxModeChooserTitle">${currentDrug ? `Elegí cómo administrar ${escHTML(currentDrug.nombre)}` : "Buscá o elegí una droga"}</div>${currentDrug ? `<div class="hcRxModeChoices">${modeChoices.join("")}</div>${unconfiguredModeChoices.length ? `<details class="hc264OtherModes"><summary>Configurar otras opciones (${unconfiguredModeChoices.length})</summary><div class="hcRxModeChoices">${unconfiguredModeChoices.join("")}</div></details>` : ""}<div style="margin-top:8px;"><button type="button" class="btn small" id="btnManualPrescription">Completar prescripción manual</button></div>` : ``}</div>` : ``}
+        ${modePending && currentDrug ? `<div class="hcRxModeChooser"><div class="hcRxModeChooserTitle">Elegí cómo administrar ${escHTML(currentDrug.nombre)}</div><div class="hcRxModeChoices">${modeChoices.join("")}</div>${unconfiguredModeChoices.length ? `<details class="hc264OtherModes"><summary>Configurar otras opciones (${unconfiguredModeChoices.length})</summary><div class="hcRxModeChoices">${unconfiguredModeChoices.join("")}</div></details>` : ""}<div style="margin-top:8px;"><button type="button" class="btn small" id="btnManualPrescription">Completar prescripción manual</button></div></div>` : ``}
 
         ${currentIVMode ? `
           <div class="row prEVSecondaryRow" style="margin-top:5px;">
@@ -26006,16 +26023,16 @@ function patientHasPendingNurseAlert(patientId){
       </div>
     ` : ``}
 
-    ${showRxPanel ? `
+    ${showRxPanel || editingIndication ? `
       <div class="card freeTextRxBox">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;">
-          <div class="labSectionTitle" style="margin:0;">Indicación con texto libre</div>
-          ${root.dataset.prFreeTextEditId ? `<span class="prEditBadge">Editando indicación libre</span>` : ``}
+          <label class="labSectionTitle" for="prFreeTextInput" style="margin:0;">${editingNutrition ? "Editar indicación de nutrición" : (editingIndication ? "Editar indicación libre" : "Indicación con texto libre")}</label>
         </div>
         <textarea id="prFreeTextInput" placeholder="Ej: Control estricto de diuresis. Avisar si TA sistólica menor a 90 mmHg. Cabecera a 30°.">${escHTML(root.dataset.prFreeTextDraft || "")}</textarea>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
-          <button type="button" class="btn primary small" id="btnAddFreeTextPrescription">${root.dataset.prFreeTextEditId ? "Guardar indicación" : "Agregar indicación libre"}</button>
-          ${root.dataset.prFreeTextEditId ? `<button type="button" class="btn small" id="btnCancelFreeTextPrescription">Cancelar</button>` : ``}
+          <button type="button" class="btn primary small" id="btnAddFreeTextPrescription">${editingIndication ? "Guardar indicación" : "Agregar indicación libre"}</button>
+          ${editingIndication ? `<button type="button" class="btn small" id="btnCancelFreeTextPrescription">Cancelar</button>` : ``}
+          ${editingIndication && !editingNutrition ? `<button type="button" class="btn small danger" data-pr-action="delete-free-text" data-pr-id="${escHTML(editingIndication.id)}">Eliminar</button>` : ``}
         </div>
         <div class="muted" style="font-size:10px; margin-top:4px;">Queda visible en Prescripciones para médico y enfermería; Enfermería recibe aviso de nueva indicación.</div>
       </div>
@@ -26031,10 +26048,7 @@ function patientHasPendingNurseAlert(patientId){
       ${buildCompactScheduledMedicationHTML(visibleItems, { selectedDate: selectedPrescriptionDate, historicalView: !isCurrentPlanView })}
     </div>
 
-    <div class="card" style="margin-top:7px;">
-      <div class="labSectionTitle">Indicaciones libres / indicaciones de módulos</div>
-      ${buildFreeTextPrescriptionsHTML(visibleItems, { historicalView: !isCurrentPlanView })}
-    </div>
+    ${buildPrescriptionIndicationsHTML(visibleItems, { historicalView: !isCurrentPlanView })}
 
     ${isFarmaceutico ? `
       <div class="card" style="margin-top:10px;">
@@ -26061,6 +26075,8 @@ function patientHasPendingNurseAlert(patientId){
   }));
 
   root.querySelector("#btnToggleNewPrescription")?.addEventListener("click",()=>{
+    root.dataset.prFreeTextEditId = "";
+    root.dataset.prFreeTextDraft = "";
     if(showRxPanel){
       root.dataset.prPanelOpen="";
       root.dataset.prModeDetails="";
@@ -26725,72 +26741,38 @@ function patientHasPendingNurseAlert(patientId){
       return out;
     }
 
-    function hcV246EnsureRxPortal(){
-      let box = document.getElementById("hcV246RxPortal");
-      if(box) return box;
-      box = document.createElement("div");
-      box.id = "hcV246RxPortal";
-      box.setAttribute("role","listbox");
-      box.style.cssText = [
-        "position:fixed",
-        "z-index:2147483640",
-        "display:none",
-        "min-width:340px",
-        "max-width:calc(100vw - 20px)",
-        "max-height:55vh",
-        "overflow:auto",
-        "padding:5px",
-        "border:1px solid #79a9d4",
-        "border-radius:10px",
-        "background:#06182d",
-        "box-shadow:0 24px 70px rgba(0,0,0,.72)",
-        "color:#fff"
-      ].join(";");
-      document.body.appendChild(box);
-      return box;
-    }
-
-    function hcV246PositionRxPortal(input, box){
-      if(!input?.isConnected || !box) return;
-      const r = input.getBoundingClientRect();
-      const margin = 8;
-      const width = Math.min(Math.max(r.width * 2.0, 460), window.innerWidth - margin * 2);
-      box.style.width = Math.max(320, width) + "px";
-      box.style.left = Math.min(
-        Math.max(margin, r.left),
-        Math.max(margin, window.innerWidth - width - margin)
-      ) + "px";
-      const below = window.innerHeight - r.bottom - margin;
-      if(below >= 210){
-        box.style.top = (r.bottom + 4) + "px";
-        box.style.bottom = "auto";
-        box.style.maxHeight = Math.max(160, Math.min(460, below - 4)) + "px";
-      }else{
-        box.style.top = "auto";
-        box.style.bottom = Math.max(margin, window.innerHeight - r.top + 4) + "px";
-        box.style.maxHeight = Math.max(150, Math.min(460, r.top - margin - 4)) + "px";
-      }
-    }
+    const drugResults = $("#hcV246RxPortal");
+    const drugCatalogButton = $("#prDrugCatalog");
 
     function hcV246CloseRxPortal(){
-      const box = document.getElementById("hcV246RxPortal");
-      if(box) box.style.display = "none";
-      if(window.__hcV246RxState) window.__hcV246RxState.active = -1;
+      if(drugResults) drugResults.hidden = true;
+      drugCatalogButton?.setAttribute("aria-expanded","false");
+      if(window.__hcV246RxState?.input === drugSearchInput) window.__hcV246RxState = null;
+    }
+
+    function choosePrescriptionDrug(row){
+      const value = String(row.value || "");
+      if(value && !Array.from(drugSel.options).some(option=>option.value === value)){
+        drugSel.add(new Option(row.label || row.drug?.nombre || "Medicamento", value));
+      }
+      drugSearchInput.value = row.label || row.drug?.nombre || "";
+      root.dataset.prDrugSearch = drugSearchInput.value;
+      drugSel.value = value;
+      hcV246CloseRxPortal();
+      drugSel.dispatchEvent(new Event("change",{bubbles:true}));
     }
 
     function hcV246DrawRxPortal(showAll = false){
-      if(!drugSearchInput || !drugSel) return;
+      if(!drugSearchInput || !drugSel || !drugResults) return;
       const query = showAll ? "" : String(drugSearchInput.value || "");
       const rows = hcV246PrescriptionRows(query);
-      const box = hcV246EnsureRxPortal();
+      const box = drugResults;
 
       window.__hcV246RxState = {
         input: drugSearchInput,
-        select: drugSel,
         rows,
         active: -1,
-        close: hcV246CloseRxPortal,
-        position: ()=>hcV246PositionRxPortal(drugSearchInput, box)
+        close: hcV246CloseRxPortal
       };
 
       box.innerHTML = rows.length
@@ -26804,45 +26786,26 @@ function patientHasPendingNurseAlert(patientId){
               mode,
               row?.manual ? "Prescripción manual" : ""
             ].filter(Boolean).join(" • ");
-            return `<button type="button" data-hc-v246-rx="${i}" style="display:block;width:100%;text-align:left;padding:8px 9px;border:0;border-bottom:1px solid rgba(125,169,209,.18);background:transparent;color:#fff;cursor:pointer;font-size:12px;line-height:1.22;">
-              <span style="display:block;font-weight:1000;color:#fff;">${escHTML(row.label || row?.drug?.nombre || "Medicamento")}</span>
-              ${meta ? `<span style="display:block;margin-top:2px;font-size:10px;color:#c7dced;">${escHTML(meta)}</span>` : ""}
+            return `<button type="button" data-hc-v246-rx="${i}">
+              <strong>${escHTML(row.label || row?.drug?.nombre || "Medicamento")}</strong>
+              ${meta ? `<small>${escHTML(meta)}</small>` : ""}
             </button>`;
           }).join("")
-        : `<div style="padding:10px;color:#d8e8f6;font-size:11px;">Sin coincidencias en el catálogo de Farmacia de esta institución.</div>`;
+        : `<div class="muted" role="status">Sin coincidencias en el catálogo de Farmacia de esta institución.</div>`;
 
-      box.querySelectorAll("[data-hc-v246-rx]").forEach(btn=>{
-        btn.addEventListener("mouseenter", ()=>{
-          const st = window.__hcV246RxState;
-          if(!st) return;
-          st.active = Number(btn.dataset.hcV246Rx);
-          box.querySelectorAll("[data-hc-v246-rx]").forEach((b,j)=>{
-            b.style.background = j === st.active ? "#1b588f" : "transparent";
-          });
+      box.querySelectorAll("[data-hc-v246-rx]").forEach((button, index)=>{
+        button.addEventListener("mouseenter", ()=>{
+          const state = window.__hcV246RxState;
+          if(state?.input !== drugSearchInput) return;
+          state.active = index;
+          box.querySelector(".hc325DrugActive")?.classList.remove("hc325DrugActive");
+          button.classList.add("hc325DrugActive");
         });
-        hc266BindScrollableChoice(btn,box,()=>{
-          const st = window.__hcV246RxState;
-          const row = st?.rows?.[Number(btn.dataset.hcV246Rx)];
-          if(!row) return;
-
-          const value = String(row.value || "");
-          if(value && !Array.from(drugSel.options).some(o=>String(o.value)===value)){
-            const opt = document.createElement("option");
-            opt.value = value;
-            opt.textContent = String(row.label || row?.drug?.nombre || "Medicamento");
-            drugSel.appendChild(opt);
-          }
-
-          drugSearchInput.value = String(row.label || row?.drug?.nombre || "");
-          root.dataset.prDrugSearch = drugSearchInput.value;
-          drugSel.value = value;
-          hcV246CloseRxPortal();
-          drugSel.dispatchEvent(new Event("change",{bubbles:true}));
-        });
+        hc266BindScrollableChoice(button,box,()=>choosePrescriptionDrug(rows[index]));
       });
-
-      box.style.display = "block";
-      hcV246PositionRxPortal(drugSearchInput, box);
+      box.hidden = false;
+      drugCatalogButton.setAttribute("aria-expanded","true");
+      box.scrollTop = 0;
 
       const hint = $("#prDrugSearchHint");
       if(hint){
@@ -26860,12 +26823,9 @@ function patientHasPendingNurseAlert(patientId){
       drugSearchInput.dataset.hcV245Rx = "1";
       drugSearchInput.dataset.hcV246Rx = "1";
 
-      drugSearchInput.addEventListener("focus", ()=>{
-        hcV246DrawRxPortal(!String(drugSearchInput.value || "").trim());
-      });
-
       drugSearchInput.addEventListener("input", ()=>{
-        hcV246DrawRxPortal(false);
+        if(drugSearchInput.value.trim()) hcV246DrawRxPortal(false);
+        else hcV246CloseRxPortal();
       });
 
       drugSearchInput.addEventListener("keydown", ev=>{
@@ -26886,18 +26846,7 @@ function patientHasPendingNurseAlert(patientId){
           const row = state.active >= 0 ? state.rows[state.active] : (state.rows.length === 1 ? state.rows[0] : null);
           if(row){
             ev.preventDefault();
-            const value = String(row.value || "");
-            if(value && !Array.from(drugSel.options).some(o=>String(o.value)===value)){
-              const opt = document.createElement("option");
-              opt.value = value;
-              opt.textContent = String(row.label || row?.drug?.nombre || "Medicamento");
-              drugSel.appendChild(opt);
-            }
-            drugSearchInput.value = String(row.label || row?.drug?.nombre || "");
-            root.dataset.prDrugSearch = drugSearchInput.value;
-            drugSel.value = value;
-            hcV246CloseRxPortal();
-            drugSel.dispatchEvent(new Event("change",{bubbles:true}));
+            choosePrescriptionDrug(row);
             return;
           }
         }else if(ev.key === "Escape"){
@@ -26909,14 +26858,20 @@ function patientHasPendingNurseAlert(patientId){
 
         const box = document.getElementById("hcV246RxPortal");
         box?.querySelectorAll("[data-hc-v246-rx]").forEach((b,j)=>{
-          b.style.background = j === state.active ? "#1b588f" : "transparent";
+          b.classList.toggle("hc325DrugActive", j === state.active);
           if(j === state.active) b.scrollIntoView({block:"nearest"});
         });
       });
 
-      // El listener global histórico que intercepta “— lista —” llama a esta
-      // función, de modo que ahora también usa el catálogo local correcto.
-      drugSel.__hcV246OpenAll = ()=>hcV246DrawRxPortal(true);
+      drugCatalogButton.addEventListener("click",()=>{
+        if(drugResults.hidden) hcV246DrawRxPortal(true);
+        else hcV246CloseRxPortal();
+      });
+      drugResults.addEventListener("keydown", event=>{
+        if(event.key !== "Escape") return;
+        hcV246CloseRxPortal();
+        drugSearchInput.focus({preventScroll:true});
+      });
     }
 
     if(drugSel){
@@ -27795,8 +27750,9 @@ function patientHasPendingNurseAlert(patientId){
         const raw = ($("#prFreeTextInput")?.value || "").trim();
         if(!raw) return alert("Escribí la indicación libre.");
         const list = cl2?.[pid]?.prescripciones?.infusionesContinuas || [];
-        const editId = root.dataset.prFreeTextEditId || "";
-        const idx = editId ? list.findIndex(x => x.id === editId) : -1;
+        const editId = editingIndication?.id;
+        const idx = editId ? list.findIndex(x => x.id === editId && hcIsFreeTextPrescriptionItem(x) && !hcIsDeletedPrescriptionItem(x)) : -1;
+        if(editId && idx < 0) return;
         const nowIso = isoNowLocalFull();
 
         if(idx >= 0){
@@ -27874,6 +27830,8 @@ function patientHasPendingNurseAlert(patientId){
       const item = list.find(x => x.id === id && hcIsFreeTextPrescriptionItem(x));
       if(!item) return;
       if(item.linkedModuleId&&(getClinical()[pid]?.nutritionRequests||[]).some(record=>String(record.id)===String(item.linkedModuleId)&&!record.deletedAt)){medTab="nutricion";renderMed();window.hc324StartNutritionEdit?.(document.getElementById("medNutricion"),pid,item.linkedModuleId);return;}
+      root.dataset.prPanelOpen = "";
+      root.dataset.prEditingId = "";
       root.dataset.prFreeTextEditId = item.id;
       root.dataset.prFreeTextDraft = item.text || item.freeText || item.preparationText || "";
       renderPrescripciones();
@@ -27886,8 +27844,8 @@ function patientHasPendingNurseAlert(patientId){
       if(!isMedico || !isCurrentPlanView) return;
       const id = btn.getAttribute("data-pr-id") || "";
       const list = cl2?.[pid]?.prescripciones?.infusionesContinuas || [];
-      const idx = list.findIndex(x => x.id === id && hcIsFreeTextPrescriptionItem(x));
-      if(idx < 0) return;
+      const idx = list.findIndex(x => x.id === id && hcIsFreeTextPrescriptionItem(x) && !hcIsDeletedPrescriptionItem(x));
+      if(idx < 0 || window.hc323NutritionKind(list[idx], list[idx].text || list[idx].freeText || list[idx].preparationText || "")) return;
       if(!confirm("¿Eliminar esta indicación libre?")) return;
       cl2[pid].prescripciones.historial = Array.isArray(cl2[pid].prescripciones.historial) ? cl2[pid].prescripciones.historial : [];
       const delAt = isoNowLocalFull();
@@ -27963,7 +27921,7 @@ function patientHasPendingNurseAlert(patientId){
       root.dataset.prStartTouched = "1";
 
       renderPrescripciones();
-      setTimeout(()=> document.querySelector("#prDrugSel")?.scrollIntoView({ behavior:"smooth", block:"center" }), 80);
+      setTimeout(()=> document.querySelector("#prDrugSearchInput")?.scrollIntoView({ behavior:"smooth", block:"center" }), 80);
     });
   });
 
@@ -47741,48 +47699,22 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
 (()=>{
   'use strict';
 
-  // El click sobre “— lista —” estaba siendo interceptado por capas históricas.
-  // Redirigirlo al buscador que nació dentro del render actual de Prescripciones.
-  try{
-    hcV195OpenPrescriptionDrugMenu = function(select){
-      if(select && typeof select.__hcV246OpenAll === "function"){
-        select.__hcV246OpenAll();
-        return;
-      }
-      const input = select?.closest?.(".prDrugCombo")?.querySelector?.("#prDrugSearchInput");
-      if(input){
-        try{ input.focus({preventScroll:true}); }catch(_){ input.focus(); }
-        input.dispatchEvent(new Event("input",{bubbles:true}));
-      }
-    };
-  }catch(_){}
-
-  // Cerrar/reacomodar el portal nuevo sin interferir con el resto del formulario.
+  // Cerrar el catálogo al salir de sus controles.
   if(!window.__hcV246GlobalSearchEvents){
     window.__hcV246GlobalSearchEvents = true;
     document.addEventListener("pointerdown", ev=>{
       const st = window.__hcV246RxState;
       if(!st) return;
-      if(ev.target?.closest?.("#hcV246RxPortal,#prDrugSearchInput,#prDrugSel")) return;
+      if(ev.target?.closest?.("#hcV246RxPortal,#prDrugSearchInput,#prDrugCatalog")) return;
       try{ st.close?.(); }catch(_){}
     }, true);
 
-    window.addEventListener("resize", ()=>{
-      try{ window.__hcV246RxState?.position?.(); }catch(_){}
-    });
-
-    document.addEventListener("scroll", ()=>{
-      try{
-        const box = document.getElementById("hcV246RxPortal");
-        if(box && box.style.display !== "none") window.__hcV246RxState?.position?.();
-      }catch(_){}
-    }, true);
   }
 
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 321;
+  const CURRENT_VERSION = 325;
   function remoteVersionFromHtml(html){
     const s = String(html || "");
     const declared = s.match(/const CURRENT_VERSION\s*=\s*(\d+)/);
@@ -55496,7 +55428,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v324';document.title='Hospitalito · Historia Clínica Digital · v324';
+window.HC_DEMO_VERSION='v325';document.title='Hospitalito · Historia Clínica Digital · v325';
 })();
 
 </script>
@@ -56401,5 +56333,192 @@ window.hc324MountStudies=(root,pid,canWrite)=>{
 })();
 
 </script>
+<style id="hc-v325-prescriptions">
+/* The catalogue occupies its own space between search and prescription fields. */
+body #medPanel #medPres #prMedicationEditor .prDrugCombo{
+  grid-template-columns:minmax(0,1fr) max-content;
+  height:auto;
+  min-width:0;
+  overflow:visible;
+}
+body #medPanel #medPres #prMedicationEditor .prDrugCombo :is(input,#prDrugCatalog){
+  width:100%;
+  min-width:0;
+  min-height:34px!important;
+  height:34px!important;
+}
+body #medPanel #medPres #prMedicationEditor #prDrugSel[hidden]{display:none!important}
+body #medPanel #medPres #prMedicationEditor #prDrugCatalog{padding-inline:9px!important}
+body #medPanel #medPres #prMedicationEditor .hc325RxFields{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important;
+  align-items:start;
+  gap:6px 10px!important;
+  margin-block:7px;
+}
+body #medPanel #medPres #prMedicationEditor .hc325RxFields>.field{min-width:0}
+body #medPanel #medPres #prMedicationEditor .hc325RxFields select{width:100%;min-width:0}
+body #medPanel #medPres #hcV246RxPortal:not([hidden]){
+  max-height:min(240px,32vh);
+  min-height:0;
+  margin-block:4px;
+  border:1px solid var(--hc-theme-line);
+  border-radius:8px;
+  background:var(--hc-theme-surface);
+  color:var(--hc-theme-text);
+}
+body #medPanel #medPres #hcV246RxPortal [data-hc-v246-rx]{
+  display:block;
+  width:100%;
+  padding:5px 8px;
+  border:0;
+  border-bottom:1px solid var(--hc-theme-line);
+  background:transparent;
+  color:var(--hc-theme-text);
+  text-align:start;
+  line-height:1.25;
+  cursor:pointer;
+}
+body #medPanel #medPres #hcV246RxPortal [data-hc-v246-rx]:last-child{border-bottom:0}
+body #medPanel #medPres #hcV246RxPortal [data-hc-v246-rx]:is(:hover,:focus-visible,.hc325DrugActive){
+  background:var(--hc-theme-accent-soft)!important;
+  outline-offset:-2px;
+}
+body #medPanel #medPres #hcV246RxPortal :is(strong,small){display:block;color:inherit!important}
+body #medPanel #medPres #hcV246RxPortal :is(small,.muted){color:var(--hc-theme-muted)!important}
+body #medPanel #medPres #hcV246RxPortal>.muted{padding:6px 8px}
+
+body #medPanel #medPres{--hc325-rx-row-height:33px}
+body #medPanel #medPres :is(.prListItem.hcRxCompactItem,.prListItem.hc323NutritionRow,.prListItem.freeTextRxItem){
+  min-height:var(--hc325-rx-row-height)!important;
+  margin:0!important;
+  padding:1px 4px!important;
+  border:0!important;
+  border-bottom:1px solid var(--hc-theme-line)!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  background:transparent!important;
+  color:var(--hc-theme-text)!important;
+}
+body #medPanel #medPres :is(.hcRxCompactGrid,.hcRxMedicationGrid){
+  min-height:calc(var(--hc325-rx-row-height) - 3px);
+  align-items:center;
+  min-width:0;
+}
+@media(min-width:751px){
+  body #medPanel #medPres .hcRxCompactGrid{grid-template-columns:minmax(0,1fr) minmax(64px,105px) auto}
+  body #medPanel #medPres .hcRxMedicationGrid{grid-template-columns:minmax(0,1fr) 3rem minmax(0,1.55fr) auto!important}
+}
+body #medPanel #medPres .hcRxCompactMain:has(>.hc323RxGlyph){padding-inline-start:26px!important}
+body #medPanel #medPres .hc323RxGlyph{width:20px}
+body #medPanel #medPres .hc323RxGlyph svg{width:19px;height:19px}
+body #medPanel #medPres .hc325InfusionDescription{
+  display:flex;
+  align-items:baseline;
+  gap:6px;
+  min-width:0;
+}
+body #medPanel #medPres .hc325InfusionDescription .hcRxCompactDrug{flex:0 1 auto;min-width:0}
+body #medPanel #medPres .hc325InfusionDescription .hcRxCompactPrep{
+  flex:1 1 12ch;
+  min-width:0;
+  margin:0;
+  border-inline-start:1px solid var(--hc-theme-line);
+  padding-inline-start:6px;
+}
+body #medPanel #medPres .hcRxCompactScheduleLine{min-height:0;margin-top:1px}
+body #medPanel #medPres .hcRxCompactFlow{min-width:0!important}
+body #medPanel #medPres .hcRxCompactControls{gap:4px}
+body #medPanel #medPres .hcRxCompactMlh{line-height:1.12!important}
+body #medPanel #medPres .hcRxCompactMlh .hcRxVasoactiveDose{margin:0;line-height:1.1}
+body #medPanel #medPres .hcRxMedicationGrid>:is(.hcRxMedicationVia,.hcRxMedicationSchedule,.hcRxMedicationControls){
+  min-height:23px!important;
+  padding-block:0!important;
+  padding-inline:3px!important;
+}
+body #medPanel #medPres .hcRxMedicationGrid>.hcRxMedicationVia{font-size:12px}
+body #medPanel #medPres .hcRxMedicationSchedule{gap:4px!important}
+body #medPanel #medPres .hcRxMedicationGrid .hc260Dose{gap:3px;padding:0 4px!important}
+body #medPanel #medPres .hcRxMedicationGrid .hc260Dose>b{
+  font-size:12px!important;
+  font-variant-numeric:tabular-nums;
+  color:inherit!important;
+  -webkit-text-fill-color:currentColor!important;
+  text-shadow:none!important;
+}
+body #medPanel #medPres .hcRxMedicationSchedule .hc260Dose.preview{opacity:1;color:var(--hc-theme-muted)!important}
+body #medPanel #medPres .hcRxCompactItem :is(.hcRxCompactControls,.hcRxMedicationControls,.hcRxMedicationSchedule) :is(.btn,.hc323IconOnly),
+body #medPanel #medPres .hc325RxPencil{
+  min-height:23px!important;
+  min-width:24px!important;
+  padding:0 4px!important;
+}
+body #medPanel #medPres .hc325RxPencil svg{display:block;width:16px;height:16px}
+body #medPanel #medPres .hc325IndicationList{margin-top:5px;padding-block:0!important;background:var(--hc-theme-surface)!important}
+body #medPanel #medPres .hc325IndicationList .prListItem:last-child{border-bottom:0!important}
+body #medPanel #medPres :is(.prListItem.hc323NutritionRow,.prListItem.freeTextRxItem){
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+}
+body #medPanel #medPres .hc325IndicationList :is(.hc325NutritionDetails,.hc325FreeTextDetails,.freeTextRxText){
+  min-width:0;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:var(--hc-theme-text)!important;
+  -webkit-text-fill-color:currentColor!important;
+}
+body #medPanel #medPres .hc325NutritionDetails{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:2px 6px;
+  position:relative;
+  padding-inline-start:26px;
+  font-size:12px;
+  line-height:1.2;
+}
+body #medPanel #medPres .hc325NutritionDescription{flex:1 1 12ch;min-width:0;overflow-wrap:anywhere}
+body #medPanel #medPres .hc325FreeTextDetails{flex:1;padding-block:2px}
+body #medPanel #medPres .hc325FreeTextHeading{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;font-size:12px}
+body #medPanel #medPres .hc325IndicationState{font-size:10px;color:var(--hc-theme-muted)!important}
+body #medPanel #medPres .hc325RxAck{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:1.2}
+body #medPanel #medPres .hc325RxAck input{width:auto;margin:0}
+body #medPanel #medPres .hc325IndicationList .hcNurseItemAlert{border-inline-start:3px solid #b66913!important}
+body #medPanel #medPres .freeTextRxBox{background:var(--hc-theme-surface)!important;border-color:var(--hc-theme-line)!important}
+body #medPanel #medPres .freeTextRxBox .labSectionTitle{color:var(--hc-theme-text)!important}
+
+:is(body[data-hc289-mode=light],body[data-hc-theme=light]:not([data-hc289-mode])) #medPanel #medPres .hcRxMedicationSchedule .hc260Dose{
+  color:#172b3b!important;
+  background:transparent!important;
+  -webkit-text-fill-color:currentColor!important;
+}
+:is(body[data-hc289-mode=light],body[data-hc-theme=light]:not([data-hc289-mode])) #medPanel #medPres .hcRxMedicationSchedule .hc260Dose.done{
+  color:#10482e!important;
+  background:#c9efd9!important;
+  border-inline-start-color:#27734d!important;
+}
+:is(body[data-hc289-mode=light],body[data-hc-theme=light]:not([data-hc289-mode])) #medPanel #medPres .hcRxMedicationSchedule .hc260Dose.done button{
+  color:#10482e!important;
+  background:#e6f7ed!important;
+  border-color:#27734d!important;
+}
+:is(body[data-hc289-mode=light],body[data-hc-theme=light]:not([data-hc289-mode])) #medPanel #medPres .hcRxMedicationSchedule .hc260Dose.observed{
+  color:#663800!important;
+  background:#fff0d5!important;
+  border-inline-start-color:#986421!important;
+}
+:is(body[data-hc289-mode=light],body[data-hc-theme=light]:not([data-hc289-mode])) #medPanel #medPres .hcRxMedicationSchedule .hc260Dose.hc275DoseAlert{
+  color:#6b350a!important;
+  background:#ffe6be!important;
+  border-inline-start-color:#a45513!important;
+  box-shadow:none!important;
+}
+:is(body[data-hc289-mode=light],body[data-hc-theme=light]:not([data-hc289-mode])) #medPanel #medPres .hcRxMedicationSchedule .hc260Dose.hc275DoseAlert :is(label,button){
+  color:#6b350a!important;
+  -webkit-text-fill-color:currentColor!important;
+}
+:is(body[data-hc289-mode=light],body[data-hc-theme=light]:not([data-hc289-mode])) #medPanel #medPres .hcRxMedicationSchedule .hc260Dose.preview{color:#455769!important}
+</style>
 </body>
 </html>
