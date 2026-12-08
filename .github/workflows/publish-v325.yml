@@ -1,0 +1,63 @@
+name: Publish Hospitalito v325
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v325.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Hospitalito v325
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = 22bb3ac526bada10a4bb8021fc8a6745c968b22e
+          base64 -d .hospitalito/v325.patch.b64 | gzip -d > /tmp/hospitalito-v325.patch
+          git apply --check /tmp/hospitalito-v325.patch
+          git apply /tmp/hospitalito-v325.patch
+          test "$(git hash-object index.html)" = 51ccb5eb425e886ec52934d3f20ce070b6ed6d3a
+          node <<'NODE'
+          const fs=require('node:fs'),vm=require('node:vm');
+          const html=fs.readFileSync('index.html','utf8');
+          const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(row=>!/\bsrc\s*=/.test(row[1]));
+          scripts.forEach(row=>new vm.Script(row[2]));
+          if(scripts.length!==73)throw Error('Unexpected script count');
+          NODE
+      - name: Check prescriptions in Chrome with synthetic records
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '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' | base64 -d | gzip -d > /tmp/hospitalito-rx-check.js
+          node <<'NODE'
+          const fs=require('node:fs');
+          const html=fs.readFileSync('index.html','utf8');
+          const test=fs.readFileSync('/tmp/hospitalito-rx-check.js','utf8');
+          const body=html.lastIndexOf('</body>');
+          const page=html.slice(0,body)+'<script>'+test+'</script>'+html.slice(body);
+          fs.writeFileSync('/tmp/hospitalito-rx-check.html',page.replace(/<script\b[^>]*\bsrc\s*=[^>]*>[\s\S]*?<\/script>/gi,''));
+          NODE
+          for viewport in 1365,900 430,860; do
+            timeout 45s google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-background-networking \
+              --host-resolver-rules='MAP * ~NOTFOUND' --disable-gpu --no-first-run \
+              --user-data-dir="$(mktemp -d)" --window-size="$viewport" --virtual-time-budget=2200 \
+              --dump-dom file:///tmp/hospitalito-rx-check.html >/tmp/hospitalito-rx-result.html 2>/tmp/hospitalito-chrome.log
+            if ! rg '<pre id="rx-check">RX325 PASS' /tmp/hospitalito-rx-result.html | cut -c1-220; then
+              rg -A 5 '<pre id="rx-check">' /tmp/hospitalito-rx-result.html | cut -c1-300 || true
+              tail -15 /tmp/hospitalito-chrome.log
+              exit 1
+            fi
+          done
+      - name: Publish verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp index.html Hospitalito_v325.html
+          git config user.name 'Hospitalito releases'
+          git config user.email 'actions@users.noreply.github.com'
+          git add index.html Hospitalito_v325.html
+          git commit -m 'Hospitalito v325: prescripciones compactas y horarios legibles'
+          git push origin HEAD:main
