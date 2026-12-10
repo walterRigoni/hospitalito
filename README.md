@@ -1,12 +1,14 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v317**, basada en v316.
+Sistema Digital de Historia Clínica. Versión actual **v327**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v317](Hospitalito_v317.html)
+- [Archivo HTML v327](Hospitalito_v327.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+v327 corrige la actualización automática de los equipos y coloca el ícono de impresión sobre el censo. Incluye el censo compacto, las alarmas visibles y los accesos del Portal del paciente incorporados en v326.
 
 v313 usa DD/MM/AAAA y 24 horas de forma predeterminada. Cada cuenta puede cambiar los formatos en Configuración → Apariencia o Personalización.
 
