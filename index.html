@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v327 · Historia Clínica Digital</title>
+<title>Hospitalito v328 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -47715,7 +47715,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 327;
+  const CURRENT_VERSION = 328;
   function remoteVersionFromHtml(html){
     const s = String(html || "");
     const declared = s.match(/const CURRENT_VERSION\s*=\s*(\d+)/);
@@ -55436,7 +55436,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v327';document.title='Hospitalito · Historia Clínica Digital · v327';
+window.HC_DEMO_VERSION='v328';document.title='Hospitalito · Historia Clínica Digital · v328';
 })();
 
 </script>
@@ -56655,7 +56655,7 @@ body #hc289Portal > #hcPatientSections.hc310SideNav > button.hc310NewAlerts {--h
 @media(max-width:380px) {
   body #hc289Portal > #hcPatientSections.hc310SideNav {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-height:450px) {
+@media(max-height:550px) {
   body.hcMobile #appMed #hcMedCensusSidebar {padding:4px 8px!important}
   body.hcMobile #appMed #hcMedCensusSidebar.hcMobileCensoOpen {
     display:grid!important;grid-template-columns:minmax(0,1fr) auto;
