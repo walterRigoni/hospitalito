@@ -1,0 +1,63 @@
+name: Publish Hospitalito v327
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v327.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and verify Hospitalito v327
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = 42e11622632a8341cc390eb6cafef6c378816216
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const assert = require('node:assert/strict');
+          const changes = [
+            ['<title>Hospitalito v326', '<title>Hospitalito v327'],
+            ['const CURRENT_VERSION = 325;', 'const CURRENT_VERSION = 327;'],
+            ["window.HC_DEMO_VERSION='v326';", "window.HC_DEMO_VERSION='v327';"],
+            [" · v326';", " · v327';"],
+            [
+              '<button class="btn small" id="btnPrintMedCenso" type="button" aria-label="Imprimir censo">Imprimir censo</button>',
+              '<button class="btn small hc323IconOnly" id="btnPrintMedCenso" type="button" aria-label="Imprimir censo" title="Imprimir censo"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM6 12h1"/></svg></button>'
+            ]
+          ];
+          let html = fs.readFileSync('index.html','utf8');
+          for (const [before, after] of changes) {
+            assert.equal(html.split(before).length, 2, before);
+            html = html.replace(before, after);
+          }
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+            .filter(row => !/\bsrc\s*=/.test(row[1]));
+          assert.equal(scripts.length, 73);
+          scripts.forEach(row => new vm.Script(row[2]));
+          fs.writeFileSync('index.html', html);
+          fs.writeFileSync('Hospitalito_v327.html', html);
+          NODE
+          test "$(git hash-object index.html)" = 6c76b393fad05f19ef6c8f2fbb7e6cec7a763fac
+          node tests/work-shift-close.cjs
+          node tests/prescription-flow.cjs
+          node tests/clinical-scales.cjs
+          node tests/history.cjs
+          node tests/clinical-sync.cjs
+          node tests/access-v311.cjs
+          node tests/formats-v313.cjs
+      - name: Publish verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'Hospitalito releases'
+          git config user.email 'actions@users.noreply.github.com'
+          git add index.html Hospitalito_v327.html
+          git commit -m 'Hospitalito v327: actualizar la versión instalada y mostrar el icono de impresión'
+          git push origin HEAD:main
