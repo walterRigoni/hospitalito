@@ -1,0 +1,68 @@
+name: Publish Hospitalito v328
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v328.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and verify Hospitalito v328
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = 6c76b393fad05f19ef6c8f2fbb7e6cec7a763fac
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const assert = require('node:assert/strict');
+          const changes = [
+            ['<title>Hospitalito v327', '<title>Hospitalito v328'],
+            ['const CURRENT_VERSION = 327;', 'const CURRENT_VERSION = 328;'],
+            ["window.HC_DEMO_VERSION='v327';", "window.HC_DEMO_VERSION='v328';"],
+            [" · v327';", " · v328';"],
+            [
+              '@media(max-height:450px) {\n  body.hcMobile #appMed #hcMedCensusSidebar',
+              '@media(max-height:550px) {\n  body.hcMobile #appMed #hcMedCensusSidebar'
+            ]
+          ];
+          let html = fs.readFileSync('index.html','utf8');
+          for (const [before, after] of changes) {
+            assert.equal(html.split(before).length, 2, before);
+            html = html.replace(before, after);
+          }
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+            .filter(row => !/\bsrc\s*=/.test(row[1]));
+          assert.equal(scripts.length, 73);
+          scripts.forEach(row => new vm.Script(row[2]));
+          fs.writeFileSync('index.html', html);
+          fs.writeFileSync('Hospitalito_v328.html', html);
+          const readme = fs.readFileSync('README.md', 'utf8');
+          const updatedReadme = readme.replace('Versión actual **v327**.', 'Versión actual **v328**.')
+            .replace('[Archivo HTML v327](Hospitalito_v327.html)', '[Archivo HTML v328](Hospitalito_v328.html)')
+            .replace('\nv327 corrige', '\nv328 amplía la vista compacta del censo para pantallas de poca altura.\n\nv327 corrige');
+          fs.writeFileSync('README.md', updatedReadme);
+          NODE
+          test "$(git hash-object index.html)" = d677ef572e007d8e9ff51d11e07d1f3eb02c7a18
+          node tests/work-shift-close.cjs
+          node tests/prescription-flow.cjs
+          node tests/clinical-scales.cjs
+          node tests/history.cjs
+          node tests/clinical-sync.cjs
+          node tests/access-v311.cjs
+          node tests/formats-v313.cjs
+      - name: Publish verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'Hospitalito releases'
+          git config user.email 'actions@users.noreply.github.com'
+          git add index.html Hospitalito_v328.html README.md
+          git commit -m 'Hospitalito v328: más pacientes visibles en pantallas bajas'
+          git push origin HEAD:main
