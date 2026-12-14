@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v329 · Historia Clínica Digital</title>
+<title>Hospitalito v330 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -5685,19 +5685,21 @@ html::-webkit-scrollbar-corner{
 <div id="loginWrap">
   <div class="card">
     <h3 style="margin:6px 0 16px;">Ingresar a Hospitalito</h3>
-    <div class="row">
-      <div class="field">
-        <label for="loginUser">Usuario o correo</label>
-        <input id="loginUser" autocomplete="username" />
+    <form id="loginForm">
+      <div class="row">
+        <div class="field">
+          <label for="loginUser">Usuario o correo</label>
+          <input id="loginUser" autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="loginPass">Contraseña</label>
+          <input id="loginPass" type="password" autocomplete="current-password" />
+        </div>
       </div>
-      <div class="field">
-        <label for="loginPass">Contraseña</label>
-        <input id="loginPass" type="password" autocomplete="current-password" />
+      <div style="margin-top:10px; display:flex; gap:8px;">
+        <button class="btn primary" id="btnLogin" type="submit">Entrar</button>
       </div>
-    </div>
-    <div style="margin-top:10px; display:flex; gap:8px;">
-      <button class="btn primary" id="btnLogin" type="button">Entrar</button>
-    </div>
+    </form>
     <div id="loginMessageBox" class="loginMessageBox" role="status" aria-live="polite"></div>
 <details class="hc308AdminHelp"><summary>Acceso de administración local</summary><p>El administrador institucional puede vincular este equipo desde la cuenta de administración local.</p></details>
   </div>
@@ -10778,7 +10780,6 @@ function getInvasionesPreviewHTML(pid){
       <h4>Invasiones</h4>
       <div class="invMiniList">
         ${active.map(item=>{
-          const color = invStrokeColor(item);
           const statusClass = invRemainingMs(item) <= 0 ? "warn" : "ok";
           return `
             <div class="invMiniItem">
@@ -10790,7 +10791,7 @@ function getInvasionesPreviewHTML(pid){
   Inicio: ${escHTML(fmtUserDateTime(item.startedAt, item.startedByName))}
   ${item.detail ? `<br>Detalle: ${escHTML(item.detail)}` : ``}
 </div>
-              <div style="font-size:12px; color:${color}; font-weight:900; margin-top:4px;">
+              <div style="font-size:12px; font-weight:900; margin-top:4px;">
                 ${invDurationDays(item.type)} días de vigencia
               </div>
             </div>
@@ -15247,8 +15248,8 @@ function renderBalList(arr){
         ? `${egresos} ml${egresoDetalleNorm ? ` (${escHTML(egresoDetalleNorm)} · total día: ${totalEgresoDetalle} ml)` : ""}`
         : "—";
 
-      const parcialColor = parcial > 0 ? "#68d391" : (parcial < 0 ? "#fc8181" : "#fff");
-      const acumuladoColor = acumuladoDia > 0 ? "#68d391" : (acumuladoDia < 0 ? "#fc8181" : "#fff");
+      const parcialColor = balanceTextColor(parcial);
+      const acumuladoColor = balanceTextColor(acumuladoDia);
       const editable = canEditNursingRecord24h(r, me);
       const editedTxt = r.editedAt ? `<div class="muted" style="font-size:11px; margin-top:2px;">Editado ${escHTML(fmtDateTimeShort(r.editedAt))}</div>` : ``;
 
@@ -15280,16 +15281,15 @@ function renderBalList(arr){
 
     // fila resumen del día
     const balanceFinalDia = totalIngresosDia - totalEgresosDia;
-    const balanceFinalColor = balanceFinalDia > 0 ? "#68d391" : (balanceFinalDia < 0 ? "#fc8181" : "#fff");
+    const balanceFinalColor = balanceTextColor(balanceFinalDia);
 
     const trResumen = document.createElement("tr");
+    trResumen.className = "balanceDayTotal";
     trResumen.innerHTML = `
       <td colspan="2" style="
         padding:12px;
         border-top:2px solid rgba(255,255,255,.25);
         font-weight:900;
-        background:linear-gradient(90deg, #0b3c91, #0f4fbf);
-        color:#fff;
       ">
         Total del día
       </td>
@@ -15297,8 +15297,7 @@ function renderBalList(arr){
         padding:12px;
         border-top:2px solid rgba(255,255,255,.25);
         font-weight:900;
-        background:linear-gradient(90deg, #0b3c91, #0f4fbf);
-        color:#68d391;
+        color:var(--hc310-green-text);
       ">
         ${totalIngresosDia} ml
       </td>
@@ -15306,16 +15305,13 @@ function renderBalList(arr){
         padding:12px;
         border-top:2px solid rgba(255,255,255,.25);
         font-weight:900;
-        background:linear-gradient(90deg, #0b3c91, #0f4fbf);
-        color:#fc8181;
+        color:var(--hc310-red-text);
       ">
         ${totalEgresosDia} ml
       </td>
       <td style="
         padding:12px;
         border-top:2px solid rgba(255,255,255,.25);
-        background:linear-gradient(90deg, #0b3c91, #0f4fbf);
-        color:#fff;
       ">
         —
       </td>
@@ -15323,12 +15319,11 @@ function renderBalList(arr){
         padding:12px;
         border-top:2px solid rgba(255,255,255,.25);
         font-weight:900;
-        background:linear-gradient(90deg, #0b3c91, #0f4fbf);
         color:${balanceFinalColor};
       ">
         ${balanceFinalDia > 0 ? "+" : ""}${balanceFinalDia} ml
       </td>
-      ${showActions ? `<td style="padding:12px; border-top:2px solid rgba(255,255,255,.25); background:linear-gradient(90deg, #0b3c91, #0f4fbf); color:#fff;">—</td>` : ``}
+      ${showActions ? `<td style="padding:12px; border-top:2px solid rgba(255,255,255,.25);">—</td>` : ``}
     `;
     tbody.appendChild(trResumen);
 
@@ -15425,7 +15420,7 @@ function renderBalTrend(arr){
   const x = xAt(i);
   const y = yAt(p.bal);
   const label = window.HC313.date(p.day,{short:true});
-  const valColor = p.bal > 0 ? "#68d391" : (p.bal < 0 ? "#fc8181" : "#fff");
+  const valColor = balanceTextColor(p.bal);
   
 
   // si queda muy arriba, baja el texto debajo del punto
@@ -15448,7 +15443,7 @@ function renderBalTrend(arr){
         <div class="muted">Últimos ${data.length} días</div>
         <div style="font-size:12px;">
           Último balance: 
-          <b style="color:${last.bal > 0 ? "#68d391" : (last.bal < 0 ? "#fc8181" : "#fff")}">
+          <b style="color:${balanceTextColor(last.bal)}">
             ${last.bal > 0 ? "+" : ""}${last.bal} ml
           </b>
         </div>
@@ -15464,6 +15459,12 @@ function renderBalTrend(arr){
     </div>
   `;
 }
+function balanceTextColor(value){
+  if(value > 0) return "var(--hc310-green-text)";
+  if(value < 0) return "var(--hc310-red-text)";
+  return "var(--hc-theme-text)";
+}
+
 function renderBalTotals(arr){
   const box = $("#balTotales");
   if(!box) return;
@@ -15515,7 +15516,7 @@ function renderBalTotals(arr){
         .join("")
     : `<div class="muted">Sin detalle de egresos hoy.</div>`;
 
-  const balColor = balance > 0 ? "#68d391" : (balance < 0 ? "#fc8181" : "#fff");
+  const balColor = balanceTextColor(balance);
 
   box.innerHTML = `
     <div style="font-size:15px; margin-bottom:10px;">
@@ -15589,7 +15590,7 @@ function renderBalTotals(arr){
         .join("")
     : `<div class="muted">Sin detalle de egresos hoy.</div>`;
 
-  const balColor = balance > 0 ? "#68d391" : (balance < 0 ? "#fc8181" : "#fff");
+  const balColor = balanceTextColor(balance);
 
   box.innerHTML = `
     <div style="font-size:15px; margin-bottom:10px;">
@@ -30441,7 +30442,7 @@ function renderConsultoriosMedico(){
         <div>
           <div style="font-weight:900;">Consultorios - Turnos del día</div>
           <div class="muted" style="font-size:12px; margin-top:4px;">
-            Pacientes recepcionados: <b style="color:#68d391;">${recepCount}</b>. Los recepcionados aparecen en verde en el censo izquierdo.
+            Pacientes recepcionados: <b class="consultorioRecepCount">${recepCount}</b>. Los recepcionados aparecen en verde en el censo izquierdo.
           </div>
         </div>
         <div class="field" style="max-width:190px;">
@@ -31826,7 +31827,17 @@ function boot(){
     x.addEventListener("click", ()=> setAdminTab(x.dataset.adminTab));
   });
 
-  $("#btnLogin")?.addEventListener("click", ()=> login($("#loginUser")?.value||"", $("#loginPass")?.value||""));
+  $("#loginForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = $("#btnLogin");
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await login($("#loginUser").value, $("#loginPass").value);
+    } finally {
+      button.disabled = false;
+    }
+  });
   $("#btnDemo")?.addEventListener("click", ()=>{ seedDemo(); alert("Demo cargada. Usuarios: admin/admin y medico/medico"); });
   $("#btnReset")?.addEventListener("click", ()=>{
     if(confirm("¿Resetear localStorage de esta app?")){
@@ -33301,7 +33312,7 @@ renderConsultoriosMedico=function(){
   const me=getCurrentUser(),date=getConsultorioCensoDate();
   const arr=getAppointments().filter(a=>!isGuardiaEpisode(a)).filter(a=>String(a.date||"")===date).filter(a=>!a.doctorId||String(a.doctorId)===String(me?.username||"")).filter(a=>String(a.status||"turno")!=="cancelado").sort((a,b)=>{const rank=x=>x.status==="recepcionado"?0:x.status==="turno"?1:x.status==="atendido"?2:3;return rank(a)-rank(b)||String(a.time||"").localeCompare(String(b.time||""));});
   const recepCount=arr.filter(a=>a.status==="recepcionado").length;
-  root.innerHTML=`${renderOwnScheduleEditorHTML()}<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:end"><div><div style="font-weight:900">Consultorios - Turnos del día</div><div class="muted" style="font-size:12px;margin-top:4px">Pacientes recepcionados: <b style="color:#68d391">${recepCount}</b>. Los recepcionados aparecen en verde en el censo izquierdo.</div></div><div class="field" style="max-width:190px"><label>Fecha</label><input id="medConsultPanelDate" type="date" value="${escHTML(date)}" /></div></div><div style="margin-top:10px">${!arr.length?`<div class="muted" style="font-size:12px">Sin turnos cargados para ${escHTML(dmyFromDateISO(date))}.</div>`:arr.map(a=>renderAppointmentCard(a,"medico")).join("")}</div>${renderConsultorioHistoryHTML({doctorId:me?.username||"",admin:false})}</div>`;
+  root.innerHTML=`${renderOwnScheduleEditorHTML()}<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:end"><div><div style="font-weight:900">Consultorios - Turnos del día</div><div class="muted" style="font-size:12px;margin-top:4px">Pacientes recepcionados: <b class="consultorioRecepCount">${recepCount}</b>. Los recepcionados aparecen en verde en el censo izquierdo.</div></div><div class="field" style="max-width:190px"><label>Fecha</label><input id="medConsultPanelDate" type="date" value="${escHTML(date)}" /></div></div><div style="margin-top:10px">${!arr.length?`<div class="muted" style="font-size:12px">Sin turnos cargados para ${escHTML(dmyFromDateISO(date))}.</div>`:arr.map(a=>renderAppointmentCard(a,"medico")).join("")}</div>${renderConsultorioHistoryHTML({doctorId:me?.username||"",admin:false})}</div>`;
   $("#medConsultPanelDate")?.addEventListener("change",()=>setConsultorioCensoDate($("#medConsultPanelDate").value));
 };
 
@@ -47715,7 +47726,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 329;
+  const CURRENT_VERSION = 330;
   function remoteVersionFromHtml(html){
     const s = String(html || "");
     const declared = s.match(/const CURRENT_VERSION\s*=\s*(\d+)/);
@@ -55436,7 +55447,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v329';document.title='Hospitalito · Historia Clínica Digital · v329';
+window.HC_DEMO_VERSION='v330';document.title='Hospitalito · Historia Clínica Digital · v330';
 })();
 
 </script>
@@ -56688,6 +56699,79 @@ body #hc289Portal > #hcPatientSections.hc310SideNav > button.hc310NewAlerts {--h
     position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
   }
 }
+</style>
+
+<style id="hc-v330-contrast">
+/* Both colors follow the same palette on panels kept by older modules. */
+body[data-hc-theme] #appAdmin .adminMainCard,
+body[data-hc-theme] #medPanel :is(.fqCard,.fqSection,.nrCard,#balTotales .card,#medConsult .card),
+body[data-hc-theme] :is(.hc283Panel,.hc284LogoPreview) {
+  background:var(--hc-theme-surface)!important;
+  color:var(--hc-theme-text)!important;
+  border-color:var(--hc-theme-line)!important;
+}
+body[data-hc-theme] :is(#adminIntern .adminAdmFormCompact,#adminIntern .adminLogoBox,.guardiaTriageBox,.apptPatientExtraBox),
+body[data-hc-theme] #medPanel :is(.monNotice,.nrReadonlyBanner,.balanceDayTotal > td,.nrPreview,.nrHistoryText,.guardiaDestinationBox,.guardiaMedicationBox,.ambRxBox,.ambRxHistoryItem,.imgReportForm) {
+  background:var(--hc-theme-surface-2)!important;
+  border-color:var(--hc-theme-line)!important;
+}
+body[data-hc-theme] :is(#adminIntern .adminLogoBox .logoText,.adminCensusRecoveryTitle,.apptPatientExtraTitle),
+body[data-hc-theme] #medPanel :is(
+  .labSectionTitle,.nrTitle,.fqSectionTitle,.fqAutoData,.monNotice,.monNotice b,.nrReadonlyBanner,
+  .nrAutoData,.nrAutoData b,.nrPreview,.nrHistoryText,.ambMiniHeader .t1,.labBioRequestCard .labPretty,
+  .ambRxTitle,.guardiaMedicationTitle
+) {
+  color:var(--hc-theme-text)!important;
+  -webkit-text-fill-color:currentColor!important;
+}
+body[data-hc-theme] :is(#adminIntern .adminLogoBox .logoHint,.adminCensusStatus,.adminCensusEmptyState,.adminCensusRecoveryDetail,.guardiaCard .guardiaMeta,.guardiaSeenSeparator),
+body[data-hc-theme] #medPanel :is(.monEmpty,.imgUploadHelp,.ambMiniHeader .t2,.ambRxSub,.guardiaMedicationSub,.guardiaMedicationMsg) {
+  color:var(--hc-theme-muted)!important;
+  opacity:1;
+}
+body[data-hc-theme] .adminCensusRecoveryDetail.adminCensusRecoveryError {
+  color:var(--hc310-red-text)!important;
+}
+body[data-hc-theme] #medPanel .consultorioRecepCount {color:var(--hc310-green-text)!important}
+
+body[data-hc-theme] :is(.guardiaCountBadge,.guardiaStatus.waiting,.userSignatureStatus.missing,.seedAdminLinkNotice:not(.ok),.apptStatus.noShow) {
+  color:var(--hc310-yellow-text)!important;
+  background:var(--hc310-yellow)!important;
+}
+body[data-hc-theme] :is(.guardiaStatus.closed,.userSignatureStatus.ok,.seedAdminLinkNotice.ok,.apptStatus.received,.invBadge.ok),
+body[data-hc-theme] #medPanel :is(.apptStatus.received,.invBadge.ok) {
+  color:var(--hc310-green-text)!important;
+  background:var(--hc310-green)!important;
+}
+body[data-hc-theme] :is(.guardiaStatus.admission,.guardiaSeenBadge,.apptStatus.pending,.apptStatus.done,.labBadge.prog),
+body[data-hc-theme] #medPanel :is(.apptStatus.pending,.apptStatus.done,.labBadge.prog) {
+  color:var(--hc-theme-text)!important;
+  background:var(--hc-theme-accent-soft)!important;
+}
+body[data-hc-theme] :is(.apptStatus.cancelled,.invBadge.warn,.labBadge.urg),
+body[data-hc-theme] #medPanel :is(.apptStatus.cancelled,.invBadge.warn,.labBadge.urg) {
+  color:var(--hc310-red-text)!important;
+  background:var(--hc310-red)!important;
+}
+body[data-hc-theme] #hc289AccountMenu button.hc289Danger {
+  color:var(--hc310-red-text)!important;
+  background:var(--hc310-red)!important;
+}
+
+/* Triage colors remain meaningful in both modes. */
+body .guardiaTriageOption,
+body .guardiaTriageBadge {
+  color:var(--hc-triage-text,var(--hc-theme-text))!important;
+  background:var(--hc-triage-bg,var(--hc-theme-surface-2))!important;
+  opacity:1;
+}
+body .guardiaTriageOption :is(span,small),
+body .guardiaTriageBadge :is(span,small) {color:var(--hc-triage-text,var(--hc-theme-text))!important;opacity:1}
+:is(.guardiaTriageOption,.guardiaTriageBadge).triage-rojo {--hc-triage-bg:#a21e23;--hc-triage-text:#fff}
+:is(.guardiaTriageOption,.guardiaTriageBadge).triage-naranja {--hc-triage-bg:#963710;--hc-triage-text:#fff}
+:is(.guardiaTriageOption,.guardiaTriageBadge).triage-amarillo {--hc-triage-bg:#f3ca53;--hc-triage-text:#362500}
+:is(.guardiaTriageOption,.guardiaTriageBadge).triage-verde {--hc-triage-bg:#15623a;--hc-triage-text:#fff}
+:is(.guardiaTriageOption,.guardiaTriageBadge).triage-azul {--hc-triage-bg:#2145a0;--hc-triage-text:#fff}
 </style>
 
 </body>

@@ -1,12 +1,14 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v329**.
+Sistema Digital de Historia Clínica. Versión actual **v330**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v329](Hospitalito_v329.html)
+- [Archivo HTML v330](Hospitalito_v330.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+v330 permite ingresar con Enter y mejora el contraste de textos y fondos en pantallas clínicas, administrativas y de cuenta.
 
 v329 muestra «Olvidé mi contraseña» como texto en el inicio de sesión.
 
