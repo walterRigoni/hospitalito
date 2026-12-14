@@ -1,0 +1,597 @@
+name: Publish Hospitalito v332
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v332.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and verify Hospitalito v332
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = 5c90147d3d10b59e6d7d8aea75550330a0e27d94
+          git apply --whitespace=error <<'HOSPITALITO_V332_PATCH'
+          diff --git a/README.md b/README.md
+          index 1ee4af5..ae2abca 100644
+          --- a/README.md
+          +++ b/README.md
+          @@ -2,6 +2,6 @@
+           
+          -Sistema Digital de Historia Clínica. Versión actual **v331**.
+          +Sistema Digital de Historia Clínica. Versión actual **v332**.
+           
+           - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
+          -- [Archivo HTML v331](Hospitalito_v331.html)
+          +- [Archivo HTML v332](Hospitalito_v332.html)
+           - [Guía v307](Hospitalito_v307_guia.md)
+          @@ -10,2 +10,4 @@ Sistema Digital de Historia Clínica. Versión actual **v331**.
+           
+          +v332 señala las novedades con una campana naranja en el censo, el membrete del paciente y los módulos. Pasá el mouse sobre Cuenta para ver el menú compacto y hacé clic para abrir el perfil. En pantallas táctiles, tocá Cuenta para ver el menú y elegí Perfil o volvé a tocar Cuenta.
+          +
+           v331 recupera los nombres y descripciones en Configuración. El botón ☰ muestra u oculta las secciones. En escritorio, arrastrá la división vertical para ajustar el ancho o hacé doble clic para restaurarlo.
+          diff --git a/index.html b/index.html
+          index 5c90147..3b5954c 100644
+          --- a/index.html
+          +++ b/index.html
+          @@ -5,3 +5,3 @@
+           <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+          -<title>Hospitalito v331 · Historia Clínica Digital</title>
+          +<title>Hospitalito v332 · Historia Clínica Digital</title>
+           
+          @@ -3139,34 +3139,2 @@ html, body{
+           }
+          -.medModuleTabs .tab.doctorModuleUnread::after{
+          -  content:"";
+          -  position:absolute;
+          -  left:7px;
+          -  right:7px;
+          -  bottom:1px;
+          -  height:4px;
+          -  border-radius:999px;
+          -  background:#f6ad55;
+          -  box-shadow:0 0 5px rgba(246,173,85,.45);
+          -  pointer-events:none;
+          -}
+          -#medCenso .doctorPatientUnreadName{
+          -  display:inline-block;
+          -  border-bottom:4px solid #f6ad55 !important;
+          -  padding-bottom:2px;
+          -}
+          -#medCenso .doctorPatientUnreadItem{
+          -  border-color:rgba(246,173,85,.48);
+          -}
+          -
+          -
+          -/* v169: la alarma naranja debe distinguirse también sobre el módulo activo */
+          -.medModuleTabs .tab.active.doctorModuleUnread::after{
+          -  height:5px;
+          -  bottom:0;
+          -  background:#f6ad55;
+          -  box-shadow:0 -1px 6px rgba(246,173,85,.72);
+          -}
+          -
+          -
+          -
+           /* ===== v171: firma gráfica de usuarios ===== */
+          @@ -5216,7 +5184,2 @@ html::-webkit-scrollbar-corner{
+           }
+          -#medPanel .medModuleTabs .tab.hcNurseTabAlert::after{
+          -  content:"⚠";
+          -  position:absolute; right:7px; top:50%; transform:translateY(-50%);
+          -  color:#fff7ed; font-size:13px; font-weight:1000;
+          -}
+           #medPanel .prListItem.hcNurseItemAlert{
+          @@ -5672,3 +5635,2 @@ html::-webkit-scrollbar-corner{
+               <button class="btn small" id="btnAccount" type="button" style="display:none;" aria-label="Cuenta">Cuenta</button>
+          -    <button class="btn small hc312IconOnly" type="button" data-hc321-account-menu aria-haspopup="menu" aria-expanded="false" aria-label="Opciones de cuenta" title="Opciones de cuenta">⌄</button>
+             </section>
+          @@ -7671,3 +7633,9 @@ function hcDoctorDecorateCensoAlerts(){
+               const nameEl = item.querySelector(".consultorioPacienteNombre") || item.lastElementChild;
+          -    if(nameEl) nameEl.classList.remove("doctorPatientUnreadName");
+          +    if(nameEl?.classList.contains("doctorPatientUnreadName")){
+          +      nameEl.classList.remove("doctorPatientUnreadName");
+          +      if(nameEl.dataset.hcBeforeUnread!==undefined){
+          +        nameEl.title=nameEl.dataset.hcBeforeUnread;
+          +        delete nameEl.dataset.hcBeforeUnread;
+          +      }
+          +    }
+             });
+          @@ -7683,2 +7651,3 @@ function hcDoctorDecorateCensoAlerts(){
+               if(nameEl){
+          +      nameEl.dataset.hcBeforeUnread=nameEl.title;
+                 nameEl.classList.add("doctorPatientUnreadName");
+          @@ -43843,7 +43812,2 @@ try{
+           }
+          -#medPanel .medModuleTabs .tab.hcImageTabAlert::after{
+          -  content:"RX";
+          -  position:absolute; right:6px; top:50%; transform:translateY(-50%);
+          -  color:#e0f2fe; font-size:9px; font-weight:1000;
+          -}
+           #medPanel .imgPendingList .moduleListItem.hcImagePendingItem{
+          @@ -47849,3 +47813,3 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
+             // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
+          -  const CURRENT_VERSION = 331;
+          +  const CURRENT_VERSION = 332;
+             function remoteVersionFromHtml(html){
+          @@ -49596,6 +49560,2 @@ new MutationObserver(statusButton).observe(document.body,{subtree:true,childList
+           
+          -<style>
+          -#pacHdrBar .l1.hc282PatientUnread{display:table;border-bottom:4px solid #f6ad55;padding-bottom:2px}
+          -.medModuleTabs .tab.doctorModuleUnread::after{background:#f6ad55!important;opacity:1!important}
+          -</style>
+           <script id="hc282DoctorAlerts">
+          @@ -50176,4 +50136,2 @@ body.hc286ArchiveOpen #medPanel>.medModuleTabs,body.hc286ArchiveOpen #medPanel>#
+           .hc288VancoActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+          -[data-medtab].hc288VancoUnread{box-shadow:inset 0 -4px #ffa746!important}
+          -.censoItem.hc288VancoUnread{border-left:4px solid #ffa746!important}
+           .ownScheduleCard summary{font-weight:750;cursor:pointer;padding:4px 0}
+          @@ -50373,10 +50331,7 @@ function proxy(id){menu.hidden=true;const el=document.getElementById(id);if(el)e
+           const menu=document.createElement('div');menu.id='hc289AccountMenu';menu.hidden=true;menu.setAttribute('role','menu');document.body.append(menu);
+          -const entries=[['Chat','chat'],['Ambulatorios','outpatient'],['Telemedicina institucional','institution-tele'],['Huella, rostro o PIN','security'],['Cambiar lugar de atención','private-workspaces'],['Perfil','account'],['Jornada','shift'],['Miembros','members'],['Mis Instituciones','institutions'],['Notificaciones','notifications'],['Configuración','settings'],['Licencia','license'],['SALIR','logout']];
+           let menuTrigger=null,hoverTimer,menuPinned=false;
+          -const profileSelector='#btnAccount,#hc289PortalAccount,[data-pro-profile]';
+          -const accountSelector=profileSelector+',#hc314AccountMenuTrigger,[data-hc321-account-menu]';
+          -const menuAnchor=button=>button.closest('.hc321AccountGroup')?.querySelector('[data-hc321-account-menu]')||button;
+          +const accountSelector='#btnAccount,#hc289PortalAccount,[data-pro-profile]';
+           document.addEventListener('pointerover',event=>{
+            if(event.pointerType!=='mouse'||menuPinned||!matchMedia('(any-hover:hover)').matches)return;
+          - const hovered=event.target.closest(accountSelector),button=hovered&&menuAnchor(hovered);
+          + const button=event.target.closest(accountSelector);
+            if(!button&&!menu.contains(event.target))return;
+          @@ -50405,3 +50360,3 @@ function positionMenu(){
+            const r=menuTrigger.getBoundingClientRect();
+          - menu.style.right='auto';menu.style.bottom='auto';menu.style.width=Math.min(288,vw-pad*2)+'px';
+          + menu.style.right='auto';menu.style.bottom='auto';menu.style.width=Math.min(236,vw-pad*2)+'px';
+            menu.style.maxHeight=Math.max(40,vh-pad*2)+'px';
+          @@ -50410,4 +50365,5 @@ function positionMenu(){
+            const up=below<Math.min(h,220)&&above>below,available=Math.max(44,up?above:below);
+          - menu.style.maxHeight=Math.min(vh-pad*2,available)+'px';
+          - const height=Math.min(h,available);
+          + const limit=Math.min(available,Math.max(146,Math.round(vh*.55)));
+          + menu.style.maxHeight=limit+'px';
+          + const height=Math.min(h,limit);
+            menu.style.left=Math.max(x+pad,Math.min(r.right-menu.offsetWidth,x+vw-menu.offsetWidth-pad))+'px';
+          @@ -50415,32 +50371,38 @@ function positionMenu(){
+           }
+          -function openMenu(button){
+          - const client=!!window.hc289ClientSession;
+          - menuTrigger?.setAttribute('aria-expanded','false');menuTrigger=button;
+          - const workspace=button.closest('#hc297Workspace');
+          - const accountEntries=workspace?[['Cambiar lugar de atención','private-workspaces'],['Días, horarios y tarifas','agenda'],['Perfil','account'],['Avisos','notifications'],['Configuración','settings'],['SALIR','logout']]:
+          -   session&&!session.localSeed&&!client&&window.hc297IsProfessional?.(U())?[...entries,['Solicitudes de turno','booking-alerts']]:entries;
+          - menu.innerHTML=accountEntries.filter(([_,id])=>(!['chat','outpatient','institution-tele','security'].includes(id)||(!client&&({chat:q('#hc232ChatTop'),outpatient:q('#hc289OutpatientTop'),'institution-tele':q('#hc292ProTop'),security:session&&!session.localSeed}[id])))&&(id!=='private-workspaces'||!!workspace||(!client&&window.hc297IsProfessional?.(U())))&&(!client||!['shift','members','institutions','license'].includes(id))).map(([label,id])=>'<button role="menuitem" type="button" data-hc289-menu="'+id+'" '+(id==='logout'?'class="hc289Danger"':'')+'>'+label+'</button>').join('');
+          -
+          - const menuGroups = [
+          -   ['Atención', ['private-workspaces', 'agenda', 'shift', 'institution-tele', 'outpatient', 'chat']],
+          -   ['Mi cuenta', ['account', 'booking-alerts', 'notifications', 'security', 'settings']],
+          -   ['Institución', ['members', 'institutions', 'license']]
+          - ];
+          - const actions = new Map([...menu.querySelectorAll('button')].map(item => [item.dataset.hc289Menu, item]));
+          - const itemsPane=document.createElement('div');itemsPane.className='hc324AccountItems';
+          - menu.replaceChildren(itemsPane);
+          - for (const [label, keys] of menuGroups) {
+          -   const items = keys.map(key => actions.get(key)).filter(Boolean);
+          -   if (!items.length) continue;
+          -   const group = document.createElement('div');
+          -   group.className = 'hc308MenuGroup';
+          -   group.setAttribute('role', 'group');
+          -   group.setAttribute('aria-label', label);
+          -   const heading = document.createElement('h3');
+          -   heading.textContent = label;
+          -   group.append(heading, ...items);
+          -   itemsPane.append(group);
+          +function openMenu(button,more=false){
+          + const client=!!window.hc289ClientSession,workspace=button.closest('#hc297Workspace');
+          + const professional=!client&&!workspace&&window.hc297IsProfessional?.(U());
+          + const primary=[['Perfil','account'],['Notificaciones','notifications'],['Configuración','settings']];
+          + const secondary=[];
+          + if(workspace||professional)primary.push(['Cambiar lugar de atención','private-workspaces']);
+          + if(workspace)primary.push(['Días, horarios y tarifas','agenda']);
+          + if(!client&&!workspace&&session){
+          +   if(!session.localSeed&&!['observador','superadmin'].includes(session.role))primary.push(['Jornada','shift']);
+          +   if(!session.localSeed&&professional)secondary.push(['Solicitudes de turno','booking-alerts']);
+          +   for(const [label,id,selector] of [
+          +     ['Ambulatorios','outpatient','#hc289OutpatientTop'],
+          +     ['Telemedicina institucional','institution-tele','#hc292ProTop'],
+          +     ['Chat','chat','#hc232ChatTop'],
+          +     [session.role==='superadmin'?'Facturación':'Licencia','license','#hc284LicenseTop']
+          +   ]){
+          +     const target=q(selector);
+          +     if(target&&!target.hidden)secondary.push([label,id]);
+          +   }
+            }
+          - if (actions.has('logout')){const footer=document.createElement('div');footer.className='hc324AccountFooter';footer.append(actions.get('logout'));menu.append(footer);}
+          - menu.dataset.grouped = 'true';
+          + if(secondary.length)primary.push(['Más opciones','more']);
+          + const entries=more?[['Volver a Cuenta','back'],...secondary]:primary;
+          + const item=([label,id])=>{
+          +   const b=document.createElement('button');
+          +   b.type='button';b.setAttribute('role','menuitem');b.dataset.hc289Menu=id;
+          +   b.textContent=label;
+          +   if(id==='logout')b.className='hc289Danger';
+          +   return b;
+          + };
+          + const pane=document.createElement('div'),footer=document.createElement('div');
+          + pane.className='hc324AccountItems';footer.className='hc324AccountFooter';
+          + pane.append(...entries.map(item));footer.append(item(['Salir','logout']));
+          + menuTrigger?.setAttribute('aria-expanded','false');menuTrigger=button;
+          + menu.replaceChildren(pane,footer);
+          + menu.setAttribute('aria-label',more?'Más opciones de cuenta':'Cuenta');
+          + pane.setAttribute('role','group');pane.setAttribute('aria-label',more?'Más opciones':'Mi cuenta');
+            button.setAttribute('aria-controls',menu.id);button.setAttribute('aria-expanded','true');menu.hidden=false;positionMenu();
+          @@ -50450,6 +50412,13 @@ window.visualViewport?.addEventListener('resize',positionMenu);window.visualView
+           new MutationObserver(()=>{if(menu.hidden){clearTimeout(hoverTimer);menuPinned=false;menuTrigger?.setAttribute('aria-expanded','false');}}).observe(menu,{attributes:true,attributeFilter:['hidden']});
+          -menu.addEventListener('click',e=>{const id=e.target.closest('[data-hc289-menu]')?.dataset.hc289Menu;if(!id)return;const workspace=menuTrigger?.closest('#hc297Workspace');closeMenu();
+          +menu.addEventListener('click',e=>{const id=e.target.closest('[data-hc289-menu]')?.dataset.hc289Menu;if(!id)return;
+          + if(id==='more'||id==='back'){
+          +   clearTimeout(hoverTimer);
+          +   openMenu(menuTrigger,id==='more');
+          +   if(e.detail===0)menu.querySelector(id==='more'?'button':'[data-hc289-menu="more"]')?.focus();
+          +   return;
+          + }
+          + const workspace=menuTrigger?.closest('#hc297Workspace');closeMenu();
+            if(workspace){workspace.hc310Account(id);return;}
+            if(id==='booking-alerts'){window.hc296Notifications({fullscreen:!!window.hc289ClientSession});return;}
+          - if(window.hc289ClientSession){window.hc289ClientAccount(id);return;}if(id==='security'){window.hc280OpenSecurity();return;}if(id==='chat'){proxy('hc232ChatTop');return;}if(id==='outpatient'){proxy('hc289OutpatientTop');return;}if(id==='institution-tele'){proxy('hc292ProTop');return;}if(id==='logout')proxy('btnLogout');else if(id==='shift')proxy('btnWorkShift');else if(id==='license')proxy('hc284LicenseTop');else{window.hcSettingsOpen(id==='settings'?'personalization':id);}});
+          + if(window.hc289ClientSession){window.hc289ClientAccount(id);return;}if(id==='chat'){proxy('hc232ChatTop');return;}if(id==='outpatient'){proxy('hc289OutpatientTop');return;}if(id==='institution-tele'){proxy('hc292ProTop');return;}if(id==='logout')proxy('btnLogout');else if(id==='shift')proxy('btnWorkShift');else if(id==='license')proxy('hc284LicenseTop');else{window.hcSettingsOpen(id==='settings'?'personalization':id);}});
+           
+          @@ -50457,3 +50426,4 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#hc289AccountM
+           document.addEventListener('click',e=>{const account=e.target.closest(accountSelector);if(account){e.preventDefault();e.stopImmediatePropagation();
+          - if(account.matches(profileSelector)){
+          + // First touch opens the menu. A click or a second touch goes to the profile.
+          + if(e.pointerType==='mouse'||!window.HC310.touch(e)||(!menu.hidden&&menuTrigger===account)){
+              closeMenu();
+          @@ -50463,4 +50433,3 @@ document.addEventListener('click',e=>{const account=e.target.closest(accountSele
+              else window.hcSettingsOpen('account');
+          - }else if(menuPinned&&!menu.hidden&&menuTrigger===account)closeMenu();
+          - else{clearTimeout(hoverTimer);openMenu(account);menuPinned=true;}
+          + }else{clearTimeout(hoverTimer);openMenu(account);menuPinned=true;}
+            return;}const color=e.target.closest('[data-vcolor]'),mode=e.target.closest('[data-vmode]');if(color)saveVisual({color:color.dataset.vcolor});if(mode)saveVisual({mode:mode.dataset.vmode});if(e.target.closest('[data-hc289-secure]'))proxy('hc280SecurityButton');},true);
+          @@ -50484,3 +50453,3 @@ document.addEventListener('keydown',e=>{
+            const trigger=e.target.closest(accountSelector);
+          - if(trigger&&['ArrowDown','ArrowUp'].includes(e.key)){openMenu(menuAnchor(trigger));menuPinned=true;const items=menu.querySelectorAll('button');items[e.key==='ArrowUp'?items.length-1:0]?.focus();e.preventDefault();return;}
+          + if(trigger&&['ArrowDown','ArrowUp'].includes(e.key)){openMenu(trigger);menuPinned=true;const items=menu.querySelectorAll('button');items[e.key==='ArrowUp'?items.length-1:0]?.focus();e.preventDefault();return;}
+            if(!menu.hidden&&menu.contains(e.target)){
+          @@ -50488,3 +50457,3 @@ document.addEventListener('keydown',e=>{
+             if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){const next=e.key==='Home'?0:e.key==='End'?items.length-1:(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items[next]?.focus();e.preventDefault();}
+          -  if(e.key==='Tab')closeMenu();
+          +  if(e.key==='Tab')closeMenu(true);
+            }
+          @@ -50497,3 +50466,3 @@ function decorate(){
+              const active=session?.localSeed?(findUserByUsername(session.username)||session):U();
+          -   const who=q('#whoami'), group=q('#hc321MainAccount'), dropdown=menuAnchor(account);
+          +   const who=q('#whoami'), group=q('#hc321MainAccount');
+              const visible=!!session&&account.style.display!=='none';
+          @@ -50504,3 +50473,2 @@ function decorate(){
+              if(who.textContent!==name)who.textContent=name;
+          -   if(!dropdown.querySelector('svg'))dropdown.innerHTML=icon('down');
+              window.HC310?.avatar(account,active);
+          @@ -51743,3 +51711,3 @@ window.hc297Workspace=async function(mode){
+            if(!Object.hasOwn(careModes,mode))return;hcInstitutionChooserClose();$('#hc297Workspace')?.remove();
+          - const workspaceOwner=owner(),workspaceToken=hcGlobalAuthToken();let openSequence=0;const root=document.createElement('section');root.id='hc297Workspace';root.dataset.mode=mode;root.dataset.hc313Viewer=workspaceOwner;root.innerHTML='<header><div class="hc321WorkspaceBrand"><b>'+E(window.HC310.modeLabel(mode))+'</b><button type="button" data-settings>'+window.hc289Icon('settings')+'<span>Configuración</span></button></div><div class="hc321AccountGroup"><small data-workspace-name>'+E(user().name!==workspaceOwner?user().name:'')+'</small><button type="button" data-pro-profile aria-label="Cuenta" title="Perfil">Cuenta</button><button type="button" data-hc321-account-menu class="hc312IconOnly" aria-haspopup="menu" aria-expanded="false" aria-label="Opciones de cuenta" title="Opciones de cuenta">'+window.hc289Icon('down')+'</button></div></header><div class="hc297WorkspaceGrid"><aside><h2>Mis consultas</h2><div class="hc309VisitFilters"><label>Ver <select data-visit-filter><option value="next">Próximas y en atención</option><option value="past">Historial</option></select></label><button type="button" data-refresh>Actualizar</button></div><p data-list-status role="status"></p><div data-visits></div></aside><main class="hc318WorkspaceMain"><section data-workspace-agenda aria-labelledby="hc318AgendaTitle"><h2 id="hc318AgendaTitle">Agenda de consultas</h2><div data-agenda-month></div><p data-agenda-status role="status"></p><section data-agenda-day hidden></section></section><section data-visit-pane hidden><button type="button" data-visit-back class="hc312IconOnly" title="Cerrar consulta" aria-label="Cerrar consulta">'+window.hc289Icon('close')+'</button><section data-visit-content></section></section></main></div>';document.body.append(root);
+          + const workspaceOwner=owner(),workspaceToken=hcGlobalAuthToken();let openSequence=0;const root=document.createElement('section');root.id='hc297Workspace';root.dataset.mode=mode;root.dataset.hc313Viewer=workspaceOwner;root.innerHTML='<header><div class="hc321WorkspaceBrand"><b>'+E(window.HC310.modeLabel(mode))+'</b><button type="button" data-settings>'+window.hc289Icon('settings')+'<span>Configuración</span></button></div><div class="hc321AccountGroup"><small data-workspace-name>'+E(user().name!==workspaceOwner?user().name:'')+'</small><button type="button" data-pro-profile aria-label="Cuenta" title="Perfil">Cuenta</button></div></header><div class="hc297WorkspaceGrid"><aside><h2>Mis consultas</h2><div class="hc309VisitFilters"><label>Ver <select data-visit-filter><option value="next">Próximas y en atención</option><option value="past">Historial</option></select></label><button type="button" data-refresh>Actualizar</button></div><p data-list-status role="status"></p><div data-visits></div></aside><main class="hc318WorkspaceMain"><section data-workspace-agenda aria-labelledby="hc318AgendaTitle"><h2 id="hc318AgendaTitle">Agenda de consultas</h2><div data-agenda-month></div><p data-agenda-status role="status"></p><section data-agenda-day hidden></section></section><section data-visit-pane hidden><button type="button" data-visit-back class="hc312IconOnly" title="Cerrar consulta" aria-label="Cerrar consulta">'+window.hc289Icon('close')+'</button><section data-visit-content></section></section></main></div>';document.body.append(root);
+            $('[data-settings]',root).onclick=()=>window.hcSettingsOpen('personalization',root);
+          @@ -51901,2 +51869,4 @@ async function returnLogin(){
+            try{
+          +  const accountMenu=q('#hc289AccountMenu');
+          +  if(accountMenu)accountMenu.hidden=true;
+             window.hc280PersistDrafts?.();
+          @@ -51953,3 +51923,2 @@ const observer=new MutationObserver(()=>decorate());observer.observe(document.bo
+           #medPanel #pacHdrBar>.l3{font-size:10px!important}
+          -#medPanel #pacHdrBar .hc282PatientUnread{display:block;border-bottom-width:2px}
+           #instHdrBar .hc283Brand{height:100%;min-height:0!important;gap:8px!important}
+          @@ -52344,6 +52313,2 @@ body #loginWrap > .card {
+           #loginWrap .hc308AdminHelp summary { cursor: pointer; }
+          -body #hc289AccountMenu[data-grouped] { padding: 6px; }
+          -.hc308MenuGroup + .hc308MenuGroup { border-top: 1px solid var(--hc-theme-line); margin-top: 4px; }
+          -.hc308MenuGroup h3 { margin: 10px 10px 4px; font-weight: 700; line-height: 1.3; font-size: 12px; color: var(--hc-theme-muted); }
+          -body #hc289AccountMenu .hc308MenuGroup button { width: 100%; text-align: left; min-height: 38px; }
+           .hc308ModulePicker { display: none; }
+          @@ -52416,3 +52381,3 @@ body[data-hc289-mode=light] #medPanel #medEvol :is(.card label, .card h3, .miniB
+             body.hcMobile .hc304Mainbar > div:first-child { min-height: 0; padding-right: 50px; box-sizing: border-box; gap: 2px 8px !important; }
+          -  body.hcMobile .hc304Mainbar #whoami { flex: 0 1 auto; max-width: 100%; width: auto; order: 1; padding: 0; }
+          +  body.hcMobile .hc304Mainbar #whoami { flex: 0 1 auto; width: auto; order: -1; padding: 0; text-align:right; }
+             body.hcMobile .hc304Mainbar > div:last-child { align-items: center; flex-wrap: wrap; }
+          @@ -52925,4 +52890,7 @@ body :is(#hc289Portal,#hc289Dialog) .hc289Slots button[aria-pressed=true] {
+               button.classList.add('hc310Avatar');
+          -    button.setAttribute('aria-label','Perfil');
+          -    button.title = 'Perfil';
+          +    button.setAttribute('aria-label','Cuenta');
+          +    button.setAttribute('aria-haspopup','menu');
+          +    button.setAttribute('aria-controls','hc289AccountMenu');
+          +    if(!button.hasAttribute('aria-expanded'))button.setAttribute('aria-expanded','false');
+          +    button.title = 'Cuenta';
+               button.innerHTML = src ? '<img alt="" src="'+src+'">' : window.hc289Icon('user');
+          @@ -52931,3 +52899,3 @@ body :is(#hc289Portal,#hc289Dialog) .hc289Slots button[aria-pressed=true] {
+               return '<header><button type="button" data-hc310-home aria-label="Volver al calendario">Hospitalito</button>'+
+          -      '<span class="hc289PortalWho">'+E(user.name)+'</span><div class="hc314AccountActions"><button id="hc289PortalAccount" type="button" aria-haspopup="menu">Perfil</button><button id="hc314AccountMenuTrigger" type="button" class="hc314Ghost hc312IconOnly" aria-haspopup="menu" aria-expanded="false" aria-label="Opciones de cuenta" title="Opciones de cuenta">'+window.hc289Icon('down')+'</button></div></header>'+
+          +      '<span class="hc289PortalWho">'+E(user.name)+'</span><div class="hc314AccountActions"><button id="hc289PortalAccount" type="button" aria-haspopup="menu">Perfil</button></div></header>'+
+                 '<nav id="hcPatientSections" class="hc310SideNav" aria-label="Portal del paciente">'+
+          @@ -54117,6 +54085,2 @@ body :is(#hc289Portal,#hc289Dialog,#hcSettingsModal) button.hc314Pencil {
+           #hc289Portal .hc314AccountActions {display:flex;align-items:center;gap:3px;}
+          -body #hc289Portal #hc314AccountMenuTrigger {display:none;min-width:27px;width:27px;height:40px;padding:0;}
+          -@media (hover:none), (pointer:coarse) {
+          -  body #hc289Portal #hc314AccountMenuTrigger {display:inline-flex;}
+          -}
+           </style>
+          @@ -54681,5 +54645,2 @@ body .hc304Mainbar #whoami {max-width:min(220px,38vw);padding:0}
+           body .hc304Mainbar #btnAccount {order:0}
+          -body :is(.hc304Mainbar,#hc297Workspace) [data-hc321-account-menu] {
+          -  order:0;flex:0 0 34px;width:34px!important;min-height:40px!important;padding:0!important;
+          -}
+           #hc297Workspace > header {justify-content:space-between;flex-wrap:nowrap}
+          @@ -54687,3 +54648,3 @@ body :is(.hc304Mainbar,#hc297Workspace) [data-hc321-account-menu] {
+           #hc297Workspace > header .hc321AccountGroup {flex:0 1 auto;margin-inline-start:auto}
+          -#hc297Workspace > header :is([data-pro-profile],[data-hc321-account-menu]) {flex-shrink:0}
+          +#hc297Workspace > header [data-pro-profile] {flex-shrink:0}
+           @media(max-width:760px){
+          @@ -54692,3 +54653,4 @@ body :is(.hc304Mainbar,#hc297Workspace) [data-hc321-account-menu] {
+             body .hc304Mainbar > .hc321MainActions {justify-content:flex-start!important}
+          -  body .hc304Mainbar #whoami {max-width:32vw}
+          +  body .hc304Mainbar #whoami {max-width:32vw;text-align:right}
+          +  body .hc304Mainbar > div:first-child > div {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+           }
+          @@ -55530,3 +55492,3 @@ function transportWorkspace(){
+            const root=document.createElement('section'),u=actor();root.id='hc297Workspace';root.dataset.mode='transport';root.dataset.hc313Viewer=u.username;
+          - root.innerHTML='<header><div class="hc321WorkspaceBrand"><b>Traslados</b><button type="button" data-settings>Configuración</button></div><div class="hc321AccountGroup"><small data-workspace-name>'+E(u.name)+'</small><button type="button" data-pro-profile>Cuenta</button><button type="button" data-hc321-account-menu aria-haspopup="menu" aria-expanded="false" title="Opciones de cuenta">⌄</button></div></header><main class="hc322TransportMain"><div data-transport-content></div></main>';
+          + root.innerHTML='<header><div class="hc321WorkspaceBrand"><b>Traslados</b><button type="button" data-settings>Configuración</button></div><div class="hc321AccountGroup"><small data-workspace-name>'+E(u.name)+'</small><button type="button" data-pro-profile>Cuenta</button></div></header><main class="hc322TransportMain"><div data-transport-content></div></main>';
+            document.body.append(root);window.HC310.avatar(q('[data-pro-profile]',root),u);q('[data-settings]',root).onclick=()=>window.hcSettingsOpen('personalization',root);
+          @@ -55557,3 +55519,3 @@ window.HC322TransportDirectory=transportDirectory;
+           enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
+          -window.HC_DEMO_VERSION='v331';document.title='Hospitalito · Historia Clínica Digital · v331';
+          +window.HC_DEMO_VERSION='v332';document.title='Hospitalito · Historia Clínica Digital · v332';
+           })();
+          @@ -56089,4 +56051,7 @@ body #hc289AccountMenu:not([hidden]){
+           .hc324AccountFooter{flex:0 0 auto;padding-block-start:3px;border-top:1px solid var(--hc-theme-line,#6d8396)}
+          -body #hc289AccountMenu .hc324AccountFooter button{min-height:32px;padding:4px 10px}
+          -body #hc289AccountMenu .hc324AccountItems .hc308MenuGroup button{min-height:33px;padding:5px 10px}
+          +body #hc289AccountMenu :is(.hc324AccountItems,.hc324AccountFooter) button{min-height:34px;padding:6px 10px;font-size:14px;line-height:1.25;}
+          +body #hc289AccountMenu .hc324AccountItems button:is([data-hc289-menu=more],[data-hc289-menu=back]){font-weight:700}
+          +@media (pointer:coarse),(max-width:760px){
+          +  body #hc289AccountMenu :is(.hc324AccountItems,.hc324AccountFooter) button{min-height:40px}
+          +}
+           body #medPanel #medPres :is(.prListItem.hcRxCompactItem,.prListItem.hc323NutritionRow){min-height:41px!important;padding:2px 4px!important}
+          @@ -56666,4 +56631,2 @@ body {
+             --hc-selection-edge:#65dfba;
+          -  --hc-alarm-bg:#ffda94;
+          -  --hc-alarm-text:#482600;
+             --hc-image-alarm-bg:#bceaff;
+          @@ -56708,22 +56671,27 @@ body #medCenso .censoItem.active:not(.empty) :is(div,span,small,.consultorioPaci
+           body[data-hc-theme] #medPanel #hc306ClinicalHeader .medModuleTabs .tab.active:is(.hcNurseTabAlert,.hcImageTabAlert){animation:none!important}
+          -body #medCenso .censoItem:is(.hcNursePatientAlert,.hcImagePatientAlert,.hc288VancoUnread) {border-inline-end:3px solid var(--hc-alarm-bg)!important}
+          -body #medCenso .censoItem.hcImagePatientAlert {border-inline-end-color:var(--hc-image-alarm-bg)!important}
+          -body #medCenso .censoItem:is(.hcNursePatientAlert,.hcImagePatientAlert,.hc288VancoUnread)::after,
+          -body #medPanel .medModuleTabs .tab:is(.hcNurseTabAlert,.hcImageTabAlert)::after {
+          -  background:var(--hc-alarm-bg)!important;color:var(--hc-alarm-text)!important;
+          -  font:800 10px/15px system-ui,sans-serif;text-align:center;border-radius:4px;
+          -  min-width:17px;height:15px;padding-inline:2px;box-shadow:none!important;pointer-events:none;
+          -}
+          -body #medCenso .censoItem:is(.hcNursePatientAlert,.hcImagePatientAlert,.hc288VancoUnread)::after {content:"!";flex:none}
+          -body #medCenso .censoItem.hcImagePatientAlert::after,
+          -body #medPanel .medModuleTabs .tab.hcImageTabAlert::after {
+          -  content:"RX";background:var(--hc-image-alarm-bg)!important;color:var(--hc-image-alarm-text)!important;
+          -}
+          -body #medPanel .medModuleTabs .tab:is(.hcNurseTabAlert,.hcImageTabAlert)::after {inset:50% 5px auto auto;width:auto;transform:translateY(-50%)}
+          -body #medPanel .medModuleTabs .tab.hcNurseTabAlert::after {content:"!"}
+          -body #medPanel .medModuleTabs .tab:is(.hcNurseTabAlert,.hcImageTabAlert) {padding-inline-end:30px!important}
+          -body #medPanel .medModuleTabs .tab.hc288VancoUnread:not(.hcNurseTabAlert,.hcImageTabAlert)::after {
+          -  content:"";position:absolute;inset:auto 6px 1px;height:4px;border-radius:5px;background:var(--hc-alarm-bg)!important;
+          -}
+          -body #medCenso .censoItem .doctorPatientUnreadName {border-bottom:2px solid #df8e23!important;padding-bottom:0}
+          +body #medCenso .censoItem.hcImagePatientAlert {border-inline-end:3px solid var(--hc-image-alarm-bg)!important}
+          +/* One bell per pending item, even if several alerts coincide. */
+          +#medCenso .censoItem:is(.doctorPatientUnreadItem,.hc288VancoUnread,.hcNursePatientAlert)::after,
+          +#medPanel #pacHdrBar .l1.hc282PatientUnread::before,
+          +#medPanel .medModuleTabs .tab:is(.doctorModuleUnread,.hc288VancoUnread,.hcNurseTabAlert)::after {
+          +  content:"";content:"" / "Alerta pendiente";
+          +  display:inline-block;box-sizing:border-box;flex:none;width:18px;height:18px;
+          +  background:transparent url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%23ff9418%22%20stroke%3D%22%23703300%22%20stroke-width%3D%221.1%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%2019a3%203%200%200%200%206%200z%22%2F%3E%3Cpath%20d%3D%22M10%204a2%202%200%200%201%204%200c3%201%204.6%203.2%204.6%207%200%202.8%201.4%204.1%202.1%205.1.7%201%20.1%202.1-1.2%202.1h-15c-1.3%200-1.9-1.1-1.2-2.1C4%2015.1%205.4%2013.8%205.4%2011%205.4%207.2%207%205%2010%204Z%22%2F%3E%3Cpath%20d%3D%22M4.4%204.4A10%2010%200%200%200%201.7%2010m17.9-5.6a10%2010%200%200%201%202.7%205.6%22%20fill%3D%22none%22%20stroke%3D%22%23ff9418%22%20stroke-linecap%3D%22round%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;
+          +  pointer-events:none;vertical-align:middle;
+          +}
+          +#medPanel #pacHdrBar .l1.hc282PatientUnread::before {
+          +  width:16px;height:16px;margin-inline-end:5px;vertical-align:-3px;
+          +}
+          +#medPanel .medModuleTabs .tab:is(.doctorModuleUnread,.hc288VancoUnread,.hcNurseTabAlert,.hcImageTabAlert) {
+          +  position:relative;padding-inline-end:29px!important;
+          +}
+          +#medPanel .medModuleTabs .tab:is(.doctorModuleUnread,.hc288VancoUnread,.hcNurseTabAlert,.hcImageTabAlert)::after {
+          +  position:absolute;inset:50% 5px auto auto;transform:translateY(-50%);
+          +}
+          +#medCenso .censoItem.hcImagePatientAlert::after,
+          +#medPanel .medModuleTabs .tab.hcImageTabAlert::after {
+          +  content:"RX";flex:none;width:auto;height:15px;padding-inline:2px;border-radius:4px;
+          +  font:800 10px/15px system-ui,sans-serif;text-align:center;pointer-events:none;
+          +  background:var(--hc-image-alarm-bg)!important;color:var(--hc-image-alarm-text)!important;
+          +}
+           body #medCenso .censoItem.active:is(.hcNursePatientAlert,.hcImagePatientAlert){animation:none!important}
+          diff --git a/tests/account-alerts-v332.cjs b/tests/account-alerts-v332.cjs
+          new file mode 100644
+          index 0000000..151f15d
+          --- /dev/null
+          +++ b/tests/account-alerts-v332.cjs
+          @@ -0,0 +1,146 @@
+          +const fs = require('node:fs');
+          +const { chromium } = require('playwright');
+          +const path = require('node:path');
+          +const file = process.argv[2] || path.join(__dirname,'../index.html');
+          +const html = fs.readFileSync(file,'utf8');
+          +const url = 'https://hospitalito-audit.test/';
+          +const widths = process.env.HOSPITALITO_QA_WIDTH ? [Number(process.env.HOSPITALITO_QA_WIDTH)] : [1280,390];
+          +(async()=>{
+          +const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE||undefined});
+          +
+          +try {
+          + for(const width of widths){
+          +  const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',isMobile:width<800,hasTouch:width<800});
+          +  const errors=[];page.on("pageerror",error=>errors.push(error.message));
+          +  await page.route('**/*',route=>{
+          +    const req=route.request();if(req.url()===url)return route.fulfill({contentType:'text/html',body:html});
+          +    let action;try{action=req.postDataJSON()?.action;}catch{}
+          +    const result=action==='publicBranding'?{ok:true,settings:{programName:'Hospitalito'}}:action==='calendar'?{ok:true,days:[]}:action==='directory'?{ok:true,institutions:[],providers:[]}:{ok:true,visits:[],appointments:[],reports:[],prescriptions:[],services:[],items:[]};
+          +    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
+          +  });
+          +  await page.goto(url);
+          +  await page.waitForSelector('#loginPass',{timeout:8000});
+          +  await page.evaluate(()=>{
+          +    session={username:'qa',role:'medico',institutionId:'inst',name:'Profesional de prueba'};
+          +    getCurrentUser=()=>({id:'qa',...session,active:true});
+          +    saveJSON(LS.users,[getCurrentUser()]);saveJSON(LS.session,session);
+          +    saveJSON(LS.patients,[{id:'p',dni:'00000001',lastName:'Paciente',firstNames:'Prueba',hc:'QA-1'}]);
+          +    saveJSON(LS.beds,[{id:'UTI-1',area:'UTI',bed:'1',label:'UTI 1'}]);
+          +    saveJSON(LS.registry,[{id:'a',patientId:'p',active:true,bedId:'UTI-1',admDateTime:isoNowLocalFull()}]);
+          +    hcBackendConfigured=()=>false;hc270CheckScope=()=>{};hcBackendScheduleUrgentPush=()=>{};hcBackendMarkLocalSavedSoon=()=>{};
+          +    const now=Date.now(),day=isoNowLocalFull().slice(0,10),inst=localStorage.getItem(LS.backendRegistryId)||'inst';
+          +    localStorage.setItem('hc306.shift.'+inst+'.qa',JSON.stringify({id:'workshift:'+inst+':qa:'+day,kind:'work_shift',user:'qa',institutionDataId:inst,dateLocal:day,startDateTime:new Date(now-3600000).toISOString(),endDateTime:new Date(now+3600000).toISOString(),services:['UTI']}));
+          +    selectedPatientId='p';medTab='ingreso';showAppByRole('medico');renderMed();
+          +  });
+          +  page.setDefaultTimeout(4500);
+          +  const assert=require('node:assert/strict');
+          +  const touch=width<800;
+          +  const activate=b=>touch?b.tap():b.click();
+          +  const menu=page.locator('#hc289AccountMenu'), avatar=page.locator('#btnAccount');
+          +  const item=key=>menu.locator('[data-hc289-menu="'+key+'"]');
+          +  const checkAlerts=async expected=>page.waitForFunction(expected=>{
+          +    const flag=(selector,pseudo='::after')=>{
+          +      const el=document.querySelector(selector);
+          +      if(!el)return null;
+          +      const style=getComputedStyle(el,pseudo);
+          +      return style.backgroundImage.includes('data:image/svg+xml')&&parseInt(style.width)>=16&&style.content!=='none';
+          +    };
+          +    const flags=[flag('#medCenso [data-bed-id="UTI-1"]'),flag('#pacHdrBar .l1','::before'),flag('[data-medtab=laboratorio]')];
+          +    return flags.every((value,i)=>value===expected[i]);
+          +  },expected,{timeout:2500});
+          +  async function show(button){
+          +    if(touch)await button.tap();else await button.hover();
+          +    await menu.waitFor();
+          +    assert.equal(await button.getAttribute('aria-expanded'),'true');
+          +    assert.equal(await page.locator('[data-hc321-account-menu],#hc314AccountMenuTrigger').count(),0);
+          +    const r=await menu.boundingBox(),size=page.viewportSize();
+          +    assert(r.x>=0&&r.x+r.width<=size.width&&r.height<=size.height*.56);
+          +    const exit=await item('logout').boundingBox();
+          +    assert(exit.y+exit.height<=size.height);
+          +    assert(await item('account').isVisible()&&await item('notifications').isVisible()&&await item('settings').isVisible());
+          +  }
+          +  await avatar.waitFor();
+          +  await page.locator('#whoami').waitFor();
+          +  const name=await page.locator('#whoami').boundingBox(),button=await avatar.boundingBox();
+          +  assert(name.x+name.width<=button.x&&button.x+button.width>=width-18);
+          +  const row='#medCenso [data-bed-id="UTI-1"]',head='#pacHdrBar .l1',tab='[data-medtab=laboratorio]';
+          +  await page.evaluate(()=>{
+          +    hc282ReceiveDoctorAlerts(['labResults','prescripciones'].map((field,i)=>({
+          +      bucket:'clinical',record_id:'p::'+field,writer:'qa-other',updated_at:new Date().toISOString(),sync_seq:i+1
+          +    })));
+          +  });
+          +  await page.waitForSelector('#pacHdrBar .hc282PatientUnread',{state:'attached'});
+          +  await checkAlerts([true,true,true]);
+          +  assert.match(await page.locator(row+' .hcCensusPatient').getAttribute('title'),/Laboratorio/);
+          +  assert.equal(await page.locator(head).evaluate(el=>getComputedStyle(el).borderBottomWidth),'0px');
+          +  await page.locator(tab).first().evaluate(b=>b.click());
+          +  await page.waitForFunction(()=>!document.querySelector('[data-medtab=laboratorio].doctorModuleUnread'));
+          +  await checkAlerts([true,true,false]);
+          +  await page.locator('[data-medtab=prescripciones]').first().evaluate(b=>b.click());
+          +  await page.waitForFunction(()=>!document.querySelector('#pacHdrBar .hc282PatientUnread'));
+          +  await checkAlerts([false,false,false]);
+          +  assert.doesNotMatch(await page.locator(row+' .hcCensusPatient').getAttribute('title'),/Cambios nuevos/);
+          +  await page.locator(tab).first().evaluate(b=>b.classList.add('hc288VancoUnread'));
+          +  await checkAlerts([false,false,true]);
+          +  await page.locator(tab).first().evaluate(b=>{b.classList.remove('hc288VancoUnread');b.classList.add('hcNurseTabAlert');});
+          +  await checkAlerts([false,false,true]);
+          +  await page.locator(tab).first().evaluate(b=>b.classList.remove('hcNurseTabAlert'));
+          +  await show(avatar);
+          +  assert(await menu.locator('button').count()<=7);
+          +  await activate(item('more'));
+          +  await item('booking-alerts').waitFor();
+          +  assert(await item('logout').isVisible());
+          +  assert(await item('outpatient').isVisible()&&await item('chat').isVisible());
+          +  await activate(item('back'));
+          +  await activate(item('settings'));
+          +  await page.locator('#hcSettingsModal.show').waitFor();
+          +  assert.equal(await page.locator('#hcSettingsNav [data-hcs-section=members]').count(),1);
+          +  await activate(page.locator('#hcSettingsCloseBtn'));
+          +  await show(avatar);await activate(avatar);
+          +  await page.locator('#hcSettingsContent [data-hc314-profile-page]').waitFor();
+          +  await activate(page.locator('#hcSettingsCloseBtn'));
+          +  if(touch){
+          +    await page.setViewportSize({width:740,height:340});
+          +    await show(avatar);await item('logout').tap({trial:true});
+          +    await page.touchscreen.tap(15,265);await menu.waitFor({state:'hidden'});
+          +    await page.setViewportSize({width,height:900});
+          +  }else{
+          +    await avatar.press('ArrowDown');await page.keyboard.press('End');
+          +    assert(await item('logout').evaluate(b=>document.activeElement===b));
+          +    await page.keyboard.press('Escape');
+          +    await menu.waitFor({state:'hidden'});
+          +  }
+          +  for(const mode of ['telemedicine','office','home','transport']){
+          +    await page.evaluate(mode=>{
+          +      saveJSON(LS.globalAuthUser,{username:'qa',name:'Profesional de prueba',role:'medico'});
+          +      localStorage.setItem(LS.globalAuthToken,'fixture-professional');
+          +      return hc297Workspace(mode);
+          +    },mode);
+          +    const profile=page.locator('#hc297Workspace [data-pro-profile]');
+          +    await show(profile);
+          +    assert(await item('agenda').isVisible()&&await item('private-workspaces').isVisible());
+          +    await activate(item('notifications'));
+          +    await page.locator('#hcSettingsModal.show .hc319Alerts').waitFor();
+          +    await activate(page.locator('#hcSettingsCloseBtn'));
+          +    await show(profile);await activate(profile);
+          +    await page.locator('#hcSettingsContent [data-hc314-profile-page]').waitFor();
+          +    await activate(page.locator('#hcSettingsCloseBtn'));
+          +  }
+          +  if(touch)await page.setViewportSize({width:740,height:340});
+          +  await show(page.locator('#hc297Workspace [data-pro-profile]'));
+          +  await activate(item('logout'));
+          +  await page.locator('#loginWrap #loginPass').waitFor();
+          +  assert(!await menu.isVisible());
+          +  if(touch)await page.setViewportSize({width,height:900});
+          +  await page.evaluate(()=>{hc289EnterClient({token:'qa',user:{username:'client',name:'Paciente de prueba',role:'cliente'}});});
+          +  await show(page.locator('#hc289PortalAccount'));
+          +  assert.equal(await menu.locator('button').count(),4);
+          +  await activate(item('logout'));
+          +  await page.locator('#loginWrap #loginPass').waitFor();
+          +  assert(!await menu.isVisible());
+          +  assert.deepEqual(errors,[]);
+          +  console.log(width,'PASS account menus, profile, notifications, exit and unread markers');
+          +  await page.close();
+          + }
+          +}finally{await browser.close();}
+          +})().catch(e=>{console.error(e);process.exitCode=1});
+          HOSPITALITO_V332_PATCH
+          test "$(git hash-object index.html)" = 3b5954cd333e972047988431eface5280e16556c
+          cp index.html Hospitalito_v332.html
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+            .filter(row => !/\bsrc\s*=/.test(row[1]));
+          assert.equal(scripts.length, 73);
+          scripts.forEach(row => new vm.Script(row[2]));
+          NODE
+          node --check tests/account-alerts-v332.cjs
+          node tests/doctor-alerts.cjs
+          node tests/access-v311.cjs
+          node tests/work-shift-close.cjs
+          node tests/prescription-flow.cjs
+          node tests/clinical-scales.cjs
+          node tests/history.cjs
+          node tests/clinical-sync.cjs
+          node tests/formats-v313.cjs
+      - name: Publish verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'Hospitalito releases'
+          git config user.email 'actions@users.noreply.github.com'
+          git add index.html Hospitalito_v332.html README.md tests/account-alerts-v332.cjs
+          git commit -m 'Hospitalito v332: Campanas de novedades y menú compacto de Cuenta'
+          git push origin HEAD:main
