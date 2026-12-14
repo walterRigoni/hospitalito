@@ -1,12 +1,14 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v330**.
+Sistema Digital de Historia Clínica. Versión actual **v331**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v330](Hospitalito_v330.html)
+- [Archivo HTML v331](Hospitalito_v331.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+v331 recupera los nombres y descripciones en Configuración. El botón ☰ muestra u oculta las secciones. En escritorio, arrastrá la división vertical para ajustar el ancho o hacé doble clic para restaurarlo.
 
 v330 permite ingresar con Enter y mejora el contraste de textos y fondos en pantallas clínicas, administrativas y de cuenta.
 

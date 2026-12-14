@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v330 · Historia Clínica Digital</title>
+<title>Hospitalito v331 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -45417,7 +45417,24 @@ body.hcUiHideSyncStatus #backendStatus{display:none !important;}
   min-height:64px;display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--hc-theme-line);
   background:color-mix(in srgb,var(--hc-theme-bg) 88%,var(--hc-theme-surface) 12%);flex:0 0 auto;
 }
-.hcSettingsMenuBtn{display:none;}
+.hcSettingsMenuBtn{display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:19px;line-height:1;min-width:40px;min-height:40px;}
+#hcSettingsModal .hcSettingsShell{grid-template-columns:var(--hc-settings-sidebar) 10px minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden;}
+#hcSettingsModal.nav-hidden .hcSettingsShell{grid-template-columns:minmax(0,1fr);}
+#hcSettingsModal.nav-hidden :is(#hcSettingsSidebar,#hcSettingsDivider){display:none;}
+#hcSettingsSidebar{border-right:0;min-height:0;}
+#hcSettingsNav{min-height:0;overscroll-behavior:contain;}
+#hcSettingsNav .hcSettingsNavBtn{flex:none;white-space:normal;overflow-wrap:anywhere;justify-content:flex-start;text-align:left;line-height:1.3;padding-block:7px;}
+#hcSettingsNav .hcSettingsNavIcon{flex:0 0 20px;font-size:14px;white-space:nowrap;}
+#hcSettingsModal #hcSettingsNav .hcSettingsNavBtn.active{background:var(--hc-theme-accent-soft)!important;box-shadow:inset 3px 0 var(--hc-theme-accent)!important;text-decoration:none;}
+#hcSettingsDivider{cursor:col-resize;touch-action:none;display:grid;place-items:center;background:linear-gradient(to right,transparent 4px,var(--hc-theme-line) 4px 6px,transparent 6px);}
+#hcSettingsDivider::after{content:"";height:48px;width:4px;border-radius:3px;background:var(--hc-theme-muted);}
+#hcSettingsDivider:is(:hover,:focus-visible,.dragging)::after{background:var(--hc-theme-accent);width:6px;}
+#hcSettingsDivider:focus-visible{outline:2px solid var(--hc-theme-accent);outline-offset:-2px;}
+#hcSettingsModal:has(#hcSettingsDivider.dragging){cursor:col-resize;user-select:none;}
+#hcSettingsContent{container-type:inline-size;}
+@container (max-width:680px){
+  #hcSettingsContent :is(.hcSettingsGrid,.hcSettingsFields,.hc319Agenda .hc298Grid){grid-template-columns:minmax(0,1fr);}
+}
 .hcSettingsTopTitle{font-size:18px;font-weight:900;letter-spacing:-.02em;}
 .hcSettingsTopSub{font-size:12px;color:var(--hc-theme-muted);margin-top:2px;}
 .hcSettingsTopSpacer{flex:1;}
@@ -45457,7 +45474,8 @@ body.hcUiHideSyncStatus #backendStatus{display:none !important;}
 }
 .hcSettingsBtn:hover{filter:brightness(1.08);}
 .hcSettingsBtn.primary{background:var(--hc-theme-accent);border-color:var(--hc-theme-accent);color:#fff;}
-.hcSettingsBtn.danger{background:#8f1d27;border-color:#b52a35;color:#fff;}
+#hcSettingsModal .hcSettingsBtn.danger{background:#8f1d27!important;border-color:#b52a35;color:#fff!important;-webkit-text-fill-color:#fff!important;}
+#hcSettingsModal.show.hc289Members ~ #hc232GlobalChatWindow.show{z-index:2147483644;}
 .hcSettingsBtn.ghost{background:transparent;}
 .hcSettingsNotice{margin-top:10px;padding:9px 10px;border-radius:9px;border:1px solid var(--hc-theme-line);background:var(--hc-theme-surface-2);font-size:12px;color:var(--hc-theme-muted);line-height:1.45;}
 .hcSettingsNotice.good{border-color:#2f8f57;color:#b7f0cb;background:rgba(47,143,87,.12);}
@@ -45517,11 +45535,13 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
 
 @media (max-width:900px){
   .hcSettingsShell{grid-template-columns:1fr;}
-  .hcSettingsSidebar{position:fixed;z-index:3;left:0;top:0;bottom:0;width:min(84vw,320px);transform:translateX(-105%);transition:transform .2s ease;box-shadow:18px 0 50px rgba(0,0,0,.30);}
-  #hcSettingsModal.nav-open .hcSettingsSidebar{transform:translateX(0);}
-  .hcSettingsMenuBtn{display:inline-flex;}
-  .hcSettingsNavBackdrop{display:block;position:fixed;inset:0;z-index:2;background:rgba(0,0,0,.48);opacity:0;pointer-events:none;transition:opacity .2s;}
-  #hcSettingsModal.nav-open .hcSettingsNavBackdrop{opacity:1;pointer-events:auto;}
+  #hcSettingsModal .hcSettingsShell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);}
+  #hcSettingsModal .hcSettingsStage{display:contents;}
+  #hcSettingsModal .hcSettingsTop{grid-area:1/1;}
+  #hcSettingsModal :is(#hcSettingsContent,#hcSettingsSidebar,#hcSettingsNavBackdrop){grid-area:2/1;min-height:0;}
+  #hcSettingsModal #hcSettingsDivider{display:none;}
+  #hcSettingsSidebar{width:min(84vw,320px);z-index:3;box-shadow:18px 0 50px rgba(0,0,0,.30);}
+  #hcSettingsModal.nav-open .hcSettingsNavBackdrop{display:block;z-index:2;background:rgba(0,0,0,.48);}
   .hcSettingsTop{padding:8px 10px;min-height:56px;}
   .hcSettingsTopTitle{font-size:16px;}
   .hcSettingsContent{padding:12px;}
@@ -45558,6 +45578,9 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
         <button class="hcSettingsBtn ghost" id="hcSettingsBackToAccount" type="button" style="width:100%;">← Volver a Cuenta clásica</button>
       </div>
     </aside>
+    <div id="hcSettingsDivider" role="separator" tabindex="0" aria-orientation="vertical"
+         aria-controls="hcSettingsSidebar" aria-label="Ancho del menú de configuración"
+         title="Arrastrá para ajustar el ancho. Doble clic para restaurarlo."></div>
     <section class="hcSettingsStage">
       <header class="hcSettingsTop">
         <button class="hcSettingsBtn hcSettingsMenuBtn" id="hcSettingsMenuBtn" type="button" aria-controls="hcSettingsSidebar" aria-expanded="false" aria-label="Abrir menú de configuración">☰</button>
@@ -45570,8 +45593,8 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
       </header>
       <main class="hcSettingsContent" id="hcSettingsContent" tabindex="-1"></main>
     </section>
+    <div class="hcSettingsNavBackdrop" id="hcSettingsNavBackdrop"></div>
   </div>
-  <div class="hcSettingsNavBackdrop" id="hcSettingsNavBackdrop"></div>
 </div>
 
 <script id="hc-v228-settings-script">
@@ -45607,9 +45630,9 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     ...NAV.filter(item=>item.group==="Cuenta"),
     {group:"Atención",id:"private-workspaces",icon:"◇",label:"Cambiar lugar de atención",sub:"Modalidades e instituciones"},
     {group:"Atención",id:"agenda",icon:"▣",label:"Días, horarios y tarifas",sub:"Agenda, disponibilidad y cobros"},
-    ...NAV.filter(item=>item.group!=="Cuenta"&&item.id!=="logout"),
+    ...NAV.filter(item=>item.group==="Organización"||item.group==="Preferencias"),
     {group:"Preferencias",id:"alerts",icon:"◌",label:"Avisos",sub:"Solicitudes y cambios de turno"},
-    NAV.find(item=>item.id==="logout")
+    ...NAV.filter(item=>item.group==="Sistema"||item.id==="logout")
   ];
   const PREF_PREFIX="hc.ui.settings.v228.";
   const THEME_PREFIX="hc.ui.theme.v228.";
@@ -45709,15 +45732,66 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     const d=sectionDef(id);const t=document.getElementById("hcSettingsSectionTitle"),s=document.getElementById("hcSettingsSectionSub");
     if(t)t.textContent=d.label;if(s)s.textContent=d.sub;
   }
-  function setSettingsNav(open){
+  const divider=document.getElementById("hcSettingsDivider");
+  const sidebar=document.getElementById("hcSettingsSidebar");
+  const menuToggle=document.getElementById("hcSettingsMenuBtn");
+  const menuDefault=280, menuMin=220;
+  let menuWidth=menuDefault, desktopVisible=true, drag=null;
+  function sizeMenu(width){
+    const max=Math.min(480,Math.floor(innerWidth*.44));
+    const px=Math.max(menuMin,Math.min(max,Math.round(width)));
+    divider.parentElement.style.setProperty("--hc-settings-sidebar",px+"px");
+    divider.setAttribute("aria-valuemin",menuMin);
+    divider.setAttribute("aria-valuemax",max);
+    divider.setAttribute("aria-valuenow",px);
+    divider.setAttribute("aria-valuetext",px+" píxeles");
+    return px;
+  }
+  function rememberMenu(){
+    savePrefs({...loadPrefs(),settingsMenuWidth:menuWidth});
+  }
+  function finishMenuDrag(e){
+    if(!drag||(e?.pointerId!=null&&drag.id!==e.pointerId))return;
+    const id=drag.id;
+    drag=null;
+    divider.classList.remove("dragging");
+    if(divider.hasPointerCapture(id))divider.releasePointerCapture(id);
+    rememberMenu();
+  }
+  divider.addEventListener("pointerdown",e=>{
+    if(e.button!==0||!e.isPrimary||drag||narrowSettings.matches)return;
+    e.preventDefault();
+    divider.focus({preventScroll:true});
+    drag={id:e.pointerId,x:e.clientX,width:sidebar.getBoundingClientRect().width};
+    divider.setPointerCapture(e.pointerId);
+    divider.classList.add("dragging");
+  });
+  divider.addEventListener("pointermove",e=>{
+    if(drag?.id===e.pointerId)menuWidth=sizeMenu(drag.width+e.clientX-drag.x);
+  });
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])divider.addEventListener(event,finishMenuDrag);
+  window.addEventListener("blur",finishMenuDrag);
+  divider.addEventListener("dblclick",()=>{menuWidth=sizeMenu(menuDefault);rememberMenu();});
+  divider.addEventListener("keydown",e=>{
+    const px=sidebar.offsetWidth;
+    const widths={ArrowLeft:px-10,ArrowRight:px+10,Home:menuMin,End:480,Enter:menuDefault};
+    if(!Object.hasOwn(widths,e.key))return;
+    e.preventDefault();
+    menuWidth=sizeMenu(widths[e.key]);rememberMenu();
+  });
+  function setSettingsNav(visible){
     const modal=document.getElementById("hcSettingsModal");
-    const drawer=narrowSettings.matches||modal.classList.contains("hc289Members");
-    const visible=!drawer||open;
-    modal.classList.toggle("nav-open",drawer&&open);
-    document.getElementById("hcSettingsSidebar").inert=!visible;
-    const toggle=document.getElementById("hcSettingsMenuBtn");
-    toggle.setAttribute("aria-expanded",String(visible));
-    toggle.setAttribute("aria-label",(visible?"Cerrar":"Abrir")+" menú de configuración");
+    const drawer=narrowSettings.matches;
+    if(!drawer)desktopVisible=visible;
+    if(!visible||drawer)finishMenuDrag();
+    modal.classList.toggle("nav-open",drawer&&visible);
+    modal.classList.toggle("nav-hidden",!visible);
+    sidebar.inert=!visible;
+    document.getElementById("hcSettingsContent").inert=drawer&&visible;
+    menuToggle.setAttribute("aria-expanded",String(visible));
+    menuToggle.title=(visible?"Ocultar":"Mostrar")+" menú de configuración";
+    menuToggle.setAttribute("aria-label",menuToggle.title);
+    if(visible&&!drawer)sizeMenu(menuWidth);
   }
   function openSettings(section="account",workspace=null){
     if(workspace?(!workspace.isConnected||!workspace.dataset.hc313Viewer||!hcGlobalAuthToken()):!session)return;
@@ -45727,8 +45801,12 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
       settingsOpener=document.activeElement;
       previousOverflow=document.body.style.overflow;
     }
+    finishMenuDrag();
     if(settingsWorkspace)settingsWorkspace.inert=false;
     settingsWorkspace=workspace;
+    const savedWidth=loadPrefs().settingsMenuWidth;
+    menuWidth=Number.isFinite(savedWidth)?savedWidth:menuDefault;
+    desktopVisible=section!=="members";
     if(workspace)workspace.inert=true;
     modal.classList.toggle("hc319WorkspaceSettings",!!workspace);
     const u=currentUser();
@@ -45742,7 +45820,8 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
   function closeSettings(){
     const modal=document.getElementById("hcSettingsModal");
     if(!modal?.classList.contains("show"))return;
-    modal.classList.remove("show","nav-open","hc289Members","hc319WorkspaceSettings");
+    finishMenuDrag();
+    modal.classList.remove("show","nav-open","nav-hidden","hc289Members","hc319WorkspaceSettings");
     modal.setAttribute("aria-hidden","true");
     document.body.style.overflow=previousOverflow;
     if(settingsWorkspace){
@@ -45758,7 +45837,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     if(currentSection!=="members"){selectedMember="";memberChat="";}
     const modal=document.getElementById("hcSettingsModal");
     modal.classList.toggle("hc289Members",currentSection==="members");
-    buildNav();setTop(currentSection);renderSection(currentSection);setSettingsNav(false);
+    buildNav();setTop(currentSection);renderSection(currentSection);setSettingsNav(!narrowSettings.matches&&desktopVisible);
     document.getElementById("hcSettingsContent").scrollTop=0;
   }
   function hero(title,sub){return `<div class="hcSettingsHero"><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>`;}
@@ -45808,6 +45887,29 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     }
     return `<div class="hcSettingsPage">${hero("Miembros","Perfiles de la institución, actividad y mensajes en una vista más amplia.")}<div class="hcSettingsCard"><div class="hcMemberToolbar"><input id="hcsMemberSearch" placeholder="Buscar por nombre, usuario o rol"><span class="hcSettingsMuted">${users.length} miembros</span></div><div class="hcMemberListNew" id="hcsMemberList">${users.length?users.map(u=>`<button class="hcMemberCardNew" type="button" data-hcs-member="${esc(u.username)}" data-search="${esc((u.name+" "+u.username+" "+u.role).toLowerCase())}"><span class="hcMemberMiniAvatar">${u.photo?`<img src="${u.photo}" alt="">`:`<span class="hcSettingsMuted">${esc((u.name||u.username||"?").slice(0,1).toUpperCase())}</span>`}</span><span style="min-width:0;text-align:left;"><span style="display:block;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(u.name||u.username)}</span><span class="hcSettingsMuted" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${esc(u.username)} · ${esc(roleLabel(u.role))}</span></span></button>`).join(""):`<div class="hcSettingsMuted">No hay otros miembros disponibles.</div>`}</div></div></div>`;
   }
+  // A directory or chat update must never simulate a navigation click.
+  window.hcSettingsRefreshMembers=function(peer=null){
+    if(currentSection!=="members"||!document.getElementById("hcSettingsModal").classList.contains("show"))return;
+    if(peer!==null&&peer!==memberChat)return;
+    const id=peer===null?"hcsMemberList":"hcsChatMsgs";
+    const live=document.getElementById(id);
+    if(!live)return;
+    const next=document.createElement("template");
+    next.innerHTML=renderMembers();
+    const updated=next.content.getElementById(id);
+    if(!updated)return;
+    if(peer!==null){
+      const atBottom=live.scrollHeight-live.clientHeight-live.scrollTop<32;
+      live.replaceChildren(...updated.childNodes);
+      if(atBottom)live.scrollTop=live.scrollHeight;
+    }else{
+      const search=document.getElementById("hcsMemberSearch");
+      const count=next.content.querySelector(".hcMemberToolbar .hcSettingsMuted");
+      if(count&&search)search.nextElementSibling.textContent=count.textContent;
+      live.replaceChildren(...updated.childNodes);
+      if(search?.value)search.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+  };
   function renderMemberChat(u){
     const chats=getChats?.()||{};const k=typeof chatKey==="function"?chatKey(meName(),u.username):[meName(),u.username].sort().join("__");const legacyMsgs=Array.isArray(chats[k])?chats[k]:[];const msgs=(window.hc231GetConversation?.(u.username)||legacyMsgs);
     return `<div class="hcSettingsPage">${hero("Mensajes",`Conversación con ${u.name||u.username}`)}<div class="hcMemberProfileSurface" style="${memberThemeStyle(u)}"><div class="hcMemberProfileHead">${avatarHtml(u)}<div class="hcSettingsMeta"><div class="hcSettingsName">${esc(u.name||u.username)}</div><div class="hcSettingsMuted">@${esc(u.username)} · ${esc(THEME_DEFS[userTheme(u)]?.label||"Azul oscuro")}</div><div class="hcMemberProfileActions"><button class="hcSettingsBtn" id="hcsChatBack">← Perfil</button></div></div></div><div class="hcMemberProfileBody"><div class="hcSettingsChat" style="${memberThemeStyle(u)}"><div class="hcSettingsChatMsgs" id="hcsChatMsgs">${msgs.map(m=>{const mine=String(m.from||m.sender_username||"")===meName();const stamp=typeof dmyhmFromISODateTime==="function"?dmyhmFromISODateTime(m.ts||m.created_at):m.ts||m.created_at||"";return `<div class="hcSettingsBubble ${mine?"me":""}">${m.text?`<div>${esc(m.text)}</div>`:""}${(m.kind==="image"&&m.dataURL)||m.attachment?.dataUrl?`<img src="${m.dataURL||m.attachment?.dataUrl}" alt="imagen">`:""}<div class="hcSettingsBubbleMeta">${esc(stamp)} · ${mine?"vos":esc(u.name||u.username)}</div></div>`;}).join("")}</div><div class="hcSettingsChatComposer"><input id="hcsChatText" type="text" placeholder="Escribí un mensaje..."><input id="hcsChatImg" type="file" accept="image/*"><button class="hcSettingsBtn primary" id="hcsChatSend" type="button">Enviar</button></div></div></div></div></div>`;
@@ -45864,6 +45966,13 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
       return;
     }
     box.innerHTML=(map[id]||renderAccount)();
+    if(id==="members"&&!selectedMember&&!settingsWorkspace&&session&&!session.localSeed&&session.role!=="superadmin"){
+      const button=document.createElement("button");
+      button.type="button";button.className="hcSettingsBtn";button.id="hc289Professionals";
+      button.textContent="Profesionales";
+      button.onclick=()=>document.getElementById("btnProfessionals")?.click();
+      box.querySelector(".hcMemberToolbar")?.append(button);
+    }
     if(id==="members"&&memberChat){setTimeout(()=>{const m=document.getElementById("hcsChatMsgs");if(m)m.scrollTop=m.scrollHeight;},0);}
   }
   function msg(id,text,kind=""){const el=document.getElementById(id);if(!el)return;el.textContent=text;el.className="hcSettingsNotice"+(kind?` ${kind}`:"");}
@@ -45919,7 +46028,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     const open=ev.target.closest?.("#btnOpenSettings");if(open){ev.preventDefault();openSettings("account");return;}
     if(ev.target.closest?.("#hcSettingsCloseBtn")){closeSettings();return;}
     if(ev.target.closest?.("#hcSettingsMenuBtn")){
-      const open=!document.getElementById("hcSettingsModal").classList.contains("nav-open");
+      const open=menuToggle.getAttribute("aria-expanded")!=="true";
       setSettingsNav(open);
       if(open)document.querySelector("#hcSettingsNav .active")?.focus();
       return;
@@ -45928,8 +46037,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     const sec=ev.target.closest?.("#hcSettingsNav [data-hcs-section]");
     if(sec){
       setSection(sec.dataset.hcsSection);
-      const toggle=document.getElementById("hcSettingsMenuBtn");
-      if(toggle.getClientRects().length)document.getElementById("hcSettingsContent").focus();
+      if(narrowSettings.matches)document.getElementById("hcSettingsContent").focus();
       else document.querySelector("#hcSettingsNav .active")?.focus();
       return;
     }
@@ -45967,12 +46075,25 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     if(ev.target.id==="hcsReduceMotion"){setPref("reduceMotion",!!ev.target.checked);return;}
   },true);
   document.addEventListener("input",function(ev){if(ev.target.id==="hcsMemberSearch"){const q=String(ev.target.value||"").trim().toLowerCase();document.querySelectorAll("#hcsMemberList [data-search]").forEach(el=>{el.style.display=!q||String(el.dataset.search||"").includes(q)?"":"none";});}},true);
-  document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&!ev.target.closest?.("[data-hc314-editor]")&&document.getElementById("hcSettingsModal")?.classList.contains("show")){const modal=document.getElementById("hcSettingsModal");if(modal.classList.contains("nav-open")){setSettingsNav(false);document.getElementById("hcSettingsMenuBtn").focus();}
+  document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&!ev.target.closest?.("[data-hc314-editor]")&&document.getElementById("hcSettingsModal")?.classList.contains("show")){const modal=document.getElementById("hcSettingsModal");if(document.querySelector("#hc278ProfessionalsModal.show")){
+      document.getElementById("hc278ProfessionalsClose")?.click();return;
+    }
+    if(document.querySelector("#hc232CallLobby.show")){
+      document.getElementById("hc232CallLobbyClose")?.click();return;
+    }
+    if(modal.classList.contains("hc289Members")&&document.querySelector("#hc232GlobalChatWindow.show")){
+      document.getElementById("hc232ChatClose")?.click();return;
+    }
+    if(modal.classList.contains("nav-open")){setSettingsNav(false);document.getElementById("hcSettingsMenuBtn").focus();}
     else closeSettings();}},true);
   narrowSettings.addEventListener("change",()=>{
-    if(document.getElementById("hcSettingsModal").classList.contains("show"))setSettingsNav(false);
+    if(!document.getElementById("hcSettingsModal").classList.contains("show"))return;
+    if(sidebar.contains(document.activeElement)||document.activeElement===divider)menuToggle.focus();
+    setSettingsNav(!narrowSettings.matches&&desktopVisible);
   });
-  window.addEventListener("resize",()=>{if(currentSection==="sessions"&&document.getElementById("hcSettingsModal")?.classList.contains("show"))renderSection("sessions");},{passive:true});
+  window.addEventListener("resize",()=>{
+    if(!narrowSettings.matches&&document.getElementById("hcSettingsModal").classList.contains("show"))sizeMenu(menuWidth);
+    if(currentSection==="sessions"&&document.getElementById("hcSettingsModal")?.classList.contains("show"))renderSection("sessions");},{passive:true});
 
   window.hcSettingsOpen=openSettings;window.hcSettingsClose=closeSettings;window.hcSettingsApplyTheme=applyTheme;
   initialTheme();
@@ -46780,11 +46901,11 @@ body.hcObserver::before{content:"OBSERVADOR · SOLO LECTURA";position:fixed;righ
   const token=()=>String(localStorage.getItem(LS.globalAuthToken)||session?.globalToken||'');
   const inst=()=>String(localStorage.getItem(LS.globalAuthCurrentInstitution)||session?.institutionId||'');
   async function req(action,payload={}){if(window.hc230AuthRequest)return await window.hc230AuthRequest(action,payload);const r=await fetch(AUTH,{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY},body:JSON.stringify({action,...payload}),cache:'no-store'}),j=await r.json();if(!r.ok||!j?.ok)throw Error(j?.error||'Error Supabase');return j;}
-  let directory=[],conversations=new Map(),notifications=[],localNotifs=[],lastUnread=-1,contactsBusy=false,notifyBusy=false,platformData=null,chatRefreshGuard=false;
+  let directory=[],conversations=new Map(),notifications=[],localNotifs=[],lastUnread=-1,contactsBusy=false,notifyBusy=false,platformData=null;
   window.hc231MemberDirectory=()=>directory.length?directory:(getUsers?.()||[]);window.hc231FindMember=u=>directory.find(x=>String(x.username)===String(u));window.hc231GetConversation=u=>conversations.get(String(u))||null;
   function sameDirectory(a,b){return JSON.stringify((a||[]).map(x=>[x.username,x.name,x.role,x.uiTheme,x.contactScope]))===JSON.stringify((b||[]).map(x=>[x.username,x.name,x.role,x.uiTheme,x.contactScope]));}
-  async function refreshContacts(forceRender=false){if(!session||session.role==='superadmin'||contactsBusy||!token())return;contactsBusy=true;try{const j=await req('listContacts',{token:token(),institutionId:inst()}),next=Array.isArray(j.contacts)?j.contacts:[];const changed=!sameDirectory(directory,next);directory=next;if(changed&&forceRender&&$('#hcSettingsContent')?.querySelector('#hcsMemberList')&&!chatRefreshGuard){chatRefreshGuard=true;setTimeout(()=>{$('[data-hcs-section="members"]')?.click();chatRefreshGuard=false;},20);}}catch(e){console.warn('v231 contactos',e)}finally{contactsBusy=false}}
-  async function refreshConversation(other,forceRender=false){if(!other||!token())return;try{const j=await req('getMessages',{token:token(),institutionId:inst(),withUsername:other}),next=Array.isArray(j.messages)?j.messages:[],prev=conversations.get(other)||[];if(JSON.stringify(prev)!==JSON.stringify(next)){conversations.set(other,next);if(forceRender&&$('#hcsChatMsgs')&&!chatRefreshGuard){chatRefreshGuard=true;setTimeout(()=>{$('[data-hcs-section="members"]')?.click();chatRefreshGuard=false;},20);}}}catch(e){console.warn('v231 mensajes',e)}}
+  async function refreshContacts(forceRender=false){if(!session||session.role==='superadmin'||contactsBusy||!token())return;contactsBusy=true;try{const j=await req('listContacts',{token:token(),institutionId:inst()}),next=Array.isArray(j.contacts)?j.contacts:[];const changed=!sameDirectory(directory,next);directory=next;if(changed&&forceRender)window.hcSettingsRefreshMembers();}catch(e){console.warn('v231 contactos',e)}finally{contactsBusy=false}}
+  async function refreshConversation(other,forceRender=false){if(!other||!token())return;try{const j=await req('getMessages',{token:token(),institutionId:inst(),withUsername:other}),next=Array.isArray(j.messages)?j.messages:[],prev=conversations.get(other)||[];if(JSON.stringify(prev)!==JSON.stringify(next)){conversations.set(other,next);if(forceRender)window.hcSettingsRefreshMembers(other);}}catch(e){console.warn('v231 mensajes',e)}}
   window.hc231SendDirectMessage=async(other,text,file)=>{let attachment=null;if(file){if(file.size>120*1024)throw Error('Para mensajería directa la imagen debe pesar menos de 120 KB.');attachment={type:'image',dataUrl:await readFileAsDataURL(file)};}await req('sendMessage',{token:token(),institutionId:inst(),to:other,body:text,attachment});await refreshConversation(other,false);await refreshNotifications(true);};
   function formatTime(v){try{return typeof dmyhmFromISODateTime==='function'?dmyhmFromISODateTime(v):window.HC313.dateTime(new Date(v))}catch{return String(v||'')}}
   function renderNotificationsList(){const box=$('#hc231NotificationsList');if(!box)return;const all=[...localNotifs,...notifications].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));box.innerHTML=all.length?all.map(n=>`<div class="hc231Notification ${n.read_at?'':'unread'}"><div class="hc231NotificationTop"><span>${n.kind==='message'?'✉':n.kind==='contact'?'👤':n.kind==='sync'?'↻':'●'}</span><div class="hc231NotificationTitle">${esc(n.title||'Notificación')}</div><div class="hc231NotificationTime">${esc(formatTime(n.created_at))}</div></div><div class="hc231NotificationBody">${esc(n.body||'')}</div></div>`).join(''):'<div class="muted">No hay notificaciones.</div>'; }
@@ -47006,10 +47127,10 @@ function normalizedCollabMember(m){return{username:m.kind==='seed'?'admin':m.use
 function mergedDirectory(){const base=session?.localSeed?[]:(typeof oldMemberDir==='function'?(oldMemberDir()||[]):[]),map=new Map();for(const x of base)if(x?.username&&x.username!=='admin')map.set(String(x.username),x);for(const m of collabDirectory){const x=normalizedCollabMember(m);if(x.username===session?.username)continue;map.set(String(x.username),{...(map.get(String(x.username))||{}),...x});}return [...map.values()];}
 window.hc231MemberDirectory=()=>mergedDirectory();window.hc231FindMember=u=>mergedDirectory().find(x=>String(x.username)===String(u))||oldFindMember?.(u);
 window.hc231GetConversation=u=>{if(String(u)==='admin'||session?.localSeed)return seedConv.get(String(u))||[];return oldGetConv?.(u)||null;};
-async function refreshCollabDirectory(force=false){if(!session||session.role==='superadmin'||!token()||!inst()||collabBusy)return;collabBusy=true;try{const j=await collabReq('directory'),next=Array.isArray(j.members)?j.members:[];const changed=JSON.stringify(next.map(x=>[x.key,x.name,x.role]))!==JSON.stringify(collabDirectory.map(x=>[x.key,x.name,x.role]));collabDirectory=next;if((changed||force)&&$('#hcsMemberList'))setTimeout(()=>document.querySelector('[data-hcs-section="members"]')?.click(),20);}catch(e){console.warn('v232 directory',e)}finally{collabBusy=false}}
+async function refreshCollabDirectory(force=false){if(!session||session.role==='superadmin'||!token()||!inst()||collabBusy)return;collabBusy=true;try{const j=await collabReq('directory'),next=Array.isArray(j.members)?j.members:[];const changed=JSON.stringify(next.map(x=>[x.key,x.name,x.role]))!==JSON.stringify(collabDirectory.map(x=>[x.key,x.name,x.role]));collabDirectory=next;if(changed||force)window.hcSettingsRefreshMembers();}catch(e){console.warn('v232 directory',e)}finally{collabBusy=false}}
 function peerKeyFor(username){return username==='admin'?`seed:${inst()}`:`user:${username}`;}
 function normalizeSeedMsgs(rows){return(rows||[]).map(m=>({id:m.id,from:m.sender==='admin'?'admin':m.sender,text:m.body,ts:m.created_at,created_at:m.created_at,sender_key:m.sender_key}));}
-async function refreshSeedConversation(username,render=false){if(!username||!token())return;try{const j=await collabReq('directMessages',{peerKey:peerKeyFor(username)});seedConv.set(String(username),normalizeSeedMsgs(j.messages));if(render&&$('#hcsChatMsgs'))document.querySelector('[data-hcs-section="members"]')?.click();}catch(e){console.warn('v232 seed chat',e)}}
+async function refreshSeedConversation(username,render=false){if(!username||!token())return;try{const j=await collabReq('directMessages',{peerKey:peerKeyFor(username)});seedConv.set(String(username),normalizeSeedMsgs(j.messages));if(render)window.hcSettingsRefreshMembers(username);}catch(e){console.warn('v232 seed chat',e)}}
 window.hc231SendDirectMessage=async(other,text,file)=>{if(String(other)==='admin'||session?.localSeed){if(file)throw Error('Los adjuntos del admin semilla se habilitarán en una versión posterior.');await collabReq('sendDirect',{peerKey:peerKeyFor(String(other)),body:String(text||'')});await refreshSeedConversation(String(other),false);return;}return await oldSendDirect?.(other,text,file);};
 function augmentMembersV232(){const list=$('#hcsMemberList');if(!list||$('#hc232MembersTools'))return;const card=document.createElement('div');card.id='hc232MembersTools';card.className='hcSettingsCard hc232GlobalCard';card.innerHTML=`<div class="hcSettingsCardTitle">Colaboración institucional</div><div class="hcSettingsCardSub">Chat global, conversaciones y llamadas sin salir de la historia clínica.</div><div class="hc232MembersTools"><button class="hcSettingsBtn primary" id="hc232OpenGlobal" type="button">Chat global</button><button class="hcSettingsBtn" id="hc232OpenCalls" type="button">Iniciar / ver llamada</button></div>`;list.parentElement?.insertBefore(card,list);if(session?.localSeed)$('#hc231ContactAdder')?.remove();}
 
@@ -47726,7 +47847,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 330;
+  const CURRENT_VERSION = 331;
   function remoteVersionFromHtml(html){
     const s = String(html || "");
     const declared = s.match(/const CURRENT_VERSION\s*=\s*(\d+)/);
@@ -48958,7 +49079,7 @@ document.title="Hospitalito v271 · Supabase";
 .hc278MediaThumb img,.hc278SavedImage img{display:block;width:100%;height:78px;object-fit:cover;border-radius:7px;background:#000}.hc278MediaThumb span,.hc278SavedImage span{display:block;font-size:10px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hc278MediaThumb button{position:absolute;right:1px;top:1px;width:24px;height:24px;border-radius:50%;border:0;background:#991b1b;color:#fff;font-weight:900}.hc278MediaView{margin-top:10px}
 #hc278ImageOverlay{position:fixed;inset:0;z-index:16000;display:none;place-items:center;background:rgba(0,0,0,.88);padding:12px}#hc278ImageOverlay.show{display:grid}.hc278ImageCard{width:min(96vw,1100px);height:min(94vh,900px);display:flex;flex-direction:column;gap:8px}.hc278ImageCard img{min-height:0;flex:1;width:100%;object-fit:contain;background:#000}.hc278ImageCaption{color:#fff;font-weight:800}
-#hc278ProfessionalsModal{position:fixed;inset:0;z-index:15000;display:none;place-items:center;background:rgba(3,12,25,.78);padding:14px}#hc278ProfessionalsModal.show{display:grid}.hc278ProfCard{width:min(760px,96vw);max-height:90vh;overflow:auto;background:var(--hc230-surface,#10263f);color:var(--hc230-text,#fff);border:1px solid var(--hc230-line,rgba(255,255,255,.16));border-radius:18px;padding:14px}
+#hc278ProfessionalsModal{position:fixed;inset:0;z-index:2147483645;display:none;place-items:center;background:rgba(3,12,25,.78);padding:14px}#hc278ProfessionalsModal.show{display:grid}.hc278ProfCard{width:min(760px,96vw);max-height:90vh;overflow:auto;background:var(--hc230-surface,#10263f);color:var(--hc230-text,#fff);border:1px solid var(--hc230-line,rgba(255,255,255,.16));border-radius:18px;padding:14px}
 .hc278ProfHead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.hc278ProfHead h2{margin:0 0 3px}.hc278ProfHead>div>div{font-size:12px;opacity:.75}.hc278ProfLegend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;margin:12px 0}.hc278ProfLegend span{display:flex;align-items:center;gap:5px}.hc278ProfLegend i,.hc278ProfDot{width:11px;height:11px;border-radius:50%;display:inline-block;flex:0 0 11px}.active{--hc278:#22c55e}.passive{--hc278:#3b82f6}.consult{--hc278:#eab308}.follow{--hc278:#94a3b8}.hc278ProfLegend i,.hc278ProfDot{background:var(--hc278)}
 .hc278ProfGroup{margin-top:12px}.hc278ProfGroup h3{margin:0 0 6px;font-size:14px}.hc278ProfRow{display:flex;align-items:center;gap:9px;padding:9px 7px;border-top:1px solid var(--hc230-line,rgba(255,255,255,.12))}.hc278ProfMain{display:flex;flex-direction:column;min-width:0;flex:1}.hc278ProfMain span{font-size:11px;opacity:.72;white-space:normal}.hc278ProfStatus{font-size:10px;font-weight:900;border:1px solid var(--hc278);color:var(--hc278);padding:3px 7px;border-radius:999px}.hc278ProfEmpty{padding:24px;text-align:center;opacity:.72}
 @media(max-width:620px){.hc278ProfStatus{max-width:92px;text-align:center}.hc278MediaThumb,.hc278SavedImage{width:96px}.hc278MediaThumb img,.hc278SavedImage img{height:68px}}
@@ -50184,7 +50305,7 @@ body.hc289Visual{background:var(--hc-theme-bg);color:var(--hc-theme-text)}body.h
 .hc283InstitutionLogo{width:104px!important;height:56px!important;max-width:30vw!important}.hc283Brand{min-height:0}.hc283ProgramLogo,.hc283ProgramFallback{margin-left:auto}
 #btnWorkShift,#btnProfessionals,#hc280SecurityButton,#hc284LicenseTop,#hc231NotifyBtn,#hc232CallTop,#btnLogout{display:none!important}#whoami{font-weight:800;text-align:right;max-width:320px;line-height:1.3}
 #hc289AccountMenu{position:fixed;z-index:1000009;min-width:225px;padding:7px;background:var(--hc-theme-surface);color:var(--hc-theme-text);border:1px solid var(--hc-theme-line);border-radius:12px;box-shadow:0 12px 36px #0006}#hc289AccountMenu[hidden]{display:none}#hc289AccountMenu button{display:block;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-radius:6px;padding:11px 15px;font:inherit;cursor:pointer}#hc289AccountMenu button:hover,#hc289AccountMenu button:focus-visible{background:var(--hc-theme-accent-soft)}.hc289Danger{color:#f04452!important;font-weight:900!important;letter-spacing:.05em}
-.hc289Members .hcMemberListNew{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}.hc289Members .hcMemberToolbar{width:100%}
+.hc289Members .hcMemberListNew{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}.hc289Members .hcMemberToolbar{width:100%;flex-wrap:wrap}.hc289Members .hcMemberToolbar input{flex-basis:190px;}
 [data-hc314-profile-page] .hcSettingsGrid{grid-template-columns:minmax(0,840px);justify-content:center}
 .hc289Swatches{display:flex;flex-wrap:wrap;gap:10px}.hc289Swatches button{display:flex;align-items:center;gap:8px;padding:12px 15px;border:1px solid var(--hc-theme-line);background:var(--hc-theme-surface);color:var(--hc-theme-text);border-radius:10px;font:inherit}.hc289Swatches button[aria-pressed=true]{outline:3px solid var(--hc-theme-accent)}.hc289Swatches i{width:22px;height:22px;border-radius:50%}
 #hc289Toast{position:fixed;z-index:2147483647;bottom:22px;left:50%;transform:translateX(-50%);background:var(--hc-theme-surface);color:var(--hc-theme-text);border:1px solid var(--hc-theme-line);padding:14px 24px;border-radius:12px;box-shadow:0 6px 30px #0005;max-width:90vw}
@@ -50192,7 +50313,7 @@ body.hc289Visual{background:var(--hc-theme-bg);color:var(--hc-theme-text)}body.h
 body.hc289Client>header,body.hc289Client>#login,body.hc289Client>#loginView,body.hc289Client>#app,body.hc289Client>#adminApp,body.hc289Client>#medApp,body.hc289Client>#nurseApp,body.hc289Client>#hcSettingsModal{display:none!important}#hc289Portal{position:fixed;inset:0;z-index:100000;background:var(--hc-theme-bg);color:var(--hc-theme-text);display:flex;flex-direction:column;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}#hc289Portal header{display:flex;align-items:center;gap:14px;min-height:76px;padding:0 24px;background:var(--hc-theme-surface);border-bottom:1px solid var(--hc-theme-line)}#hc289Portal header strong:first-child{font-size:25px;margin-right:auto}#hc289Portal .hc289PortalWho{text-align:right;font-weight:800;font-size:14px}.hc289PortalLayout{display:flex;flex:1;min-height:0}.hc289Registry{position:relative;width:270px;min-width:0;flex:none;background:var(--hc-theme-surface);border-right:1px solid var(--hc-theme-line)}.hc289RegistryScroll{height:100%;box-sizing:border-box;overflow:auto;padding:20px 20px 100px}.hc289Registry.collapsed{width:0!important}.hc289Registry.collapsed .hc289RegistryScroll{visibility:hidden}.hc289Resize{position:absolute;top:47%;right:-14px;z-index:3;cursor:ew-resize!important;touch-action:none;padding:12px 4px!important}.hc289NewTurn{position:fixed;left:20px;bottom:22px;z-index:4;box-shadow:0 6px 25px #0005}.hc289PortalMain{position:relative;flex:1;min-width:0;overflow:auto;padding:25px 28px 95px}.hc289CalendarStage{display:flex;align-items:center;gap:28px;overflow:hidden;min-height:65vh;justify-content:center;animation:hc289Fade .22s}.hc289Month{flex:0 0 min(680px,80%);min-width:0}.hc289Month.small{flex:0 0 260px;opacity:.35;transform:scale(.83);pointer-events:none;margin:0 -160px}.hc289Month h2{text-align:center;text-transform:capitalize}.hc289MonthNav{display:flex;justify-content:space-between;align-items:center}.hc289Grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.hc289Grid>span{text-align:center;padding:8px;font-size:13px;color:var(--hc-theme-muted)}.hc289Grid>button{min-height:65px;text-align:left;padding:8px!important;background:var(--hc-theme-surface)!important}.hc289Grid>button.future{box-shadow:inset 0 0 0 2px #29ac71;background:color-mix(in srgb,#29ac71 20%,var(--hc-theme-surface))!important}.hc289Grid>button.past{background:color-mix(in srgb,#7b8794 25%,var(--hc-theme-surface))!important}.hc289Grid>button[aria-pressed=true]{outline:3px solid var(--hc-theme-accent)}.hc289Grid small{display:block;font-size:11px}.hc289Columns{display:grid;grid-template-columns:1fr 1fr;gap:25px}.hc289List{max-height:420px;overflow:auto}.hc289Search{display:grid;grid-template-columns:220px 1fr;gap:15px}.hc289Search input,.hc289Search select{width:100%;box-sizing:border-box;padding:12px;background:var(--hc-theme-surface);color:var(--hc-theme-text)}.hc289Slots{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.hc289Slots button[aria-pressed=true]{outline:3px solid var(--hc-theme-accent)}.hc289Urgent{font-weight:900;color:#f34453;letter-spacing:.06em}.hc289Call107{display:block;font-size:28px;font-weight:900;text-align:center;color:white;background:#b91c2c;padding:40px;margin:40px auto;border-radius:18px;text-decoration:none;max-width:480px}.hc289ResultText{white-space:pre-wrap;font:inherit;line-height:1.6;overflow-wrap:anywhere}.hc289ProviderDay{border-left:6px solid hsl(var(--occupancy) 65% 45%)!important}.hc289Blocked{position:relative}.hc289Blocked:after{content:'×';position:absolute;right:5px;top:0;color:#f35a62;font-size:30px}.hc289State{font-size:12px;color:var(--hc-theme-muted)}
 @keyframes hc289Fade{from{opacity:.3;transform:translateX(15px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.hc289CalendarStage{animation:none}}@media(max-width:750px){.hc283InstitutionLogo{width:80px!important;height:48px!important;max-width:32vw!important}.hc283Brand{min-height:0}#whoami{font-size:11px;max-width:170px}.hc289Form,.hc289Columns{grid-template-columns:1fr}.hc289Search{grid-template-columns:1fr}.hc289Dialog{padding:20px 16px}.hc289PortalMain{padding:15px 12px 100px}.hc289Registry{width:210px}.hc289Registry:not(.collapsed){max-width:65vw}.hc289Month{flex-basis:95%}.hc289Month.small{display:none}.hc289Grid>button{min-height:53px;padding:5px!important}.hc289CalendarStage{min-height:55vh}#hc289Portal header{padding:0 12px;gap:8px}#hc289Portal header strong:first-child{font-size:21px}.hc289PortalWho{max-width:160px}.hc289Columns>section{min-width:0}}
 
-#hcSettingsModal.hc289Members .hcSettingsShell{grid-template-columns:1fr!important}#hcSettingsModal.hc289Members .hcSettingsStage{min-width:0}body.hc289Client>#loginWrap,body.hc289Client>#appAdmin,body.hc289Client>#appMed,body.hc289Client>#appNurse{display:none!important}
+#hcSettingsModal.hc289Members .hcSettingsStage{min-width:0}body.hc289Client>#loginWrap,body.hc289Client>#appAdmin,body.hc289Client>#appMed,body.hc289Client>#appNurse{display:none!important}
 .hc289CalendarStage{position:relative}.hc289CalendarStage>.hc289Month:not(.small){position:relative;z-index:1;background:var(--hc-theme-bg);padding:14px;flex-basis:min(680px,calc(100% - 220px))}.hc289CalendarStage>.hc289Month.small{position:absolute;width:300px;top:50%;margin:0;transform:translateY(-50%) scale(.83)}.hc289CalendarStage>.hc289Month.small:first-child{left:-130px}.hc289CalendarStage>.hc289Month.small:last-child{right:-130px}
 .hc289Check{justify-content:flex-start!important;width:auto!important}.hc289Check input,.hc289Row>input[type=radio],.hc289Row>input[type=checkbox]{width:22px!important;height:22px!important;margin:0!important;flex:none!important}.hc289Row>div{min-width:0}.hc289Row [data-289-provider-detail],.hc289Row [data-289-institution-detail]{border:0!important;background:transparent!important;padding:0!important;text-align:left;font-weight:750!important}.hc289Row [data-289-provider-detail]:hover,.hc289Row [data-289-institution-detail]:hover{text-decoration:underline}.hc289Row small{margin-top:5px}button[data-hc289-icon]>*{pointer-events:none}
 @media(max-width:750px){.hc289CalendarStage>.hc289Month:not(.small){flex-basis:100%;padding:4px}.hc289Row[data-weekday]{display:grid;grid-template-columns:1fr 1fr;gap:9px}.hc289Row[data-weekday]>label:first-child{grid-column:1/-1}.hc289MonthNav{gap:8px}.hc289Dialog{overflow-x:hidden}}
@@ -50330,7 +50451,7 @@ new MutationObserver(()=>{if(menu.hidden){clearTimeout(hoverTimer);menuPinned=fa
 menu.addEventListener('click',e=>{const id=e.target.closest('[data-hc289-menu]')?.dataset.hc289Menu;if(!id)return;const workspace=menuTrigger?.closest('#hc297Workspace');closeMenu();
  if(workspace){workspace.hc310Account(id);return;}
  if(id==='booking-alerts'){window.hc296Notifications({fullscreen:!!window.hc289ClientSession});return;}
- if(window.hc289ClientSession){window.hc289ClientAccount(id);return;}if(id==='security'){window.hc280OpenSecurity();return;}if(id==='chat'){proxy('hc232ChatTop');return;}if(id==='outpatient'){proxy('hc289OutpatientTop');return;}if(id==='institution-tele'){proxy('hc292ProTop');return;}if(id==='logout')proxy('btnLogout');else if(id==='shift')proxy('btnWorkShift');else if(id==='license')proxy('hc284LicenseTop');else{window.hcSettingsOpen(id==='settings'?'personalization':id);if(id==='members')setTimeout(()=>{const body=q('#hcSettingsContent');if(body&&!q('#hc289Professionals')){const b=document.createElement('button');b.id='hc289Professionals';b.className='hcSettingsBtn';b.textContent='Profesionales';b.onclick=()=>proxy('btnProfessionals');body.prepend(b);}},10);}});
+ if(window.hc289ClientSession){window.hc289ClientAccount(id);return;}if(id==='security'){window.hc280OpenSecurity();return;}if(id==='chat'){proxy('hc232ChatTop');return;}if(id==='outpatient'){proxy('hc289OutpatientTop');return;}if(id==='institution-tele'){proxy('hc292ProTop');return;}if(id==='logout')proxy('btnLogout');else if(id==='shift')proxy('btnWorkShift');else if(id==='license')proxy('hc284LicenseTop');else{window.hcSettingsOpen(id==='settings'?'personalization':id);}});
 
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#hc289AccountMenu,'+accountSelector))closeMenu();});
 document.addEventListener('click',e=>{const account=e.target.closest(accountSelector);if(account){e.preventDefault();e.stopImmediatePropagation();
@@ -54523,7 +54644,6 @@ body #hc289Dialog [data-hc318-hours-calendar] .hc310MonthGrid button[data-state=
 }
 </style>
 <style id="hc-v319-settings">
-  #hcSettingsMenuBtn {display:none;}
   #hcSettingsModal.hc319WorkspaceSettings .hcSettingsSidebarFoot {display:none;}
   #hcSettingsModal .hc319Agenda {max-width:1280px;}
   #hcSettingsModal [hidden] {display:none!important;}
@@ -54534,18 +54654,6 @@ body #hc289Dialog [data-hc318-hours-calendar] .hc310MonthGrid button[data-state=
   #hcSettingsModal .hc319Alerts [data-read] {padding:8px 12px;}
   #hcSettingsModal .hc319Agenda form {margin-inline:auto;}
   #hcSettingsModal .hc319Agenda [data-pro-month] {min-height:275px;}
-  #hcSettingsModal.hc289Members .hcSettingsSidebar {
-    position:fixed;inset:0 auto 0 0;z-index:3;width:min(84vw,320px);
-    transform:translateX(-105%);transition:transform .2s ease;box-shadow:18px 0 50px rgba(0,0,0,.30);
-  }
-  #hcSettingsModal.hc289Members.nav-open .hcSettingsSidebar {transform:translateX(0);}
-  #hcSettingsModal.hc289Members #hcSettingsMenuBtn {display:inline-flex;}
-  #hcSettingsModal.hc289Members .hcSettingsNavBackdrop {
-    display:block;position:fixed;inset:0;z-index:2;background:rgba(0,0,0,.48);
-    opacity:0;pointer-events:none;transition:opacity .2s;
-  }
-  #hcSettingsModal.hc289Members.nav-open .hcSettingsNavBackdrop {opacity:1;pointer-events:auto;}
-  @media(max-width:900px){#hcSettingsMenuBtn {display:inline-flex;}}
   @media(min-width:901px) and (max-width:1200px){
     #hcSettingsModal .hc319Agenda .hc298Grid {grid-template-columns:minmax(0,1fr);}
   }
@@ -55447,7 +55555,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v330';document.title='Hospitalito · Historia Clínica Digital · v330';
+window.HC_DEMO_VERSION='v331';document.title='Hospitalito · Historia Clínica Digital · v331';
 })();
 
 </script>
@@ -55484,8 +55592,6 @@ body #medPanel #pacHdrBar:has(.hc323PatientLocation) {
 #pacHdrBar .hc323PatientLocation{text-align:right;font-weight:750}
 .hc323IconOnly{display:inline-flex!important;align-items:center;justify-content:center;min-width:30px;min-height:29px;padding:4px 6px!important}
 .hc323IconOnly svg,.hc323RxGlyph svg{display:block;width:19px;height:19px;flex:none}
-.hc323IconOnly .hcSettingsNavIcon{display:inline-grid;place-items:center}
-#hcSettingsNav .hc323IconOnly{justify-content:center}
 body #medPanel #medPres #btnToggleNewPrescription{min-width:36px!important;min-height:30px!important;padding:3px 7px!important;font-size:1rem!important}
 body #medPanel #medPres :is(.prListItem.hcRxCompactItem,.prListItem.hc323NutritionRow) {
   border:0!important;border-bottom:1px solid var(--hc-theme-line,#7395ac)!important;border-radius:0!important;
@@ -55723,11 +55829,11 @@ document.addEventListener('click',event=>{
 function regulateIconButtons(root){
  const buttons=root.matches?.('button')?[root]:root.querySelectorAll?.('button')||[];
  for(const button of buttons){
-   if(button.dataset.hc323Icon||button.closest('.hc320RichTools')||button.querySelector('input,select,button'))continue;
+   if(button.dataset.hc323Icon||button.closest('.hc320RichTools,#hcSettingsSidebar,.hcSettingsNav')||button.querySelector('input,select,button'))continue;
    const action=button.dataset.prAction;
    const icon={pause:'pause',resume:'play','edit-scheduled':'edit','suspend-scheduled':'stop','view-prescription-details':'detail','dose-observation':'observation','intermittent-infusion-observation':'observation'}[action];
    const text=button.textContent.trim();
-   let graphic=button.querySelector(':scope > svg,:scope > .hcSettingsNavIcon,:scope > .hc308ActionIcon,:scope > .hc309Icon');
+   let graphic=button.querySelector(':scope > svg,:scope > .hc308ActionIcon,:scope > .hc309Icon');
    const plainText=button.querySelector(':scope > .hc308ActionLabel')?.textContent.trim()||text;
    const safe=graphic&&plainText&&plainText.length<=80&&!button.querySelector(':scope > small,:scope > strong,:scope > [data-workspace-name]')&&!button.matches('[data-calendar-visit],[data-hc318-visit],[data-hc322-transport],.institutionChoiceBtn');
    const symbol=text.match(/^([+＋×✎✏✕←→↑↓✓▸])\s+(.+)$/);
