@@ -1,0 +1,76 @@
+name: Publish Hospitalito v329
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v329.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and verify Hospitalito v329
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = d677ef572e007d8e9ff51d11e07d1f3eb02c7a18
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const assert = require('node:assert/strict');
+          const replaceOnce = (text, before, after) => {
+            assert.equal(text.split(before).length, 2, before);
+            return text.replace(before, after);
+          };
+          const recoveryStyle = `#loginWrap .hc323RecoveryLink {
+            margin: 3px 0;
+            min-height: 32px;
+            padding: 4px 0;
+            border: 0;
+            background: transparent;
+            box-shadow: none;
+            color: inherit;
+            font: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: .16em;
+          }`;
+          const changes = [
+            ['<title>Hospitalito v328', '<title>Hospitalito v329'],
+            ['const CURRENT_VERSION = 328;', 'const CURRENT_VERSION = 329;'],
+            ["window.HC_DEMO_VERSION='v328';", "window.HC_DEMO_VERSION='v329';"],
+            [" · v328';", " · v329';"],
+            ['.hc323RecoveryLink{margin:3px 0}', recoveryStyle],
+            ["button.className='btn small hc323RecoveryLink'", "button.className='hc323RecoveryLink'"]
+          ];
+          const html = changes.reduce((text, [before, after]) => replaceOnce(text, before, after), fs.readFileSync('index.html', 'utf8'));
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+            .filter(row => !/\bsrc\s*=/.test(row[1]));
+          assert.equal(scripts.length, 73);
+          scripts.forEach(row => new vm.Script(row[2]));
+          fs.writeFileSync('index.html', html);
+          fs.writeFileSync('Hospitalito_v329.html', html);
+          const readme = fs.readFileSync('README.md', 'utf8');
+          const updatedReadme = [
+            ['Versión actual **v328**.', 'Versión actual **v329**.'],
+            ['[Archivo HTML v328](Hospitalito_v328.html)', '[Archivo HTML v329](Hospitalito_v329.html)'],
+            ['\nv328 amplía', '\nv329 muestra «Olvidé mi contraseña» como texto en el inicio de sesión.\n\nv328 amplía']
+          ].reduce((text, [before, after]) => replaceOnce(text, before, after), readme);
+          fs.writeFileSync('README.md', updatedReadme);
+          NODE
+          node tests/access-v311.cjs
+      - name: Publish verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'Hospitalito releases'
+          git config user.email 'actions@users.noreply.github.com'
+          git add index.html Hospitalito_v329.html README.md
+          git commit -m 'Hospitalito v329: recuperación de contraseña sin marco'
+          git push origin HEAD:main
