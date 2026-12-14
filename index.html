@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v328 · Historia Clínica Digital</title>
+<title>Hospitalito v329 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -47715,7 +47715,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 328;
+  const CURRENT_VERSION = 329;
   function remoteVersionFromHtml(html){
     const s = String(html || "");
     const declared = s.match(/const CURRENT_VERSION\s*=\s*(\d+)/);
@@ -55436,7 +55436,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v328';document.title='Hospitalito · Historia Clínica Digital · v328';
+window.HC_DEMO_VERSION='v329';document.title='Hospitalito · Historia Clínica Digital · v329';
 })();
 
 </script>
@@ -55562,7 +55562,21 @@ body #appAdmin .hc323AutoFilled{background:#d0f0f1!important;color:#12313a!impor
 .hc323ConsentSign canvas{display:block;width:min(100%,800px);height:105px;background:#fff;border:1px solid #7891a5;border-radius:4px;touch-action:none;margin:7px 0}
 .hc323SavedSignature{max-width:250px;max-height:85px;object-fit:contain;background:#fff}
 .hc323Recovery{display:grid;gap:6px}
-.hc323RecoveryLink{margin:3px 0}
+#loginWrap .hc323RecoveryLink {
+  margin: 3px 0;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: .16em;
+}
 
 </style>
 <script id="hc-v323">
@@ -55943,7 +55957,7 @@ function passwordRecovery(){
 const login=find('#loginPass');
 if(login){
  const button=document.createElement('button');
- button.type='button';button.className='btn small hc323RecoveryLink';button.textContent='Olvidé mi contraseña';button.onclick=passwordRecovery;
+ button.type='button';button.className='hc323RecoveryLink';button.textContent='Olvidé mi contraseña';button.onclick=passwordRecovery;
  login.closest('.row')?.after(button);
 }
 emailCallback();
