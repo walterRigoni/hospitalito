@@ -1,12 +1,14 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v331**.
+Sistema Digital de Historia Clínica. Versión actual **v332**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v331](Hospitalito_v331.html)
+- [Archivo HTML v332](Hospitalito_v332.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+v332 señala las novedades con una campana naranja en el censo, el membrete del paciente y los módulos. Pasá el mouse sobre Cuenta para ver el menú compacto y hacé clic para abrir el perfil. En pantallas táctiles, tocá Cuenta para ver el menú y elegí Perfil o volvé a tocar Cuenta.
 
 v331 recupera los nombres y descripciones en Configuración. El botón ☰ muestra u oculta las secciones. En escritorio, arrastrá la división vertical para ajustar el ancho o hacé doble clic para restaurarlo.
 
