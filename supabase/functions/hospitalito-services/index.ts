@@ -1,3 +1,4 @@
+import {saveRotation,readRotation} from './dni333.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type, apikey','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'};
 const R=(body:any,status=200)=>new Response(JSON.stringify(body),{status,headers:CORS});
@@ -74,14 +75,23 @@ async function intakeDni(c:any,a:any,institutionId:string,b:any){
     if(!['admin','administrativo','medico','enfermero'].includes(a.role))throw Error('Sin acceso a las fotos del DNI.');
     if(typeof b.id!=='string'||!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(b.id)||
        !['front','back'].includes(b.side))throw Error('Foto del DNI inválida.');
-    const result=await c.storage.from(intakeDniBucket).createSignedUrl(prefix+b.id+'/'+b.side+'.jpg',60);
+    const path=prefix+b.id+'/'+b.side+'.jpg',storage=c.storage.from(intakeDniBucket);
+    const copies=b.upright===true?null:await storage.list(prefix+b.id);
+    const rotated=copies?.data?.some((item:any)=>item.name===b.side+'.jpg.upright.jpg');
+    const result=await storage.createSignedUrl(rotated?path+'.upright.jpg':path,60);
     if(result.error||!result.data?.signedUrl)throw Error('La foto del DNI no está disponible.');
-    return R({ok:true,url:result.data.signedUrl});
+    return R({ok:true,upright:b.upright===true||!!rotated,url:result.data.signedUrl});
   }
   if(!['admin','administrativo'].includes(a.role))throw Error('Sólo Administración puede adjuntar fotos de DNI al ingreso.');
   const license=await c.rpc('hc284_access_mode',{p_data_id:a.dataId,p_username:a.username});
   if(license.error)throw license.error;
   if(license.data==='ro')throw Error('La licencia permite consulta. Revisá Facturación para habilitar nuevas cargas.');
+  if(b.action==='saveIntakeRotation'){
+    if(typeof b.id!=='string'||!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(b.id)||
+       !['front','back'].includes(b.side))throw Error('Foto del DNI inválida.');
+    await saveRotation(c.storage.from(intakeDniBucket),prefix+b.id+'/'+b.side+'.jpg',b.turns,0);
+    return R({ok:true});
+  }
   const photos:[string,Uint8Array][]=[['front',intakePhoto(b.front)]];
   if(b.back!==undefined)photos.push(['back',intakePhoto(b.back)]);
   const id=crypto.randomUUID(),storage=c.storage.from(intakeDniBucket),uploaded:string[]=[];
@@ -96,7 +106,7 @@ async function intakeDni(c:any,a:any,institutionId:string,b:any){
     if(uploaded.length)await storage.remove(uploaded).catch(()=>{});
     throw error;
   }
-  return R({ok:true,document:{id,hasBack:photos.length===2}});
+  return R({ok:true,document:{id,hasBack:photos.length===2,upright:{front:b.upright?.front===true,back:b.upright?.back===true}}});
 }
 
 Deno.serve(async(req:Request)=>{
@@ -104,7 +114,7 @@ Deno.serve(async(req:Request)=>{
  try{
   const keys=JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')||'{}');if(!Object.values(keys).includes(req.headers.get('apikey')))throw Error('Aplicación no autorizada.');
   const b=await req.json(),c=db(),i=text(b.institutionId),a=await actor(c,text(b.token,500),i),act=text(b.action),kind=text(b.kind);
-  if(['saveIntakeDni','readIntakeDni'].includes(act))return await intakeDni(c,a,i,b);
+  if(['saveIntakeDni','readIntakeDni','saveIntakeRotation'].includes(act))return await intakeDni(c,a,i,b);
   if(['imagePortals','saveImagePortals'].includes(act))return await hc286ImagePortals(c,a,i,b);
   if(act==='saveInstitutionBrand'){
    if(!['admin','superadmin'].includes(a.role))throw Error('Sólo Administración y Hospitalito pueden cambiar el membrete.');const logo=text(b.logoData,500000);
@@ -185,4 +195,3 @@ Deno.serve(async(req:Request)=>{
   return R({ok:false,error:'Acción no reconocida.'},400);
  }catch(e){return R({ok:false,error:String((e as any)?.message||e)},400)}
 });
-

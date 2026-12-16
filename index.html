@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v332 · Historia Clínica Digital</title>
+<title>Hospitalito v333 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -15726,7 +15726,7 @@ function renderINV(){
 
   root.innerHTML = `
     ${canEdit ? `
-      <div class="card invCompactForm">
+      <div class="card invCompactForm hc333Inv">
         <div style="font-weight:900; margin-bottom:8px;">Nueva invasión</div>
 
         <div class="row">
@@ -47811,7 +47811,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 332;
+  const CURRENT_VERSION = 333;
   function remoteVersionFromHtml(html){
     const s = String(html || "");
     const declared = s.match(/const CURRENT_VERSION\s*=\s*(\d+)/);
@@ -50278,11 +50278,81 @@ body.hc289Client>header,body.hc289Client>#login,body.hc289Client>#loginView,body
 
 </style>
 <script>
+(()=>{
+const web={
+ "atkinson-hyperlegible": "Atkinson Hyperlegible",
+ "bitter": "Bitter",
+ "cormorant-garamond": "Cormorant Garamond",
+ "crimson-pro": "Crimson Pro",
+ "fira-code": "Fira Code",
+ "fira-sans": "Fira Sans",
+ "ibm-plex-sans": "IBM Plex Sans",
+ "inconsolata": "Inconsolata",
+ "inter": "Inter",
+ "jetbrains-mono": "JetBrains Mono",
+ "josefin-sans": "Josefin Sans",
+ "lato": "Lato",
+ "lexend": "Lexend",
+ "libre-baskerville": "Libre Baskerville",
+ "lora": "Lora",
+ "manrope": "Manrope",
+ "merriweather": "Merriweather",
+ "montserrat": "Montserrat",
+ "mulish": "Mulish",
+ "noto-serif": "Noto Serif",
+ "nunito": "Nunito",
+ "open-sans": "Open Sans",
+ "oswald": "Oswald",
+ "playfair-display": "Playfair Display",
+ "raleway": "Raleway",
+ "roboto": "Roboto",
+ "roboto-slab": "Roboto Slab",
+ "source-sans-3": "Source Sans 3",
+ "source-serif-4": "Source Serif 4",
+ "space-grotesk": "Space Grotesk",
+ "ubuntu": "Ubuntu",
+ "work-sans": "Work Sans"
+};
+const style=document.createElement('style');
+const fam={default:'system-ui, sans-serif',system:'system-ui, sans-serif',arial:'Arial, sans-serif',georgia:'Georgia, serif',verdana:'Verdana, sans-serif'};
+for(const [id,label] of Object.entries(web)){
+ style.textContent+='@font-face{font-family:"'+label+'";src:url("fonts333/'+id+'.woff2") format("woff2");font-display:swap}\n';
+ fam[id]=label+', sans-serif';
+}
+document.head.append(style);
+window.hc333FontLabels={default:'Actual',system:'Sistema',arial:'Arial',georgia:'Georgia',verdana:'Verdana',...web};
+window.hc333Families=fam;
+let opened=null;
+function position(){
+ if(!opened?.isConnected||!opened.open){opened=null;return;}
+ const r=opened.querySelector('summary').getBoundingClientRect(),list=opened.querySelector('fieldset');
+ const up=innerHeight-r.bottom<205&&r.top>innerHeight-r.bottom;
+ const height=Math.min(320,Math.max(90,(up?r.top:innerHeight-r.bottom)-14));
+ Object.assign(list.style,{maxHeight:height+'px',left:Math.max(8,Math.min(r.left,innerWidth-286))+'px',
+   top:up?'auto':r.bottom+3+'px',bottom:up?(innerHeight-r.top+3)+'px':'auto'});
+}
+document.addEventListener('toggle',e=>{
+ const d=e.target;
+ if(d.matches('.hc311Font details')&&d.open){opened=d;position();d.querySelector('input:checked')?.scrollIntoView({block:'nearest'});}
+ if(!d.matches('.hc324NutritionActions,.hc324InvasionActions'))return;
+ const b=d.querySelector('summary');
+ b.dataset.originalLabel||=b.title;
+ b.title=d.open?'Ocultar acciones':b.dataset.originalLabel;b.setAttribute('aria-label',b.title);
+ b.innerHTML=window.hc289Icon(d.open?'done333':'edit');
+},true);
+window.addEventListener('resize',position);
+document.addEventListener('scroll',e=>{if(opened&&!opened.contains(e.target))position();},true);
+document.addEventListener('pointerdown',e=>{if(opened&&!opened.contains(e.target))opened.open=false;},true);
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&opened?.open){e.preventDefault();e.stopImmediatePropagation();opened.open=false;opened.querySelector('summary').focus();}
+},true);
+})();
+
 /* Hospitalito v289: presentation and account navigation. */
 (()=>{'use strict';
 window.HC_DEMO_VERSION='v305';document.title='Hospitalito · Historia Clínica Digital · HC Demo v305 · Supabase';
 const q=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const icon=(name)=>'<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+({user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/>',left:'<path d="m15 6-6 6 6 6"/>',right:'<path d="m9 6 6 6-6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',save:'<path d="M4 3h14l3 3v15H3V3zM7 3v6h10V3M7 21v-8h10v8"/>',print:'<path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z"/>',edit:'<path d="M4 20l1-6L17 2l5 5L10 19zM14 5l5 5"/>',plus:'<path d="M12 4v16M4 12h16"/>',close:'<path d="M5 5l14 14M19 5L5 19"/>',search:'<circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/>',video:'<rect x="2" y="5" width="14" height="14" rx="2"/><path d="M16 10l6-4v12l-6-4"/>',office:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 10h6m-3-3v6m-3 8v-4h6v4"/>',home:'<path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-6h6v6"/>',send:'<path d="M2 3l20 9-20 9 4-9zM6 12h16"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/>',refresh:'<path d="M20 7A9 9 0 104 19M20 2v6h-6"/>'}[name]||'<path d="M5 12h14"/>')+'</svg>';
+const icon=(name)=>'<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+({done333:'<path stroke-width="3" d="M4 12l5 5L20 6"/>',back333:'<path stroke-width="2.7" d="M21 12H3m8-8-8 8 8 8"/>',user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/>',left:'<path d="m15 6-6 6 6 6"/>',right:'<path d="m9 6 6 6-6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',save:'<path d="M4 3h14l3 3v15H3V3zM7 3v6h10V3M7 21v-8h10v8"/>',print:'<path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z"/>',edit:'<path d="M4 20l1-6L17 2l5 5L10 19zM14 5l5 5"/>',plus:'<path d="M12 4v16M4 12h16"/>',close:'<path d="M5 5l14 14M19 5L5 19"/>',search:'<circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/>',video:'<rect x="2" y="5" width="14" height="14" rx="2"/><path d="M16 10l6-4v12l-6-4"/>',office:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 10h6m-3-3v6m-3 8v-4h6v4"/>',home:'<path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-6h6v6"/>',send:'<path d="M2 3l20 9-20 9 4-9zM6 12h16"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/>',refresh:'<path d="M20 7A9 9 0 104 19M20 2v6h-6"/>'}[name]||'<path d="M5 12h14"/>')+'</svg>';
 const U=()=>{
  const client=window.hc289ClientSession?.user;if(client)return client;
  const current=getCurrentUser?.(),saved=loadJSON(LS.globalAuthUser,{})||{};
@@ -50291,10 +50361,10 @@ const U=()=>{
 },name=()=>U().username||session?.username||'local';
 window.hc313Viewer=()=>window.hc289ClientSession?.user.username||session?.username||q('#hc297Workspace')?.dataset.hc313Viewer||'local';
 const legacyMap={'blue-dark':['blue','dark'],light:['default','light'],dark:['default','dark'],red:['red','dark'],pink:['pink','light'],lime:['green','dark'],sky:['blue','light'],violet:['violet','dark']};
-const colors={default:['Predeterminado',210],blue:['Azul',214],red:['Rojo',4],green:['Verde',145],violet:['Violeta',269],gray:['Gris',215],orange:['Naranja',30],pink:['Rosado',330]},fonts={default:'Actual',system:'Sistema',arial:'Arial',georgia:'Georgia',verdana:'Verdana'};
+const colors={default:['Predeterminado',210],blue:['Azul',214],red:['Rojo',4],green:['Verde',145],violet:['Violeta',269],gray:['Gris',215],orange:['Naranja',30],pink:['Rosado',330]},fonts=window.hc333FontLabels;
 function visual(){let v;try{v=JSON.parse(localStorage.getItem('hc289.visual.'+name()))}catch{}const u=U(),mapped=legacyMap[u.uiTheme||u.preferences?.theme||'blue-dark']||legacyMap['blue-dark'];return{color:mapped[0],mode:mapped[1],font:'default',...(u.preferences?.visual||{}),...v};}
 function palette(v){const h=colors[v.color]?.[1]||210,s=v.color==='gray'?7:v.color==='default'?20:44,dark=v.mode==='dark';return{bg:`hsl(${h} ${s}% ${dark?8:97}%)`,surface:`hsl(${h} ${s}% ${dark?13:100}%)`,surface2:`hsl(${h} ${s}% ${dark?19:93}%)`,text:dark?'#f3f6fa':'#15212c',muted:dark?'#c3cfdb':'#465564',line:dark?'#607184':'#8b9aab',accent:`hsl(${h} ${v.color==='gray'?10:65}% ${dark?63:32}%)`,soft:`hsl(${h} ${s}% ${dark?23:88}%)`};}
-function apply(){const v=visual(),p=palette(v);window.HC313.setPreferences(v);document.body.classList.add('hc289Visual');document.body.dataset.hc289Mode=v.mode;const root=document.documentElement;for(const [k,value]of Object.entries(p))root.style.setProperty('--hc-theme-'+({'surface2':'surface-2',soft:'accent-soft'}[k]||k),value);root.style.setProperty('--hc-theme-topbar',p.surface);root.style.setProperty('--hc-theme-topbar-text',p.text);root.style.setProperty('--hc289-font',({default:'',system:'system-ui, -apple-system, "Segoe UI", sans-serif',arial:'Arial, sans-serif',georgia:'Georgia, serif',verdana:'Verdana, sans-serif'})[v.font]||'');document.body.classList.toggle('hc289Font',v.font!=='default');const legacy=v.mode==='light'?'light':v.color==='blue'?'blue-dark':'dark';document.body.dataset.hcTheme=legacy;root.dataset.hcTheme=legacy;for(const key of ['bg','surface','surface-2','text','muted','line','accent','accent-soft','topbar','topbar-text'])document.body.style.setProperty('--hc-theme-'+key,root.style.getPropertyValue('--hc-theme-'+key),'important');for(const [k,val]of Object.entries({bg2:p.surface,input:p.bg,patient:p.soft,'accent-2':p.accent}))document.body.style.setProperty('--hc-theme-'+k,val,'important');}
+function apply(){const v=visual(),p=palette(v);window.HC313.setPreferences(v);document.body.classList.add('hc289Visual');document.body.dataset.hc289Mode=v.mode;const root=document.documentElement;for(const [k,value]of Object.entries(p))root.style.setProperty('--hc-theme-'+({'surface2':'surface-2',soft:'accent-soft'}[k]||k),value);root.style.setProperty('--hc-theme-topbar',p.surface);root.style.setProperty('--hc-theme-topbar-text',p.text);root.style.setProperty('--hc289-font',v.font!=='default'&&Object.hasOwn(window.hc333Families,v.font)?window.hc333Families[v.font]:'');document.body.classList.toggle('hc289Font',v.font!=='default');const legacy=v.mode==='light'?'light':v.color==='blue'?'blue-dark':'dark';document.body.dataset.hcTheme=legacy;root.dataset.hcTheme=legacy;for(const key of ['bg','surface','surface-2','text','muted','line','accent','accent-soft','topbar','topbar-text'])document.body.style.setProperty('--hc-theme-'+key,root.style.getPropertyValue('--hc-theme-'+key),'important');for(const [k,val]of Object.entries({bg2:p.surface,input:p.bg,patient:p.soft,'accent-2':p.accent}))document.body.style.setProperty('--hc-theme-'+k,val,'important');}
 let visualSync=Promise.resolve();
 async function saveVisual(patch){
  const user=U(),v={...visual(),...patch},owner=user.username;
@@ -50663,18 +50733,49 @@ function initialDniTurns(img){
   return img.naturalHeight>img.naturalWidth?1:0;
 }
 function flipDni(turns){return (Number(turns)+2)%4;}
-async function orientSavedDocuments(gallery){
+window.hc333Orientation=async function(file){
+  const canvas=await identityCanvas(file);
+  const turns=canvas.height>canvas.width?1:0;
+  let worker,expired=false;
+  try{
+    const T=await loadOCR();
+    const init=createDniWorker(T,()=>{});
+    init.then(w=>{if(expired)w.terminate().catch(()=>{});}).catch(()=>{});
+    worker=await deadline(init,18000,'No se pudo comprobar la orientación.');
+    await worker.setParameters({tessedit_pageseg_mode:'3'});
+    const r=await readDniOrientation(worker,window.HC292OCR.rotate(canvas,turns),()=>!expired);
+    return {turns:r?.flip?flipDni(turns):turns,certain:!!r?.certain};
+  }catch{return {turns,certain:false};}
+  finally{expired=true;worker?.terminate().catch(()=>{});canvas.width=canvas.height=1;}
+};
+async function orientSavedDocuments(gallery,context){
   const cards=await Promise.all([...gallery.querySelectorAll('.hc290SavedDocument')].map(async card=>{
     const frame=card.querySelector('.hc316DniFrame'),img=frame.querySelector('img'),button=card.querySelector('[data-dni-rotate]');
     let manual=false;
     const isCurrent=()=>frame.isConnected&&!manual;
     try{await img.decode();}catch{return null;}
     if(!frame.isConnected)return null;
-    const turns=initialDniTurns(img);
+    const checked=card.dataset.checked==='true';
+    const turns=checked?0:initialDniTurns(img);
+    let base=Number(card.dataset.base)||0,serial=Promise.resolve();
+    const start=base;
+    function persist(){
+      const delta=Number(frame.dataset.dniTurns),total=(start+delta)%4;
+      if(delta){
+        const canvas=document.createElement('canvas');
+        canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+        canvas.getContext('2d').drawImage(img,0,0);
+        frame.href=window.HC292OCR.rotate(canvas,delta).toDataURL('image/jpeg',.95);
+      }else frame.href=img.src;
+      serial=serial.then(async()=>{
+        await api('saveIdentityRotation',{institutionId:'',...context,side:card.dataset.side,turns:total,base});
+        base=total;
+      }).catch(()=>window.hc289Toast('La foto se giró solo en esta vista. No se pudo guardar el giro.'));
+    }
     frame.dataset.dniTurns=turns;
     button.disabled=false;
-    button.onclick=()=>{manual=true;frame.dataset.dniTurns=(Number(frame.dataset.dniTurns)+1)%4;};
-    return {frame,img,turns,isCurrent};
+    button.onclick=()=>{manual=true;frame.dataset.dniTurns=(Number(frame.dataset.dniTurns)+1)%4;persist();};
+    return checked?null:{frame,img,turns,isCurrent,persist};
   }));
   const readable=cards.filter(Boolean);
   const hasImage=()=>readable.some(card=>card.isCurrent());
@@ -50687,7 +50788,7 @@ async function orientSavedDocuments(gallery){
     creating.then(w=>{if(expired)w.terminate().catch(()=>{});}).catch(()=>{});
     worker=await deadline(creating,25000,'No pude iniciar la lectura del DNI.');
     await worker.setParameters({tessedit_pageseg_mode:'3'});
-    for(const {frame,img,turns,isCurrent} of readable){
+    for(const {frame,img,turns,isCurrent,persist} of readable){
       if(!isCurrent())continue;
       let canvas=document.createElement('canvas');
       const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
@@ -50699,7 +50800,7 @@ async function orientSavedDocuments(gallery){
         ctx.drawImage(img,0,0,canvas.width,canvas.height);
         canvas=window.HC292OCR.rotate(canvas,turns);
         const direction=await readDniOrientation(worker,canvas,isCurrent);
-        if(direction?.flip&&isCurrent())frame.dataset.dniTurns=flipDni(turns);
+        if(direction?.certain&&isCurrent()){if(direction.flip)frame.dataset.dniTurns=flipDni(turns);persist();}
       }finally{canvas.width=canvas.height=1;}
     }
   }catch{
@@ -50711,11 +50812,11 @@ async function orientSavedDocuments(gallery){
 }
 function identityGallery(result){
   const docs=Array.isArray(result.documents)?result.documents:result.data?[{side:'front',data:result.data}]:[];
-  return docs.filter(d=>image(d.data)).map(d=>'<figure class="hc290SavedDocument"><figcaption>'+E(d.side==='back'?'Dorso del DNI':'Frente del DNI')+'</figcaption><a class="hc316DniFrame" href="'+image(d.data)+'" download="dni-'+(d.side==='back'?'dorso':'frente')+'.jpg" aria-label="Descargar '+(d.side==='back'?'dorso':'frente')+' del DNI"><img src="'+image(d.data)+'" alt="'+(d.side==='back'?'Dorso':'Frente')+' del DNI"></a><button type="button" data-dni-rotate disabled aria-label="Girar '+(d.side==='back'?'dorso':'frente')+' del DNI 90°">Girar foto</button></figure>').join('');
+  return docs.filter(d=>image(d.data)).map(d=>'<figure class="hc290SavedDocument" data-side="'+(d.side==='back'?'back':'front')+'" data-base="'+(Number(d.turns)||0)+'" data-checked="'+(d.upright===true)+'"><figcaption>'+E(d.side==='back'?'Dorso del DNI':'Frente del DNI')+'</figcaption><a class="hc316DniFrame" href="'+image(d.data)+'" download="dni-'+(d.side==='back'?'dorso':'frente')+'.jpg" aria-label="Descargar '+(d.side==='back'?'dorso':'frente')+' del DNI"><img src="'+image(d.data)+'" alt="'+(d.side==='back'?'Dorso':'Frente')+' del DNI"></a><button type="button" data-dni-rotate disabled aria-label="Girar '+(d.side==='back'?'dorso':'frente')+' del DNI 90°">Girar foto</button></figure>').join('');
 }
-function renderDniGallery(gallery,result){
+function renderDniGallery(gallery,result,context={}){
   gallery.innerHTML=identityGallery(result);
-  orientSavedDocuments(gallery);
+  orientSavedDocuments(gallery,context);
 }
 window.hc290IdentityGallery=identityGallery;
 window.hc316RenderDniGallery=renderDniGallery;
@@ -50847,7 +50948,7 @@ async function signup(){
         if(!photo.orientationChecked&&!photo.ocrCrop){
           const direction=await readDniOrientation(localWorker,canvas,isCurrent);
           if(!direction){canvas.width=canvas.height=1;return;}
-          photo.orientationChecked=true;
+          photo.orientationChecked=true;photo.certain=direction.certain;
           if(direction.flip){
             photo.ocrRotation=flipDni(photo.ocrRotation);
             const panel=el.querySelector('[data-document-side="'+side+'"]');
@@ -50888,7 +50989,14 @@ async function signup(){
     const values=Object.fromEntries(new FormData(form)),snapshot={...photos},credentials={username:user.value,password:form.elements.password.value};values.username=credentials.username;values.password=credentials.password;values.confirmedData=form.elements.confirmedData.checked;
     stop();closeCamera();saving=true;form.setAttribute('aria-busy','true');const controls=[...form.querySelectorAll('button,input,select')].map(node=>({node,disabled:node.disabled}));controls.forEach(({node})=>node.disabled=true);status.textContent='Guardando tus fotos y creando la cuenta…';let created=false;
     try{
-      const documents={};for(const side of ['front','back']){const canvas=await identityCanvas(snapshot[side].file,false,snapshot[side].ocrRotation);documents[side]={name:'dni-'+(side==='front'?'frente':'dorso')+'.jpg',data:canvas.toDataURL('image/jpeg',.9)};canvas.width=canvas.height=1;}
+      const documents={};for(const side of ['front','back']){
+        const photo=snapshot[side];
+        if(!photo.orientationChecked){
+          status.textContent='Comprobando la orientación del DNI…';
+          const result=await window.hc333Orientation(photo.file);
+          photo.ocrRotation=result.turns;photo.certain=result.certain;photo.orientationChecked=true;updatePanel(side);
+        }
+        const canvas=await identityCanvas(photo.file,false,photo.ocrRotation);documents[side]={upright:!!photo.certain,name:'dni-'+(side==='front'?'frente':'dorso')+'.jpg',data:canvas.toDataURL('image/jpeg',.9)};canvas.width=canvas.height=1;}
       values.document=documents.front;values.documentBack=documents.back;
       values.emailProof=await window.hc323VerifyEmail(credentials.username,'register');
       await api('register',values);created=true;form.elements.password.value='';status.textContent='Cuenta creada. Abriendo tu portal…';
@@ -51190,7 +51298,7 @@ async function adminPortal(selected=scope()){
  let institutions=[];try{institutions=loadJSON(LS.globalAuthInstitutions,[])||[];}catch{}if(role()==='superadmin')try{const a=await window.hc230AuthRequest('platformOverview',{token:localStorage.getItem(LS.globalAuthToken)});institutions=a.institutions.filter(i=>i.active!==false).map(i=>({id:i.id,name:i.display_name||i.name}));}catch(e){q('#hc289AdminStatus').textContent=e.message;}if(!institutions.some(i=>String(i.id)===selected)&&selected)institutions.push({id:selected,name:selected});const sel=q('#hc289AdminScope');sel.innerHTML=institutions.map(i=>'<option value="'+E(i.id)+'" '+(String(i.id)===selected?'selected':'')+'>'+E(i.name||i.id)+'</option>').join('');sel.onchange=()=>adminPortal(sel.value);if(!sel.value){q('#hc289AdminStatus').textContent='Elegí o creá primero una institución desde Hospitalito.';return;}const inst=sel.value;
  try{const [a,p]=await Promise.all([api('institutionSettings',{institutionId:inst}),api('pendingClients',{institutionId:inst})]);if(!el.isConnected)return;const s=a.settings||{};q('#hc289AdminStatus').textContent='';q('#hc289InstitutionSettings').innerHTML='<h3>Directorio público de la institución</h3><form id="hc289InstPortalForm" class="hc289Form"><label class="hc289Full">Dirección<input name="address" value="'+E(s.address)+'" required></label><label>Teléfono<input name="phone" value="'+E(s.phone)+'"></label><div><button type="button" id="hc289InstGPS">Tomar ubicación actual</button></div><label>Latitud<input name="latitude" type="number" step="any" min="-90" max="90" value="'+E(s.latitude)+'"></label><label>Longitud<input name="longitude" type="number" step="any" min="-180" max="180" value="'+E(s.longitude)+'"></label>'+check('enabled','Publicar la institución y sus agendas habilitadas',s.enabled)+'<button type="submit">Guardar directorio</button><p class="hc289Full hc289Notice">Turnero externo: no conectado. La institución sólo publicará la disponibilidad registrada en Hospitalito.</p></form>';const f=q('#hc289InstPortalForm');q('#hc289InstGPS').onclick=e=>action(e.currentTarget,async()=>{const p=await window.hc289Geo();f.elements.latitude.value=p.latitude;f.elements.longitude.value=p.longitude;},q('#hc289AdminStatus'));f.onsubmit=e=>{e.preventDefault();action(e.submitter,async()=>{await api('saveInstitutionSettings',{institutionId:inst,settings:{...Object.fromEntries(new FormData(f)),enabled:f.elements.enabled.checked}});q('#hc289AdminStatus').textContent='Directorio guardado.';},q('#hc289AdminStatus'));};
  q('#hc289PendingClients').innerHTML=p.clients.map((v,n)=>'<article class="hc289Panel"><b>'+E(v.client?.legal_name)+' · @'+E(v.username)+'</b><p>DNI '+E(v.client?.dni)+' · Nacimiento '+E(window.HC313.date(v.client?.dob))+' · '+E(v.status)+'</p><button data-identity="'+n+'">Ver documento privado</button><div data-document="'+n+'"></div><form data-verify="'+n+'" class="hc289Form"><label>Vincular ficha clínica<select name="patientId"><option value="">Sin ficha previa · cliente ambulatorio</option>'+(v.matches||[]).map(m=>'<option value="'+E(m.id)+'" '+(m.id===v.patient_id?'selected':'')+'>'+E(m.name)+' · DNI '+E(v.client.dni)+'</option>').join('')+'</select></label><label>Decisión<select name="status"><option value="verified">Verificar</option><option value="rejected">Rechazar</option><option value="revoked">Revocar autorización</option></select></label><label class="hc289Full">Fundamento / comprobación realizada<textarea name="note" required>'+E(v.note)+'</textarea></label>'+check('identityChecked','Comprobé la identidad y la correspondencia de la ficha')+'<button type="submit">Registrar decisión</button><p role="status" class="hc289Full"></p></form></article>').join('')||'<p>No hay solicitudes de clientes en esta institución.</p>';
- q('#hc289PendingClients').querySelectorAll('[data-identity]').forEach(b=>b.onclick=()=>action(b,async()=>{const j=await api('identityDocument',{institutionId:inst,username:p.clients[Number(b.dataset.identity)].username});const box=el.querySelector('[data-document="'+b.dataset.identity+'"]');box.classList.add('hc290DocumentGallery');window.hc316RenderDniGallery(box,j);},q('#hc289AdminStatus')));
+ q('#hc289PendingClients').querySelectorAll('[data-identity]').forEach(b=>b.onclick=()=>action(b,async()=>{const j=await api('identityDocument',{institutionId:inst,username:p.clients[Number(b.dataset.identity)].username});const box=el.querySelector('[data-document="'+b.dataset.identity+'"]');box.classList.add('hc290DocumentGallery');window.hc316RenderDniGallery(box,j,{institutionId:inst,username:p.clients[Number(b.dataset.identity)].username});},q('#hc289AdminStatus')));
  q('#hc289PendingClients').querySelectorAll('form').forEach(f=>f.onsubmit=e=>{e.preventDefault();const v=p.clients[Number(f.dataset.verify)];action(e.submitter,async()=>{await api('verifyIdentity',{institutionId:inst,username:v.username,...Object.fromEntries(new FormData(f)),identityChecked:f.elements.identityChecked.checked});f.querySelector('[role=status]').textContent='Decisión guardada para esta institución.';},f.querySelector('[role=status]'));});
  }catch(e){if(el.isConnected)q('#hc289AdminStatus').textContent=e.message;}
 }
@@ -51294,7 +51402,7 @@ async function imageCanvas(file){const url=URL.createObjectURL(file);try{const i
 function attach(panel,photo,read){let details=panel.querySelector('[data-292-ocr]');if(!details){details=document.createElement('details');details.dataset['292Ocr']='';details.className='hc292OCRAdjust';details.innerHTML='<summary>Mejorar lectura de letras pequeñas</summary><p>Si sobra fondo, marcá con el dedo o el mouse el rectángulo que ocupa el DNI. Acercá la cámara y evitá reflejos: ampliar una imagen borrosa no recupera el detalle.</p><button type="button" data-crop-open>Ajustar encuadre</button><button type="button" data-crop-reset>Usar foto completa</button><p data-crop-status role="status"></p><canvas data-crop-canvas hidden aria-label="Marcá el área del DNI arrastrando un rectángulo"></canvas>';panel.append(details);}if(details._photo!==photo)details.querySelector('canvas').hidden=true;details._photo=photo;details.querySelectorAll('button').forEach(b=>b.disabled=!photo);if(!photo){details.querySelector('canvas').hidden=true;details.querySelector('[data-crop-status]').textContent='Primero agregá una foto.';return;}let source=null,start=null,selection=null;const canvas=details.querySelector('canvas'),status=details.querySelector('[data-crop-status]');const point=e=>{const rect=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))};};const paint=()=>{if(!source)return;const ctx=canvas.getContext('2d');ctx.drawImage(source,0,0);const r=selection||photo.ocrCrop;if(r){ctx.fillStyle='rgba(30,140,240,.15)';ctx.fillRect(r.x*canvas.width,r.y*canvas.height,r.w*canvas.width,r.h*canvas.height);ctx.strokeStyle='#1685e8';ctx.lineWidth=3;ctx.strokeRect(r.x*canvas.width,r.y*canvas.height,r.w*canvas.width,r.h*canvas.height);}};
 details.querySelector('[data-crop-open]').onclick=async()=>{const selected=details._photo,rotation=selected.ocrRotation;try{const prepared=rotate(await imageCanvas(selected.file),rotation);if(selected!==details._photo||rotation!==selected.ocrRotation||!details.isConnected){prepared.width=prepared.height=1;return;}source=prepared;canvas.width=source.width;canvas.height=source.height;canvas.hidden=false;paint();status.textContent='Arrastrá desde una esquina del DNI hasta la esquina opuesta. Luego usá Leer DNI.';}catch{status.textContent='No se pudo abrir el encuadre. Probá otra foto.';}};canvas.onpointerdown=e=>{if(!source)return;e.preventDefault();start=point(e);canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(!start)return;const end=point(e);selection={x:Math.min(start.x,end.x),y:Math.min(start.y,end.y),w:Math.abs(end.x-start.x),h:Math.abs(end.y-start.y)};paint();};canvas.onpointerup=e=>{if(!start)return;canvas.releasePointerCapture(e.pointerId);start=null;if(selection?.w>.1&&selection?.h>.1){photo.ocrCrop=selection;status.textContent='Encuadre listo. Se usa para leer; la foto original se conserva.';read();}else{selection=null;status.textContent='Marcá un rectángulo más grande, que incluya todo el DNI.';}paint();};canvas.onpointercancel=()=>{start=null;selection=null;paint();};details.querySelector('[data-crop-reset]').onclick=()=>{photo.ocrCrop=null;selection=null;paint();status.textContent='Se leerá la foto completa.';read();};panel.querySelector('[data-dni-rotate]').onclick=()=>{
   photo.ocrRotation=(photo.ocrRotation+1)%4;
-  photo.orientationChecked=true;
+  photo.orientationChecked=photo.certain=true;
   panel.querySelector('.hc290PhotoPreview').dataset.dniTurns=photo.ocrRotation;
   photo.ocrCrop=null;source=null;start=null;selection=null;canvas.hidden=true;
   panel.querySelector('.hc290PhotoStatus').textContent='Foto lista. Vista girada '+photo.ocrRotation*90+'°.';
@@ -52186,7 +52294,13 @@ function compactRx(){
   const buttons=[...controls.querySelectorAll('button[data-pr-action]')].filter(b=>!['dose-up','dose-down','nurse-ack','start-intermittent-infusion','finish-prepared-bag'].includes(b.dataset.prAction));if(!buttons.length)return;
   let edit=controls.querySelector('.hc306RxEdit');const key=String(selectedPatientId)+'|'+row.dataset.prItemId;
   if(!edit){edit=document.createElement('button');edit.type='button';edit.className='btn small hc306RxEdit';edit.innerHTML=window.hc289Icon('edit');edit.classList.add('hc312IconOnly');edit.title='Editar / ver acciones de la prescripción';edit.setAttribute('aria-label',edit.title);controls.append(edit);edit.onclick=()=>{openRows.has(key)?openRows.delete(key):openRows.add(key);compactRx();};}
-  const expanded=openRows.has(key);edit.setAttribute('aria-expanded',String(expanded));buttons.forEach(b=>b.classList.toggle('hc306RxHidden',!expanded));
+  const expanded=openRows.has(key);
+  if(edit.getAttribute('aria-expanded')!==String(expanded)){
+    edit.setAttribute('aria-expanded',String(expanded));
+    edit.title=expanded?'Ocultar acciones de la prescripción':'Mostrar acciones de la prescripción';
+    edit.setAttribute('aria-label',edit.title);
+    edit.innerHTML=window.hc289Icon(expanded?'done333':'edit');
+  }buttons.forEach(b=>b.classList.toggle('hc306RxHidden',!expanded));
  });
 }
 const presBase=renderPrescripciones;
@@ -52897,12 +53011,12 @@ body :is(#hc289Portal,#hc289Dialog) .hc289Slots button[aria-pressed=true] {
   }
   function portalMarkup(user) {
     return '<header><button type="button" data-hc310-home aria-label="Volver al calendario">Hospitalito</button>'+
-      '<span class="hc289PortalWho">'+E(user.name)+'</span><div class="hc314AccountActions"><button id="hc289PortalAccount" type="button" aria-haspopup="menu">Perfil</button></div></header>'+
       '<nav id="hcPatientSections" class="hc310SideNav" aria-label="Portal del paciente">'+
       '<button type="button" data-portal-section="turns">Mis Turnos</button><button type="button" data-hc310-studies data-portal-section="studies">Mis Estudios</button><button type="button" data-hc310-reminders data-portal-section="alerts">Avisos</button><button type="button" data-portal-section="prescriptions">Mis Recetas</button></nav>'+
+      '<span class="hc289PortalWho">'+E(user.name)+'</span><div class="hc314AccountActions"><button id="hc289PortalAccount" type="button" aria-haspopup="menu">Perfil</button></div></header>'+
       '<div class="hc289PortalLayout hc310Layout"><aside id="hc289Registry" class="hc289Registry">'+
       '<div class="hc289RegistryScroll" id="hc289RegistryContent" aria-live="polite"></div>'+
-      '<div class="hc310SideFooter"><button type="button" data-hc310-book>＋ Nuevo Turno</button></div></aside>'+
+      '<div class="hc310SideFooter"><button type="button" data-hc310-book>Nuevo Turno</button></div></aside>'+
       '<div class="hc310Divider" role="separator" aria-label="Ancho de Mis Turnos" aria-orientation="vertical" tabindex="0"></div>'+
       '<button type="button" class="hc310SideToggle hc312IconOnly" aria-controls="hc289Registry"></button>'+
       '<main id="hc289PortalMain" class="hc289PortalMain"></main></div>';
@@ -52947,7 +53061,14 @@ body :is(#hc289Portal,#hc289Dialog) .hc289Slots button[aria-pressed=true] {
     };
     toggle.onclick = () => setOpen(layout.classList.contains('hc310Closed'));
     $('[data-hc310-home]',portal).onclick = () => choose(actions.home);
-    $('[data-hc310-book]',portal).onclick = () => choose(actions.book);
+    const book=$('[data-hc310-book]',portal);
+    book.onclick=()=>choose(actions.book);
+    const footer=book.parentElement;
+    function placeBooking(){
+      if(!portal.isConnected)return;
+      if(mobile.matches)portal.append(footer);else $('#hc289Registry',portal).append(footer);
+    }
+    placeBooking();mobile.addEventListener('change',placeBooking);
     const sections={turns:actions.turns,studies:actions.studies,alerts:actions.reminders,prescriptions:actions.prescriptions};
     portal.querySelectorAll('[data-portal-section]').forEach(button=>button.onclick=()=>choose(()=>{
       if(button.getAttribute('aria-current')==='page')return actions.home();
@@ -52956,6 +53077,10 @@ body :is(#hc289Portal,#hc289Dialog) .hc289Slots button[aria-pressed=true] {
     }));
     $('#hc289RegistryContent',portal).addEventListener('click',event=>{
       if (mobile.matches&&event.target.closest('[data-hc310-visit]')) setOpen(false);
+    });
+    mobile.addEventListener('change',()=>{
+      if(!portal.isConnected)return;
+      setOpen(!mobile.matches);if(!mobile.matches)width(290);
     });
     setOpen(!mobile.matches);
     if (!mobile.matches) width(290);
@@ -53662,10 +53787,7 @@ body #hc289Portal #hc310UrgentHelp a:hover {background:#98182e;}
     throw accessFailure(false, timedOut ? accessTimeout : unavailable);
   }
 
-  const fonts = {
-    default:'system-ui, sans-serif', system:'system-ui, sans-serif',
-    arial:'Arial, sans-serif', georgia:'Georgia, serif', verdana:'Verdana, sans-serif'
-  };
+  const fonts=window.hc333Families;
 
   function fontPicker(labels, selected) {
     const current = Object.hasOwn(labels,selected) ? selected : 'default';
@@ -54193,7 +54315,7 @@ body #hc289Portal .hc315Location [data-location-status]:empty {display:none;}
       const initial = orientationScore(first);
       const reversed = orientationScore(second);
       const flip = reversed.landmarks >= 2 && reversed.value - initial.value >= 1.5;
-      return {flip, result: flip ? second : first};
+      return {flip, certain:flip||(initial.landmarks>=2&&initial.value-reversed.value>=1.5), result: flip ? second : first};
     } finally {
       opposite.width = opposite.height = 1;
     }
@@ -54829,12 +54951,15 @@ window.HC320Route={markup:routeMarkup,bind:bindRoutes};
 function decorateButtons(root){
  const buttons=root.matches?.('button,input[type=button],input[type=submit]')?[root]:root.querySelectorAll?.('button,input[type=button],input[type=submit]')||[];
  for(const original of buttons){
-   if(original.closest('#hc289AccountMenu,.hc320RichTools')||original.matches('[data-hc320-icon]'))continue;
+   if(original.closest('#hc289AccountMenu,.hc320Rich,.hc333Sheet')||original.matches('[data-hc320-icon]'))continue;
    const label=(original.getAttribute('aria-label')||original.title||original.value||original.textContent).trim();
    const visible=(original.tagName==='INPUT'?original.value:original.textContent).trim();
    const close=/^cerrar(?:$|\s+(?!(?:la\s+)?sesi[oó]n\b)(?!(?:la\s+)?jornada\b).+)/i;
    const print=/^(?:abrir\s*\/\s*)?imprimir\b/i;
-   const which=print.test(visible)||print.test(label)?'print':
+   const back=!original.matches('[data-hc310-home],[data-portal-section],[data-hc310-book],.hc311Close,[data-day-back],[data-hc314-close-section]')&&
+     (/^(?:←|⬅|⟵|↩|Atrás$|Volver(?:$| a(?:l)? (?!marcar|solicitar|enviar|cargar|intentar|activar|internar|programar|iniciar|pendiente|turno)))/i.test(visible)||
+       original.matches('[data-hc270-back],[data-289-back],[data-back-appointments],#hcsChatBack,#hcsMembersBack,#btnAccBack'));
+   const which=back?'back333':print.test(visible)||print.test(label)?'print':
      close.test(visible)||close.test(label)||visible==='×'?'close':
      original.matches('#hc270PatientSearch button[type=submit]')?'search':'';
    if(!which)continue;
@@ -54842,8 +54967,9 @@ function decorateButtons(root){
    if(which==='close'&&original.closest('form')&&/cerrar sesi[oó]n|cerrar jornada/i.test(visible))continue;
    original.dataset.hc320Icon=which;
    original.classList.add('hc320IconButton');
-   if(which==='close')original.classList.add('hc311Close');
-   const accessible=label&&label!=='×'?label:which==='close'?'Cerrar':'Imprimir';
+   if(which==='close'||back)original.classList.add('hc311Close');
+   if(back)original.classList.add('hc333Back');
+   const accessible=back?(label.replace(/^[←⬅⟵↩]\s*/,'')||'Volver'):label&&label!=='×'?label:which==='close'?'Cerrar':'Imprimir';
    original.title=accessible;
    original.setAttribute('aria-label',accessible);
    original.innerHTML=icon(which);
@@ -54866,9 +54992,9 @@ const marker=/⟦hc320:(\d{1,5}):([A-Za-z0-9+/=]{1,90000})⟧/g;
 const partial=/⟦hc320:[\d:A-Za-z0-9+/=]*$/;
 const tagNames=new Map([
  ['B','strong'],['STRONG','strong'],['I','em'],['EM','em'],['U','u'],['S','s'],['STRIKE','s'],
- ['BR','br'],['DIV','div'],['P','div'],['OL','ol'],['UL','ul'],['LI','li'],['FONT','span'],['SPAN','span']
+ ['SUP','sup'],['SUB','sub'],['H1','h1'],['H2','h2'],['H3','h3'],['BLOCKQUOTE','blockquote'],['BR','br'],['DIV','div'],['P','div'],['OL','ol'],['UL','ul'],['LI','li'],['FONT','span'],['SPAN','span']
 ]);
-const excluded='[data-hc320-plain],#hcsDiagnosticsText,#hcBackendRaw,#accSignature,.hc320Dialog';
+const excluded='[data-hc320-plain],#hcsDiagnosticsText,#hcBackendRaw,#accSignature';
 function hc323TextColour(value){
  const map={'#d63333':'red','rgb(214, 51, 51)':'red','#168040':'green','rgb(22, 128, 64)':'green','#1762b8':'blue','rgb(23, 98, 184)':'blue','#853bbe':'purple','rgb(133, 59, 190)':'purple','#a85b00':'ochre','rgb(168, 91, 0)':'ochre'};
  return ['red','green','blue','purple','ochre'].includes(value)?value:map[String(value||'').toLowerCase()]||'';
@@ -54882,14 +55008,22 @@ function safeTree(source,doc){
      const name=tagNames.get(child.tagName);
      if(!name){visit(child,to);continue;}
      const element=doc.createElement(name);
+     const align=child.style.textAlign||child.getAttribute('align');
+     if(['left','center','right','justify'].includes(align))element.style.textAlign=align;
+     if(['1','1.15','1.5','2'].includes(child.style.lineHeight))element.style.lineHeight=child.style.lineHeight;
      if(name==='span'){
        const colour=hc323TextColour(child.dataset.hc323Colour||child.style.color||child.getAttribute('color'));
        if(colour)element.dataset.hc323Colour=colour;
        const size=child.getAttribute('size');
-       const font=/^(12|14|16|18|24|32)px$/.test(child.style.fontSize)?child.style.fontSize:
+       const font=/^(?:[89]|[1-8]\d|9[0-6])px$/.test(child.style.fontSize)?child.style.fontSize:
          ({2:'12px',3:'14px',4:'18px',5:'24px',6:'32px'})[size];
        if(font)element.style.fontSize=font;
-       else if(!colour){visit(child,to);continue;}
+       const face=(child.getAttribute('face')||child.style.fontFamily).replace(/["']/g,'');
+       if(Object.values(window.hc333FontLabels).includes(face)||face==='system-ui')element.style.fontFamily=face;
+       if(['rgb(255, 238, 133)','rgb(165, 244, 202)','rgb(180, 225, 255)','rgb(255, 203, 211)','rgb(227, 205, 255)'].includes(child.style.backgroundColor)){
+         element.style.backgroundColor=child.style.backgroundColor;element.style.color='#152333';
+       }
+       if(!element.attributes.length){visit(child,to);continue;}
      }
      visit(child,element);
      to.append(element);
@@ -54947,7 +55081,7 @@ function plain(value){
  const el=document.createElement('div');
  el.append(fragment(String(value)));
  for(const br of el.querySelectorAll('br'))br.replaceWith('\n');
- for(const block of el.querySelectorAll('div,li,p'))block.append('\n');
+ for(const block of el.querySelectorAll('div,li,p,h1,h2,h3,blockquote'))block.append('\n');
  return el.textContent.trimEnd();
 }
 function print(html){
@@ -54968,15 +55102,7 @@ function mount(textarea){
  const updateVisibility=()=>{wrapper.hidden=textarea.hidden||textarea.style.display==='none';};
  updateVisibility();
  wrapper.innerHTML='<div class="hc320RichTools" role="group" aria-label="Formato del texto">'+
- '<button type="button" data-command="bold" title="Negrita" aria-label="Negrita"><b>B</b></button>'+
- '<button type="button" data-command="italic" title="Cursiva" aria-label="Cursiva"><i>I</i></button>'+
- '<button type="button" data-command="underline" title="Subrayado" aria-label="Subrayado"><u>U</u></button>'+
- '<button type="button" data-command="strikeThrough" title="Tachado" aria-label="Tachado"><s>T</s></button>'+
- '<select aria-label="Tamaño del texto" title="Tamaño del texto"><option value="">Tamaño</option><option value="2">12</option><option value="3">14</option><option value="4">18</option><option value="5">24</option><option value="6">32</option></select>'+
- '<select data-hc323-colours aria-label="Color del texto" title="Color del texto"><option value="">Color</option><option value="#d63333">Rojo</option><option value="#168040">Verde</option><option value="#1762b8">Azul</option><option value="#853bbe">Violeta</option><option value="#a85b00">Ocre</option></select>'+
- '<button type="button" data-command="insertOrderedList" title="Lista numerada" aria-label="Lista numerada">1. ≡</button>'+
- '<button type="button" data-command="insertUnorderedList" title="Lista con viñetas" aria-label="Lista con viñetas">• ≡</button>'+
- '<button type="button" data-command="removeFormat" title="Quitar formato" aria-label="Quitar formato">Tx</button></div>'+
+ '</div>'+
  '<div class="hc320RichInput" contenteditable="true" role="textbox" aria-multiline="true"></div>';
  const editor=wrapper.lastElementChild, tools=wrapper.firstElementChild;
  const label=textarea.getAttribute('aria-label')||textarea.labels?.[0]?.textContent||textarea.previousElementSibling?.matches('label')&&textarea.previousElementSibling.textContent||textarea.placeholder||'Texto libre';
@@ -54997,9 +55123,10 @@ function mount(textarea){
  });
  textarea.hc320Editor={wrapper,editor,render,updateVisibility};
  function sync(){
+   for(const f of editor.querySelectorAll('font[size="7"]')){f.removeAttribute('size');f.style.fontSize=chosenSize+'px';}
    let value=editor.innerText;
    const limit=textarea.maxLength>0?textarea.maxLength:textarea.closest('#hc297Workspace')?12000:Infinity;
-   const formatted=editor.querySelector('b,strong,i,em,u,s,strike,ol,ul,font,span[style],span[data-hc323-colour]');
+   const formatted=editor.querySelector('b,strong,i,em,u,s,strike,ol,ul,font,[style],span[data-hc323-colour],h1,h2,h3,blockquote,sup,sub,[align]');
    if(formatted&&value.trim()){
      const holder=document.createElement('div');
      holder.append(safeTree(editor,document));
@@ -55014,35 +55141,156 @@ function mount(textarea){
    const current=document.getSelection();
    if(current.rangeCount&&editor.contains(current.anchorNode)&&editor.contains(current.focusNode))selection=current.getRangeAt(0).cloneRange();
  };
- const command=(key,value=null)=>{
-   if(textarea.disabled||textarea.readOnly)return;
+ let chosenSize=14, sheet=null, moving=false, menu=null;
+ const expand=document.createElement('button');
+ expand.type='button';expand.className='hc333Expand';
+ expand.title='Ampliar editor';expand.setAttribute('aria-label',expand.title);
+ expand.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"><path d="M14 4h6v6m0-6-7 7m-3 9H4v-6m0 6 7-7"/></svg>';
+ wrapper.append(expand);
+ function focusRange(){
    const saved=selection;
    editor.focus({preventScroll:true});
    if(saved&&editor.contains(saved.commonAncestorContainer)){
      const current=document.getSelection();
      current.removeAllRanges();current.addRange(saved);
    }
-   if(key==='removeFormat'){const selected=document.getSelection();if(selected&&!selected.isCollapsed)document.execCommand('insertText',false,selected.toString());else document.execCommand(key,false,value);editor.normalize();}
-   else document.execCommand(key,false,value);
-   remember();sync();
+ }
+ function hideMenu(){menu?.remove();menu=null;tools.querySelector('[aria-expanded=true]')?.setAttribute('aria-expanded','false');}
+ function command(key,value=null){
+   if(textarea.disabled||textarea.readOnly)return;
+   hideMenu();focusRange();
+   if(key==='size'){
+     chosenSize=Math.max(8,Math.min(96,Math.round(+value)||14));
+     document.execCommand('fontSize',false,'7');
+   }else if(key==='spacing'){
+     const sel=getSelection(),line='div,p,li,h1,h2,h3,blockquote';
+     if(!sel.anchorNode?.parentElement?.closest('.hc320RichInput :is('+line+')'))document.execCommand('formatBlock',false,'div');
+     for(const el of editor.querySelectorAll(line))if(sel.containsNode(el,true))el.style.lineHeight=value;
+   }else if(key==='removeFormat'){
+     document.execCommand('removeFormat');document.execCommand('formatBlock',false,'div');
+     for(const el of editor.querySelectorAll('div,li'))if(getSelection().containsNode(el,true)){el.style.lineHeight='';el.style.textAlign='';el.removeAttribute('align');}
+   }else document.execCommand(key,false,value);
+   remember();sync();status();
+ }
+ function status(){
+   const input=tools.querySelector('input');if(!input)return;
+   const el=selection?.startContainer;
+   const at=el&&editor.contains(el)?(el.nodeType===1?el:el.parentElement):editor;
+   if(document.activeElement!==input)input.value=parseInt(getComputedStyle(at).fontSize)||14;
+   for(const b of tools.querySelectorAll('[aria-pressed]')){
+     const on=String(document.queryCommandState(b.dataset.command));
+     if(on!==b.getAttribute('aria-pressed'))b.setAttribute('aria-pressed',on);
+   }
+   const font=getComputedStyle(at).fontFamily.split(',')[0].replace(/["']/g,'');
+   const name=tools.querySelector('[data-list=fontName]');
+   const text=font==='system-ui'?'Sistema':font;
+   if(name.textContent!==text)name.textContent=text;
+ }
+ function button(command,title,content,list=false){
+   const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);
+   b.innerHTML=content;b.dataset[list?'list':'command']=command;
+   if(list){b.setAttribute('aria-expanded','false');b.setAttribute('aria-haspopup','true');}
+   else if(/^(bold|italic|underline|strikeThrough|subscript|superscript|justify.+|insert.+List)$/.test(command))b.setAttribute('aria-pressed','false');
+   return b;
+ }
+ const lists={
+   formatBlock:[['div','Texto normal'],['h1','Título'],['h2','Subtítulo'],['h3','Encabezado'],['blockquote','Cita']],
+   foreColor:[['inherit','Automático'],['#d63333','Rojo'],['#168040','Verde'],['#1762b8','Azul'],['#853bbe','Violeta'],['#a85b00','Ocre']],
+   hiliteColor:[['transparent','Sin resaltado'],['#ffee85','Amarillo'],['#a5f4ca','Verde'],['#b4e1ff','Celeste'],['#ffcbd3','Rosa'],['#e3cdff','Lila']],
+   spacing:['1','1.15','1.5','2'].map(v=>[v,v.replace('.',',')]),
+   size:[8,10,11,12,14,16,18,20,22,24,28,32,36,48,64,72,96].map(v=>[v,String(v)])
  };
- for(const event of ['keyup','pointerup','focusout'])editor.addEventListener(event,remember);
- editor.addEventListener('input',()=>{remember();sync();});
+ function palette(b){
+   const open=b.getAttribute('aria-expanded')==='true';hideMenu();
+   if(open){focusRange();return;}
+   const key=b.dataset.list;
+   const colors=key.endsWith('Color');
+   const options=key==='fontName'?Object.entries(window.hc333FontLabels).slice(1).map(([id,name])=>[id==='system'?'system-ui':name,name]):lists[key];
+   menu=document.createElement('div');menu.className='hc333Palette'+(colors?' swatches':'');
+   if('showPopover' in menu)menu.popover='manual';
+   for(const [value,title] of options){
+     const choice=button(key,title,'');choice.textContent=title;choice.dataset.value=value;
+     if(key==='fontName')choice.style.setProperty('font-family',value,'important');
+     if(colors&&value.startsWith('#')){choice.textContent='';choice.style.setProperty('--ink',value);}
+     menu.append(choice);
+   }
+   tools.append(menu);menu.showPopover?.();b.setAttribute('aria-expanded','true');
+   const r=b.getBoundingClientRect(),up=r.bottom+245>innerHeight&&r.top>innerHeight/2;
+   Object.assign(menu.style,{left:Math.max(5,Math.min(innerWidth-menu.offsetWidth-6,r.left))+'px',
+      maxHeight:Math.min(285,(up?r.top:innerHeight-r.bottom)-9)+'px',top:up?'auto':r.bottom+4+'px',bottom:up?innerHeight-r.top+4+'px':'auto'});
+ }
+ function build(){
+   if(tools.childElementCount)return;
+   const group=(...args)=>{const g=document.createElement('div');g.className='hc333Group';for(const a of args)g.append(Array.isArray(a)?button(...a):a);tools.append(g);};
+   group(['undo','Deshacer','↶'],['redo','Rehacer','↷']);
+   group(['formatBlock','Estilo de párrafo','Aa',true],['fontName','Fuente','Sistema',true]);
+   const input=document.createElement('input');input.type='text';input.inputMode='numeric';input.maxLength=2;input.value=14;input.setAttribute('aria-label','Tamaño en píxeles');input.title='Tamaño en píxeles (8 a 96)';
+   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();command('size',input.value);}};
+   input.onchange=()=>{if(wrapper.contains(document.activeElement)||document.activeElement===document.body)command('size',input.value);};
+   group(['minus','Disminuir tamaño','−'],input,['size','Tamaños','⌄',true],['plus','Aumentar tamaño','+']);
+   group(['bold','Negrita','<b>N</b>'],['italic','Cursiva','<i>K</i>'],['underline','Subrayado','<u>S</u>'],['strikeThrough','Tachado','<s>T</s>']);
+   group(['foreColor','Color del texto','<b style="border-bottom:3px solid #328bdd">A</b>',true],['hiliteColor','Resaltador','<b style="border-bottom:3px solid #e7bb00">✎</b>',true],['subscript','Subíndice','x₂'],['superscript','Superíndice','x²']);
+   const align=['Left','Center','Right','Full'].map((side,i)=>['justify'+side,['Izquierda','Centrar','Derecha','Justificar'][i],
+     '<svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.9"><path d="M2 4h16M2 12h16M'+[2,5,8,2][i]+' 8h'+(i===3?16:10)+'M'+[2,5,8,2][i]+' 16h'+(i===3?16:10)+'"/></svg>']);
+   group(...align,['spacing','Interlineado','↕≡',true]);
+   group(['insertUnorderedList','Viñetas','•≡'],['insertOrderedList','Numeración','1≡'],['outdent','Reducir sangría','‹≡'],['indent','Aumentar sangría','›≡'],['removeFormat','Quitar formato','Tₓ']);
+ }
+ for(const event of ['keyup','pointerup','focusout'])editor.addEventListener(event,()=>{if(!moving){remember();status();}});
+ editor.addEventListener('input',()=>{remember();sync();status();});
  editor.addEventListener('paste',event=>{
    if(!event.clipboardData)return;
    event.preventDefault();document.execCommand('insertText',false,event.clipboardData.getData('text/plain'));
  });
  editor.addEventListener('drop',event=>event.preventDefault());
- editor.addEventListener('blur',()=>textarea.dispatchEvent(new Event('change',{bubbles:true})));
- tools.addEventListener('pointerdown',event=>{remember();if(event.target.closest('button'))event.preventDefault();});
+ wrapper.addEventListener('focusin',()=>{if(!moving){build();wrapper.classList.add('editing333');status();}});
+ wrapper.addEventListener('focusout',()=>queueMicrotask(()=>{
+   if(moving||sheet||wrapper.contains(document.activeElement))return;
+   hideMenu();wrapper.classList.remove('editing333');textarea.dispatchEvent(new Event('change',{bubbles:true}));
+ }));
+ editor.addEventListener('pointerdown',hideMenu);
+ wrapper.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu){e.stopPropagation();e.preventDefault();hideMenu();focusRange();}});
+ wrapper.addEventListener('pointerdown',event=>{if(event.target.closest('button')){remember();event.preventDefault();}});
  tools.addEventListener('click',event=>{
-   const button=event.target.closest('[data-command]');
-   if(button)command(button.dataset.command);
+   const b=event.target.closest('button');if(!b)return;
+   event.preventDefault();event.stopPropagation();
+   if(b.dataset.list)return palette(b);
+   const key=b.dataset.command;
+   if(key==='plus'||key==='minus')command('size',Number(tools.querySelector('input').value)+(key==='plus'?1:-1));
+   else command(key,b.dataset.value);
  });
- const size=tools.querySelector('select');
- const colours=tools.querySelector('[data-hc323-colours]');
- colours.onchange=()=>{if(colours.value)command('foreColor',colours.value);colours.value='';};
- size.onchange=()=>{if(size.value)command('fontSize',size.value);size.value='';};
+ expand.onclick=e=>{
+   e.preventDefault();e.stopPropagation();if(sheet)return;
+   remember();hideMenu();moving=true;
+   function bookmark(){
+     const parts=selection&&[selection.startContainer,selection.startOffset,selection.endContainer,selection.endOffset];
+     return ()=>{
+       if(parts&&editor.contains(parts[0])&&editor.contains(parts[2])){
+         const r=document.createRange();r.setStart(parts[0],parts[1]);r.setEnd(parts[2],parts[3]);selection=r;
+       }
+     };
+   }
+   const restore=bookmark();
+   const region=textarea.closest('#medPanel,#hcSettingsContent,#hc289PortalMain,#hc297Workspace main,.modalBody,.modalContent,main')||textarea.closest('.card');
+   const d=sheet=document.createElement('dialog');d.className='hc333Sheet';
+   d.innerHTML='<div class="hc333Top"><strong></strong><button type="button" class="hc311Close" title="Volver al campo" aria-label="Volver al campo">×</button></div>';
+   d.querySelector('strong').textContent=editor.getAttribute('aria-label').trim().slice(0,90);
+   const anchor=document.createElement('div');anchor.style.height=wrapper.offsetHeight+'px';wrapper.before(anchor);
+   function place(){
+     const r=region?.getBoundingClientRect(),left=r&&r.width>540?Math.max(0,r.left):0;
+     const top=r&&r.top>=0&&r.top<innerHeight*.45?r.top:Math.min(document.querySelector('header')?.getBoundingClientRect().bottom||0,innerHeight*.16);
+     Object.assign(d.style,{left:left+'px',top:Math.max(0,top)+'px',width:(r&&r.width>540?Math.min(innerWidth-left,r.width):innerWidth)+'px',height:(innerHeight-Math.max(0,top))+'px'});
+   }
+   const guard=new MutationObserver(()=>{if(!textarea.isConnected||textarea.hidden||!textarea.getClientRects().length)d.close();});
+   d.onclose=()=>{
+     const resume=bookmark();moving=true;hideMenu();guard.disconnect();window.removeEventListener('resize',place);
+     if(anchor.isConnected)anchor.replaceWith(wrapper);
+     d.remove();sheet=null;resume();moving=false;
+     if(textarea.isConnected&&textarea.getClientRects().length)focusRange();
+   };
+   d.querySelector('button').onclick=()=>d.close();
+   document.body.append(d);place();d.append(wrapper);d.showModal();restore();moving=false;build();focusRange();status();
+   guard.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','style']});window.addEventListener('resize',place);
+ };
  textarea.insertAdjacentElement('afterend',wrapper);
  textarea.classList.add('hc320RichSource');
  render();
@@ -55111,9 +55359,23 @@ function urlFor(ref,side){
  if(!canRead()||!validRef(ref))return Promise.reject(Error('El DNI no está disponible.'));
  const key=ref.id+':'+side,previous=frontCache.get(key);
  if(previous&&previous.until>Date.now())return previous.value;
- const value=request('readIntakeDni',{id:ref.id,side}).then(result=>{
+ const value=request('readIntakeDni',{id:ref.id,side,upright:ref.upright?.[side]===true}).then(async result=>{
    if(scope!==identityScope())throw Error('Cambió la sesión.');
    if(!/^https:\/\//.test(result.url))throw Error('La imagen no está disponible.');
+   if(result.upright===false&&['admin','administrativo'].includes(session.role)){
+     try{
+       const bytes=await fetch(result.url,{cache:'no-store'}).then(r=>r.blob());
+       const orientation=await window.hc333Orientation(bytes);
+       if(orientation.certain&&identityScope()===scope){
+         await request('saveIntakeRotation',{id:ref.id,side,turns:orientation.turns});
+         if(orientation.turns&&scope===identityScope()){
+           const corrected=await request('readIntakeDni',{id:ref.id,side});
+           if(corrected.upright&&scope===identityScope())return corrected.url;
+         }
+       }
+     }catch{/* The original signed image remains available. */}
+   }
+   if(scope!==identityScope())throw Error('Cambió la sesión.');
    return result.url;
  }).catch(error=>{frontCache.delete(key);throw error;});
  if(frontCache.size>32)frontCache.delete(frontCache.keys().next().value);
@@ -55175,7 +55437,7 @@ function showPhotos(front,back){
  return dialog;
 }
 function openDni(ref,photo){
- showPhotos(()=>photo||urlFor(ref,'front'),ref.back?()=>urlFor(ref,'back'):null);
+ showPhotos(()=>photo||urlFor(ref,'front'),(ref.hasBack||ref.back)?()=>urlFor(ref,'back'):null);
 }
 function paintIntake(){
  const thumb=q('#hc320IntakeThumb');
@@ -55236,13 +55498,16 @@ function scanner(){
    }
    apply.disabled=ocr.disabled=!working.front||busy.size>0;
  }
- async function select(side,file,turns=0){
+ async function select(side,file,turns){
    if(!file||busy.has(side))return;
    busy.add(side);update();status.textContent='Preparando foto…';
    try{
-     const photo=await prepare(file,turns);
+     if(file.size>15*1024*1024)throw Error('Elegí una foto de hasta 15 MB.');
+     const orientation=turns===undefined?await window.hc333Orientation(file):{turns,certain:true};
+     const photo=await prepare(file,orientation.turns);
+     photo.upright=orientation.certain;
      if(!current())return;
-     working[side]=photo;status.textContent='';
+     working[side]=photo;status.textContent=photo.upright?'':'Revisá la orientación. Si hace falta, usá Girar.';
    }catch(error){status.textContent=error.message;}
    finally{busy.delete(side);update();}
  }
@@ -55312,7 +55577,7 @@ async function submit(save){
  submitting=true;button.disabled=true;
  status.textContent='Guardando las fotos del DNI…';
  try{
-   const result=await request('saveIntakeDni',{front:draft.front.data,back:draft.back?.data});
+   const result=await request('saveIntakeDni',{front:draft.front.data,back:draft.back?.data,upright:{front:draft.front.upright,back:draft.back?.upright}});
    if(scope!==identityScope()||stage!==draft)return;
    if(!validRef(result.document))throw Error('No se confirmó el guardado del DNI.');
    draft.ref=result.document;
@@ -55517,7 +55782,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v332';document.title='Hospitalito · Historia Clínica Digital · v332';
+window.HC_DEMO_VERSION='v333';document.title='Hospitalito · Historia Clínica Digital · v333';
 })();
 
 </script>
@@ -55791,7 +56056,7 @@ document.addEventListener('click',event=>{
 function regulateIconButtons(root){
  const buttons=root.matches?.('button')?[root]:root.querySelectorAll?.('button')||[];
  for(const button of buttons){
-   if(button.dataset.hc323Icon||button.closest('.hc320RichTools,#hcSettingsSidebar,.hcSettingsNav')||button.querySelector('input,select,button'))continue;
+   if(button.dataset.hc323Icon||button.closest('.hc320Rich,#hcSettingsSidebar,.hcSettingsNav,#hc289Portal,#hc289AccountMenu,.hc333Sheet')||button.matches('[data-hc320-icon],.hc306RxEdit,[data-hc310-book]')||button.querySelector('input,select,button'))continue;
    const action=button.dataset.prAction;
    const icon={pause:'pause',resume:'play','edit-scheduled':'edit','suspend-scheduled':'stop','view-prescription-details':'detail','dose-observation':'observation','intermittent-infusion-observation':'observation'}[action];
    const text=button.textContent.trim();
@@ -56373,7 +56638,7 @@ async function previewStudy(id,institutionId){
 }
 function studyForm(pid,onSaved){
   const captured=scope();
-  const fields='<form class="hc324StudyForm"><label>Nombre del estudio<input name="title" list="hc324StudySuggestions" maxlength="160" placeholder="Ej.: Ergometría" required></label><datalist id="hc324StudySuggestions">'+supportedStudies.map(title=>'<option value="'+esc(title)+'"></option>').join('')+'</datalist><label>Informe<textarea name="report" data-hc320-plain rows="4" maxlength="15000"></textarea></label><label>Archivo · PDF o imagen, hasta 5 MB<input name="attachment" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label><label class="hc324Check"><input name="published" type="checkbox">Publicar en Mis estudios del paciente vinculado</label><div class="hc324Actions"><button class="btn primary" type="submit">Guardar informe</button><span role="status"></span></div></form>';
+  const fields='<form class="hc324StudyForm"><label>Nombre del estudio<input name="title" list="hc324StudySuggestions" maxlength="160" placeholder="Ej.: Ergometría" required></label><datalist id="hc324StudySuggestions">'+supportedStudies.map(title=>'<option value="'+esc(title)+'"></option>').join('')+'</datalist><label>Informe<textarea name="report" rows="4" maxlength="15000"></textarea></label><label>Archivo · PDF o imagen, hasta 5 MB<input name="attachment" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label><label class="hc324Check"><input name="published" type="checkbox">Publicar en Mis estudios del paciente vinculado</label><div class="hc324Actions"><button class="btn primary" type="submit">Guardar informe</button><span role="status"></span></div></form>';
   const d=dialog('Cargar informe de estudio',fields,'hc324StudyDialog'),form=q('form',d),status=q('[role=status]',form),submit=q('[type=submit]',form);
   const requestId=crypto.randomUUID();
   form.onsubmit=async event=>{
@@ -56700,12 +56965,12 @@ body #medCenso .censoItem.active:is(.hcNursePatientAlert,.hcImagePatientAlert){a
   body #medPanel .medModuleTabs .tab:is(.hcNurseTabAlert,.hcImageTabAlert){animation:none!important}
 }
 
-body #hc289Portal > #hcPatientSections.hc310SideNav {
+body #hc289Portal > header > #hcPatientSections.hc310SideNav {
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none;gap:7px;
   width:min(100%,720px);box-sizing:border-box;margin-inline:auto;padding:7px 12px;
 }
-body #hc289Portal > #hcPatientSections.hc310SideNav > button,
-body #hc289Portal > #hcPatientSections.hc310SideNav > button:is(:hover,:focus-visible):not(:disabled) {
+body #hc289Portal > header > #hcPatientSections.hc310SideNav > button,
+body #hc289Portal > header > #hcPatientSections.hc310SideNav > button:is(:hover,:focus-visible):not(:disabled) {
   min-height:42px;padding:6px 4px;line-height:1.2;font-size:clamp(.80rem,2.8vw,.96rem);
   font-weight:750;white-space:normal;overflow-wrap:anywhere;
   color:var(--hc-portal-link-text,#fff)!important;background:var(--hc-portal-link-bg)!important;
@@ -56715,11 +56980,11 @@ body #hc289Portal > #hcPatientSections.hc310SideNav > button:is(:hover,:focus-vi
 #hc289Portal [data-portal-section=studies] {--hc-portal-link-bg:#14594c;--hc-portal-link-edge:#65cdb3}
 #hc289Portal [data-portal-section=alerts] {--hc-portal-link-bg:#62410a;--hc-portal-link-edge:#d9aa54}
 #hc289Portal [data-portal-section=prescriptions] {--hc-portal-link-bg:#50366e;--hc-portal-link-edge:#ad97d1}
-body #hc289Portal > #hcPatientSections.hc310SideNav > button:is(:hover,:focus-visible,[aria-current=page]) {
+body #hc289Portal > header > #hcPatientSections.hc310SideNav > button:is(:hover,:focus-visible,[aria-current=page]) {
   filter:brightness(1.15);box-shadow:inset 0 0 0 1px currentColor!important;
 }
-body #hc289Portal > #hcPatientSections.hc310SideNav > button:focus-visible {outline:2px solid var(--hc310-focus);outline-offset:2px}
-body #hc289Portal > #hcPatientSections.hc310SideNav > button.hc310NewAlerts {--hc-portal-link-bg:#ffda94;--hc-portal-link-text:#482600;--hc-portal-link-edge:#9f650e}
+body #hc289Portal > header > #hcPatientSections.hc310SideNav > button:focus-visible {outline:2px solid var(--hc310-focus);outline-offset:2px}
+body #hc289Portal > header > #hcPatientSections.hc310SideNav > button.hc310NewAlerts {--hc-portal-link-bg:#ffda94;--hc-portal-link-text:#482600;--hc-portal-link-edge:#9f650e}
 
 :is(body[data-hc289-mode=light],body[data-hc-theme=light]:not([data-hc289-mode])) #hcMedCensusSidebar {
   background:#f6f9fc!important;color:#203449!important;border-color:#a4b5c7!important;
@@ -56745,14 +57010,14 @@ body #hc289Portal > #hcPatientSections.hc310SideNav > button.hc310NewAlerts {--h
   body.hcMobile #hcMedCensusSidebar .hcMobileCensoClose {width:36px;height:36px;min-height:36px}
   body.hcMobile #hcMedCensusSidebar #medCenso .censoItem[data-bed-id] {flex-basis:31px;min-height:31px;font-size:13px}
   body.hcMobile #hcMedCensusSidebar :is(#medAreaFilter,#hc270PatientQuery) {font-size:16px!important}
-  body #hc289Portal > #hcPatientSections.hc310SideNav {padding:6px 8px;gap:5px}
-  body #hc289Portal > #hcPatientSections.hc310SideNav > button {min-height:44px}
+  body #hc289Portal > header > #hcPatientSections.hc310SideNav {padding:6px 8px;gap:5px}
+  body #hc289Portal > header > #hcPatientSections.hc310SideNav > button {min-height:44px}
   body #hc289Portal #hc289PortalMain {min-width:0;overscroll-behavior-y:contain}
   body #hc289Portal #hc289Registry {max-width:none}
   body #hc289Portal > header .hc289PortalWho {min-width:0;max-width:36vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 @media(max-width:380px) {
-  body #hc289Portal > #hcPatientSections.hc310SideNav {grid-template-columns:repeat(2,minmax(0,1fr))}
+  body #hc289Portal > header > #hcPatientSections.hc310SideNav {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-height:550px) {
   body.hcMobile #appMed #hcMedCensusSidebar {padding:4px 8px!important}
@@ -56848,5 +57113,112 @@ body .guardiaTriageBadge :is(span,small) {color:var(--hc-triage-text,var(--hc-th
 :is(.guardiaTriageOption,.guardiaTriageBadge).triage-azul {--hc-triage-bg:#2145a0;--hc-triage-text:#fff}
 </style>
 
+<style id="hc-v333-ui">
+body .hc311Font details[open] fieldset{position:fixed;z-index:2147483646;min-width:0;width:min(276px,calc(100vw - 16px));overflow:auto;overscroll-behavior:contain;margin:0;box-sizing:border-box;box-shadow:0 10px 36px #0004}
+body .hc311Font details summary{min-width:175px}
+body .hc311Font details label{border-radius:5px;font-size:15px!important}
+body .hc311Font details label:has(:checked){background:var(--hc-theme-accent-soft)!important}
+body #medPanel #medIngreso .chipRow .chip:has(input:checked),body #medPanel .ambSection .chip:has(input:checked){
+ background:color-mix(in srgb,var(--hc-theme-accent) 18%,var(--hc-theme-surface))!important;color:var(--hc-theme-text)!important;
+ border-color:var(--hc-theme-accent)!important;box-shadow:inset 0 0 0 1px var(--hc-theme-accent);font-weight:750!important
+}
+#medIngreso .chipRow .chip input{accent-color:var(--hc-theme-accent)}
+#medInv{container-type:inline-size}
+body #medPanel #medInv .hc333Inv{display:grid!important;gap:7px;grid-template-columns:minmax(124px,1fr) minmax(110px,1.35fr) minmax(188px,.9fr) auto;align-items:end}
+body #medPanel #medInv .hc333Inv>div:first-child{grid-column:1/-1;margin:0!important}
+body #medPanel #medInv .hc333Inv>.row{display:contents!important}
+body #medPanel #medInv .hc333Inv .field{min-width:0!important;width:100%!important;margin:0!important}
+#medInv .hc333Inv :is(input,select){min-width:0!important;max-width:100%!important;width:100%!important;box-sizing:border-box}
+#medInv .hc333Inv #invOtherWrap{grid-row:3;grid-column:1/-1}
+body #medInv #btnAddInv{min-height:30px!important;padding:5px 10px!important;font-size:12px!important}
+@container(max-width:610px){body #medPanel #medInv .hc333Inv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #medInv .hc333Inv #invOtherWrap{grid-row:4}
+ body #medInv #btnAddInv{width:100%}}
+@container(max-width:410px){body #medPanel #medInv .hc333Inv{grid-template-columns:1fr}
+ #medInv .hc333Inv #invOtherWrap{grid-row:3}}
+body[data-hc-theme] :is(#medPanel,#appAdmin,#hcSettingsModal,#hc289Portal,#hc297Workspace,#labModal,#hc289Dialog,body) button.hc333Back,
+body button.hc333Back.hc311Close{background:transparent!important;box-shadow:none!important;border:none!important;color:var(--hc-theme-text)!important;width:38px!important;min-width:38px!important;min-height:36px!important;padding:0!important}
+body button.hc333Back.hc311Close svg{width:24px!important;height:24px!important}
+body button.hc333Back:hover svg{color:var(--hc-theme-accent)}
+body #hc289Portal > header:first-child{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(515px,55%) minmax(0,1fr) 40px;gap:8px;min-height:62px;padding:6px 16px;box-sizing:border-box;flex:none;position:relative;z-index:11}
+body #hc289Portal > header > #hcPatientSections.hc310SideNav{width:100%;padding:0;justify-self:center;position:relative;left:24px}
+body #hc289Portal > header .hc289PortalWho{min-width:0;max-width:calc(100% - 23px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body #hc289Portal .hc310Layout{flex:1 1 0;min-height:0;overflow:hidden;margin:0!important;padding:0!important}
+body #hc289Portal #hc289Registry{top:0!important;margin:0!important;height:100%!important;max-height:100%;padding:0!important}
+body #hc289Portal #hc289Registry .hc289RegistryScroll{padding:8px 13px;min-height:0;flex:1;overflow:auto}
+body #hc289Portal #hc289Registry .hc310SideFooter{position:static;flex:none;padding:9px 12px}
+body #hc289Portal #hc289Registry [data-hc310-book]{width:100%!important;min-height:42px;white-space:nowrap}
+@media(max-width:980px){
+ body #hc289Portal > header:first-child{grid-template-columns:auto minmax(0,1fr) 40px;gap:5px 8px;padding:5px 9px 8px}
+ body #hc289Portal > header > #hcPatientSections.hc310SideNav{grid-column:1/-1;grid-row:2;left:0;max-width:720px;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ body #hc289Portal > header .hc289PortalWho{max-width:100%;justify-self:end}
+ body #hc289Portal > header > #hcPatientSections.hc310SideNav button{font-size:clamp(11px,3vw,14px);padding:3px 2px;min-height:39px}
+}
+@media(max-width:355px){body #hc289Portal > header > #hcPatientSections.hc310SideNav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body[data-hc-theme] :is(#medPanel #medLab,#labModal #labModalContent,#labModalBar){
+ --lab-ok:#81edab;--lab-hi:#ffb5b5;--lab-info:#9cd5ff;color:var(--hc-theme-text)!important;
+}
+body[data-hc289-mode=light] :is(#medPanel #medLab,#labModal #labModalContent){--lab-ok:#116333;--lab-hi:#a51f2c;--lab-info:#104e92}
+body[data-hc-theme] :is(#medPanel #medLab,#labModal #labModalContent) :is(.labReqBox,.labResBox,.labResultContent,.labHistoryItem,.labResultCard,.labTrendSummaryCard,.labTrendChartWrap,.labTrendChartEmpty,.labResultGroup,.labResultNote,.labBioRequestCard,.labTrendTable td,.labResultRow,.labReportHeader,.labTrendView,.labResultGroupTitle,.labTrendTable th,#hc280LabBridge){
+ background:var(--hc-theme-surface)!important;border-color:var(--hc-theme-line)!important;color:var(--hc-theme-text)!important;-webkit-text-fill-color:currentColor!important
+}
+body[data-hc-theme] :is(#medPanel #medLab,#labModal #labModalContent) :is(.labTrendSummaryCard.current,.labTrendTable tr.current td,.labReportHeader,.labResultGroupTitle,.labTrendTable th,.labAnalyteName:hover){background:var(--hc-theme-accent-soft)!important}
+body[data-hc-theme] :is(#medPanel #medLab,#labModal #labModalContent) :is(.labTrendView,.labReqBox,.labResBox,.labHistoryItem,.labReportHeader,.labResultContent,.labResultGroup,#hc280LabBridge) :is(div,b,span,label,small,strong,td,th,.muted):not(.labResultValue-normal,.labResultValue-abnormal,.labTrendDelta,.labBadge,.labTrendCurrentBadge,.labSectionTitle,.btn,.hc320RichOutput,.hc320RichOutput *),
+body[data-hc-theme] :is(#medPanel #medLab,#labModal #labModalContent) :is(.labTrendTitle,.labTrendHint,.labAnalyteName,.labTrendPatient,.labTrendNoDelta,.labTrendChartEmpty,.labResultNote,.labTrendDelta.same),
+body[data-hc-theme] #labModal #labModalBar #labModalTitle {color:var(--hc-theme-text)!important;-webkit-text-fill-color:currentColor!important}
+body[data-hc-theme] :is(#medPanel #medLab,#labModal #labModalContent) .labTrendChart text{fill:var(--hc-theme-text)!important}
+body[data-hc-theme] #medPanel #medLab .labResultContent .labResultRow .labResultValue.labResultValue-normal{color:var(--lab-ok)!important}
+body[data-hc-theme] #medPanel #medLab :is(.labResultContent,.labTrendView) :is(.labResultRow .labResultValue.labResultValue-abnormal,.labTrendDelta.up){color:var(--lab-hi)!important}
+body[data-hc-theme] #medPanel #medLab .labTrendView .labTrendDelta.down{color:var(--lab-info)!important}
+body .hc320Rich{position:relative;isolation:isolate;text-align:start;font-weight:400}
+body .hc320Rich:not(.editing333) .hc320RichTools{display:none!important}
+body .hc320Rich.editing333 .hc320RichTools{padding:5px!important;gap:3px!important;align-items:center;display:flex;flex-wrap:wrap;background:var(--hc-theme-surface);border-radius:7px 7px 0 0}
+body .hc320Rich .hc333Group{display:inline-flex;align-items:center;gap:1px;border-inline-end:1px solid var(--hc-theme-line);padding-right:3px}
+body .hc320Rich .hc320RichTools .hc333Group :is(button,input),body .hc320Rich .hc320RichTools .hc333Palette button,body .hc320Rich button.hc333Expand{
+ display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box;min-width:30px!important;width:auto!important;min-height:31px!important;height:31px!important;line-height:1.2!important;box-shadow:none!important;border:0!important;border-radius:5px!important;background:transparent!important;padding:3px 5px!important;font:500 15px system-ui,sans-serif!important;color:var(--hc-theme-text)!important;cursor:pointer
+}
+body .hc320Rich .hc320RichTools .hc333Group input{width:36px!important;text-align:center;border:1px solid var(--hc-theme-line)!important;cursor:text}
+body .hc320Rich .hc320RichTools .hc333Group [data-list=fontName]{max-width:134px;display:block!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px!important}
+.hc333Group [data-list]:not([data-list=size])::after{content:'▾';font-size:10px;padding-left:4px}
+body .hc320Rich .hc320RichTools .hc333Group button:is(:hover,[aria-pressed=true],[aria-expanded=true]),body .hc320Rich .hc320RichTools .hc333Palette button:hover{background:var(--hc-theme-accent-soft)!important;box-shadow:inset 0 0 0 1px var(--hc-theme-accent)!important}
+body .hc320Rich .hc333Palette{position:fixed;inset:auto;z-index:2147483647;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;box-shadow:0 6px 24px #0004;margin:0;padding:6px;background:var(--hc-theme-surface);border:1px solid var(--hc-theme-line);border-radius:9px;min-width:88px}
+body .hc320Rich .hc320RichTools .hc333Palette button{flex:none;justify-content:flex-start!important;font-size:14px!important}
+body .hc320Rich .hc333Palette.swatches{display:grid;grid-template-columns:repeat(5,32px)}
+.hc333Palette.swatches button:first-child{grid-column:1/-1}
+.hc333Palette.swatches button:not(:first-child)::before{content:"";width:22px;height:22px;border-radius:50%;background:var(--ink);border:1px solid #8888}
+body .hc320Rich button.hc333Expand{position:absolute;bottom:2px;right:3px;color:var(--hc-theme-text)!important;opacity:.84}
+body .hc320Rich button.hc333Expand:hover{opacity:1;color:var(--hc-theme-accent)!important}
+body .hc320Rich div.hc320RichInput{padding:9px 34px 9px 10px!important;line-height:1.45;box-sizing:border-box}
+body dialog.hc333Sheet{margin:0;inset:auto;border:0;padding:0;max-width:100vw;max-height:100dvh;color:var(--hc-theme-text);background:var(--hc-theme-surface);overflow:hidden;box-sizing:border-box}
+body dialog.hc333Sheet[open]{display:flex;flex-direction:column}
+.hc333Sheet::backdrop{background:#0e192431}
+.hc333Top{display:flex;align-items:center;justify-content:space-between;padding:3px 12px;gap:10px;border-bottom:1px solid var(--hc-theme-line)}
+.hc333Top strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body .hc333Sheet .hc320Rich button.hc333Expand{display:none!important}
+body .hc333Sheet .hc320Rich{background:#dce2ea;flex:1;overflow:auto;border-radius:0;border:none;overscroll-behavior:contain}
+body .hc333Sheet .hc320Rich .hc320RichTools:not([hidden]){display:flex!important;position:sticky;top:0;z-index:1;justify-content:center;border-radius:0}
+body .hc333Sheet .hc320Rich div.hc320RichInput{width:min(794px,96%);min-height:1123px!important;margin:20px auto;padding:clamp(24px,6vw,76px)!important;color:#192b40!important;background:#fff!important;box-shadow:0 2px 10px #17294433;outline:0;font-size:16px}
+body .hc333Sheet .hc320RichInput [data-hc323-colour=red]{color:#ac2020!important}
+body .hc333Sheet .hc320RichInput [data-hc323-colour=blue]{color:#1556a2!important}
+body .hc333Sheet .hc320RichInput [data-hc323-colour=green]{color:#146434!important}
+body .hc333Sheet .hc320RichInput [data-hc323-colour=purple]{color:#672897!important}
+body .hc333Sheet .hc320RichInput [data-hc323-colour=ochre]{color:#784500!important}
+body :is(.hc320RichInput,.hc320RichOutput) span[style*="background-color"]{color:#162337!important;-webkit-text-fill-color:currentColor!important}
+@media(max-width:740px),(max-height:480px){body .hc320Rich.editing333 .hc320RichTools:not([hidden]){flex-wrap:nowrap!important;overflow:auto;justify-content:flex-start!important;scrollbar-width:thin}
+ body .hc333Sheet .hc320Rich div.hc320RichInput{margin:9px auto;padding:18px!important}}
+@media print{body .hc320Rich button.hc333Expand,body .hc320Rich.editing333 .hc320RichTools{display:none!important}}
+body #hc289Portal>.hc310SideFooter{position:static;flex:none;padding:4px 10px max(7px,env(safe-area-inset-bottom))}
+body #hc289Portal>.hc310SideFooter [data-hc310-book]{min-height:40px!important}
+body[data-hc-theme] :is(#medPanel #medLab,#labModal #labModalContent) :is(.labSectionTitle,pre.labPretty,.labResultValue-unknown,.labTrendDelta.same){color:var(--hc-theme-text)!important;-webkit-text-fill-color:currentColor!important;background:var(--hc-theme-surface)!important}
+body[data-hc-theme] :is(#medPanel #medLab,#labModal #labModalContent) :is(.labResultValue-normal,.labResultValue-abnormal,.labTrendDelta){-webkit-text-fill-color:currentColor!important}
+body[data-hc-theme] #labModal #labModalContent .labResultValue-normal{color:var(--lab-ok)!important}
+body[data-hc-theme] #labModal #labModalContent .labResultValue-abnormal{color:var(--lab-hi)!important}
+body[data-hc289-mode=dark] .hc320RichInput:not(.hc333Sheet *) font[color="#d63333"]{color:#ff9c9c}
+body[data-hc289-mode=dark] .hc320RichInput:not(.hc333Sheet *) font[color="#168040"]{color:#79e2a4}
+body[data-hc289-mode=dark] .hc320RichInput:not(.hc333Sheet *) font[color="#1762b8"]{color:#91c8ff}
+body[data-hc289-mode=dark] .hc320RichInput:not(.hc333Sheet *) font[color="#853bbe"]{color:#d9acff}
+body[data-hc289-mode=dark] .hc320RichInput:not(.hc333Sheet *) font[color="#a85b00"]{color:#ffcf81}
+
+</style>
 </body>
 </html>

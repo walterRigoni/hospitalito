@@ -1,0 +1,130 @@
+{
+ "atkinson-hyperlegible": [
+  "5.3.1",
+  "sha512-esxZKkqE3WrZbMCaOnuFD4wJQZAfB53M2q9KRgAKrE1lQl6ZOyLwfK7sl6Jw/ZWwRnCOF65SY4NksVCAhRXA9Q=="
+ ],
+ "bitter": [
+  "5.3.1",
+  "sha512-1W3jWjjZ/fELGhwpdgWOfjqe58svSqs+H8uLsXplknoYbJgEsixlgLgQ0d7kcBnBJtZhEYKoiuzboTs4tcMn8w=="
+ ],
+ "cormorant-garamond": [
+  "5.3.1",
+  "sha512-p4s1hwOL1LRi3yttsa53gytDm1PwcBI7ImJ5K/IRtLOxajZCCaQKLsNPE6VBs4e2YL3WkB6vEMon5ocHqPeO6w=="
+ ],
+ "crimson-pro": [
+  "5.3.1",
+  "sha512-8BWpPLZ05un+zPJFj1x85TBY/3jfdZMOtjNCqItpIjOhQ11i4dT+pzvNm7G7eVA3TqtAxEbsQKxiIWPiqmgvmg=="
+ ],
+ "fira-code": [
+  "5.3.1",
+  "sha512-8wNl/W7XnXCLCK7NP53+Va3MMfiyrynTX9Zqx08U3GRYmVpZgXM5lCFdFM/9cfsHJ/b8tIpSVzKnch502O7cBQ=="
+ ],
+ "fira-sans": [
+  "5.3.1",
+  "sha512-sBUso9lfQLENKKZXRPOesCtp7t/JmiivYGGI0lmK2s4eVneQxD1gkDcu8MoU39ovpJilcfU0VYraKLBMa2MHZA=="
+ ],
+ "ibm-plex-sans": [
+  "5.3.1",
+  "sha512-hoPG0UApEs3Ih291ylTaf0nRsX8XJOC6xixDJrjyycEUtsNaEG7u4d2YSljBtxfeMtyBJYITGZXq2ssa1J4nQA=="
+ ],
+ "inconsolata": [
+  "5.3.1",
+  "sha512-ofXjWY8M8gH/Q4FqekVEECfo3I+ArSNoav/shIynW0G/1UoyxY7qCdC8uCfQeYNoHZrclHLm8vOkwRG6ThDIMg=="
+ ],
+ "inter": [
+  "5.3.2",
+  "sha512-I+pXQo1WKffhFiryhbijhnUhoTYAy5WXaAXrRWe7VzMFEKUyQEnSrbNB3IogsYpw1rD0RUNm5SzrV5CCuBMQ7w=="
+ ],
+ "jetbrains-mono": [
+  "5.3.1",
+  "sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ=="
+ ],
+ "josefin-sans": [
+  "5.3.1",
+  "sha512-wjzZhlR2KVpMXxNiWjF89TpAKiPbz6IRcpJE/7cb9qTb+t8l0dQdLodaLiuTcH5+z/TvqOIHbFIqu5CbuCNXRA=="
+ ],
+ "lato": [
+  "5.3.1",
+  "sha512-3fCexcl0jgsXaKforqhq4OW8R+Fumi0hJMwQGFfbr6yOBWpKhv8HF5DeLnNMB2LKGbTnh8Mv2jvXIXSsEeZHGg=="
+ ],
+ "lexend": [
+  "5.3.1",
+  "sha512-gaHeY5TWiquQA/t7G7fixNChNdzQkUv3/EV9NeqyvvYRMb0b3Bh7SrKFzwDiDV5Ln06a7LlbhMrpNTXo4C/+EA=="
+ ],
+ "libre-baskerville": [
+  "5.3.1",
+  "sha512-U+fZ5mF52rvVFLKxrijvwPV6PBgZ2h5eD1ULvzc16RXnv0d6zX935qkTx0b684VuF04dN/t20WQXGHdr4F4Onw=="
+ ],
+ "lora": [
+  "5.3.1",
+  "sha512-0hXt42iaD/kCVHxBi5Txxc09vHsaAvOAaaFkVNmEYRcrccfdbYyJjBts2A6HjTuD+2MkThQM3O7UVAoIBR3nXg=="
+ ],
+ "manrope": [
+  "5.3.2",
+  "sha512-XoKwTV3pk08nYlKOwqAIbKeqVUvAy5pmnZU2QzV4L7Jg1V9oyhGeXK23/+OeW80BEdmssChwp+uw1Tl2FGtJDQ=="
+ ],
+ "merriweather": [
+  "5.3.1",
+  "sha512-pdgsIA85WYDkEGRhnquVIo6xZ8VC0idOmvprCmy6mb1FTDEdsIxelaXG2jSf+EYrtiAr/Me6/Gz3fUFo6nYeTQ=="
+ ],
+ "montserrat": [
+  "5.3.1",
+  "sha512-VdIu3cnNYsyqT7MNt6IV9vLdSjFnoI+ZoZwSoY6Rs28fWKsd9kZ76JcwE2i9ONC98Tkadvrhjy838WMnGa+NwQ=="
+ ],
+ "mulish": [
+  "5.3.1",
+  "sha512-W8ZrGEzA0bb7WtdX4yG0lP5cWj+6dpmqLwEB0ScQfWrSP8Dbc8tHak0fGWIgNnTnBrMcRckIelhszUKJPvv0gQ=="
+ ],
+ "noto-serif": [
+  "5.3.1",
+  "sha512-jcyHu5i85asa4Vy7wo80f54W1qHqc5fDon2xbxBkM3yRkVn4KEsuTAOXPmRbvTH3D7ZSASl0Hz5d7/I24yVjLA=="
+ ],
+ "nunito": [
+  "5.3.1",
+  "sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA=="
+ ],
+ "open-sans": [
+  "5.3.1",
+  "sha512-wlDkPKQM9qrD98W/7UfeAMv3fBcBX8WZo+EqhFK4ePRCvEAe1LELSz6KJ1UQYa44x9fTXMBOolQZ8lsGx4Q5Rw=="
+ ],
+ "oswald": [
+  "5.3.1",
+  "sha512-O361rZh0GFNCui7R9o8i2meojQS0u5INNqZdSk5hQ0lRRmoz5Ua4Q8qu2Bl2F97R7rz7oupTsQPeUW4rEwFPSw=="
+ ],
+ "playfair-display": [
+  "5.3.1",
+  "sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ=="
+ ],
+ "raleway": [
+  "5.3.1",
+  "sha512-DD+vark8UwlwxrG0J5Ish9v+6JqCfE8WxqM1iVIWrsnV72Bes7TTDc4v/kavZU+KL4xEJnNmA4rVpfCisWSYbw=="
+ ],
+ "roboto": [
+  "5.3.1",
+  "sha512-tkzW42hwQnrcWdr3yjZldgTslD3z9l8z93BE478r/hAWTDKoq4fZR6tgAaGVheYH8j+M/ffa8R8iaDPsau2fyw=="
+ ],
+ "roboto-slab": [
+  "5.3.1",
+  "sha512-yEQaUR4OHZTvOcwYPKzTJpG2ddGg4sYnZ2WvoEAjj0cc5wkdbD+7RuhCRXB881hrT+Kj6zEy8aD6rz+rs1biag=="
+ ],
+ "source-sans-3": [
+  "5.3.2",
+  "sha512-outzgu8IAX3zQ/YI5IxjDQ1Ibg7ksY/2lsqF2IoLWcy7awDHm6SuPVJCoqpLak8RIQbWvzqJqcx0b9tY8PSQKg=="
+ ],
+ "source-serif-4": [
+  "5.3.2",
+  "sha512-HA1ODuOAOy/gNDqPIqzFA9R6d0zmqtpHVBnhZzDBfvWVodYSy57CD0V5hHdduZ+67YV6w10tZqJ2ngrUAwuWKQ=="
+ ],
+ "space-grotesk": [
+  "5.3.1",
+  "sha512-z5zh+8Ik923J2wJy51NxiDVcGEV5PAkYCXKJ4PMle6m6A6p4nIYKdTcN+MWxxRvsQG25/8Cg3FzY7gn0V9Xsnw=="
+ ],
+ "ubuntu": [
+  "5.3.1",
+  "sha512-AZ5H+B8rfUn9to13UsIG5olX+PX4f6kEMXqcHdL37n4cQqui8eL5aFvv/DnpLjJkpmZU4vK90yuUuGkUISlANQ=="
+ ],
+ "work-sans": [
+  "5.3.1",
+  "sha512-2bYoPZx4c6sN6gX3BpvUB/Qf0RCiI0doaTAFgrrifIww1p+mt3rV6HcKG3YF9DN79+BmxDDZ3I9brPfsridelg=="
+ ]
+}

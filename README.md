@@ -1,12 +1,16 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v332**.
+Sistema Digital de Historia Clínica. Versión actual **v333**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v332](Hospitalito_v332.html)
+- [Archivo HTML v333](Hospitalito_v333.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+v333 incorpora un editor de texto que se despliega al escribir y una vista de hoja ampliada. El Portal vuelve a mostrar Nuevo Turno y reúne sus cuatro secciones en el encabezado. Mejora el contraste de Laboratorio, los antecedentes marcados y las acciones de las listas. Configuración incorpora 32 fuentes alojadas en Hospitalito. Las fotos nuevas del DNI se orientan antes de subirlas. Para fotos anteriores se conserva el original y se crea una copia privada orientada cuando la lectura es concluyente.
+
+Para reconstruir las fuentes de esta versión, ejecutá `python tools/fonts333/build.py`. Para comprobar la interfaz con Playwright, ejecutá `node tests/editor-v333.cjs`. El ensayo usa datos simulados y bloquea el tráfico hacia los servicios reales.
 
 v332 señala las novedades con una campana naranja en el censo, el membrete del paciente y los módulos. Pasá el mouse sobre Cuenta para ver el menú compacto y hacé clic para abrir el perfil. En pantallas táctiles, tocá Cuenta para ver el menú y elegí Perfil o volvé a tocar Cuenta.
 

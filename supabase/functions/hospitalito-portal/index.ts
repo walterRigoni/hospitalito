@@ -1,3 +1,4 @@
+import {saveRotation,readRotation} from './dni333.ts';
 import {emailAddress,verifiedEmail} from './email323.ts';
 import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type, apikey','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'};
@@ -62,6 +63,8 @@ async function register(c:any,b:any,req:Request){
  try{
    saved.push(await upload(c,b.document,'identity/'+username+'/front',true));
    saved.push(await upload(c,b.documentBack,'identity/'+username+'/back',true));
+   saved[0].upright=b.document.upright===true;
+   saved[1].upright=b.documentBack.upright===true;
    const salt=crypto.getRandomValues(new Uint8Array(16)),iterations=210000,key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
    const derived=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations},key,256);
    ok(await c.from('hc_auth_users').insert({username,name:legal_name,email:username,verified_email:username,default_role:'cliente',profile:{preferences:{showSyncStatus:false}},password_salt:hex(salt),password_hash:hex(new Uint8Array(derived)),password_iterations:iterations,active:false,legacy_migrated:true}));created=true;
@@ -82,10 +85,13 @@ async function identityDocuments(c:any,username:string){
  const p=ok(await c.from('hc_portal_clients').select('document_path,profile').eq('username',username).single());
  const paths=[{side:'front',path:p.document_path},{side:'back',path:p.profile?.identityDocuments?.back?.path}].filter(f=>f.path);
  const documents=await Promise.all(paths.map(async entry=>{
-   const file=ok(await c.storage.from(BUCKET).download(entry.path));
+   const storage=c.storage.from(BUCKET);
+   const rotated=await readRotation(storage,entry.path);
+   const file=rotated?.file||ok(await storage.download(entry.path));
+   const upright=!!rotated||p.profile?.identityDocuments?.[entry.side]?.upright===true;
    if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw Error('La foto guardada no tiene un formato admitido.');
    const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=16000)binary+=String.fromCharCode(...bytes.slice(i,i+16000));
-   return{side:entry.side,data:'data:'+file.type+';base64,'+btoa(binary)};
+   return{side:entry.side,upright,turns:rotated?.turns||0,data:'data:'+file.type+';base64,'+btoa(binary)};
  }));
  return{ok:true,documents,data:documents.find(f=>f.side==='front')?.data||''};
 }
@@ -235,6 +241,21 @@ Deno.serve(async(req:Request)=>{
  if(action==='directory')return response(await directory(c));
  const inst=text(b.institutionId),a=await actor(c,text(b.token,300),inst);
  if(action==='me')return response(await profile(c,a));
+ if(action==='saveIdentityRotation'){
+   let username=a.username;
+   if(inst){
+     admin(a);await institution(c,inst);
+     const link=ok(await c.from('hc_portal_verifications').select('username').eq('username',text(b.username)).eq('institution_id',inst).maybeSingle());
+     if(!link)throw Error('No hay solicitud de verificación.');
+     username=link.username;
+   }else client(a);
+   const p=ok(await c.from('hc_portal_clients').select('document_path,profile').eq('username',username).single());
+   const path=b.side==='front'?p.document_path:b.side==='back'?p.profile?.identityDocuments?.back?.path:null;
+   if(!path)throw Error('No hay foto disponible.');
+   await saveRotation(c.storage.from(BUCKET),path,b.turns,b.base);
+   await audit(c,a,'rotate_identity',inst,username,{side:b.side,turns:b.turns});
+   return response({ok:true});
+ }
  if(action==='myIdentityDocuments'){client(a);const result=await identityDocuments(c,a.username);await audit(c,a,'view_own_identity','',a.username);return response(result);}
  if(['clinicalStudyList','clinicalStudyFile','clinicalStudySave','clinicalStudyPublish'].includes(action))return await clinicalStudyAction(c,a,inst,action,b);
  if(action==='clientData')return response(await clientData(c,a));
@@ -310,5 +331,3 @@ Deno.serve(async(req:Request)=>{
  throw Error('Acción no disponible.');
  }catch(error){const msg=String((error as any)?.message||error);return response({ok:false,error:msg,code:['USERNAME_TAKEN','INVALID_USERNAME','MISSING_FRONT','MISSING_BACK'].includes((error as any)?.code)?(error as any).code:undefined},/Sesión|sesión|acceso|autorizad/i.test(msg)?403:400);}
 });
-
-
