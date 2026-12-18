@@ -1,0 +1,948 @@
+name: Publish Hospitalito v334
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v334.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and verify Hospitalito v334
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = dd85baf9f0d4ed4d754d04f609bd2ce4c02edb5e
+          git apply --whitespace=error <<'HOSPITALITO_V334_PATCH'
+          diff --git a/README.md b/README.md
+          index 42a62f6..903735e 100644
+          --- a/README.md
+          +++ b/README.md
+          @@ -2,6 +2,6 @@
+           
+          -Sistema Digital de Historia Clínica. Versión actual **v333**.
+          +Sistema Digital de Historia Clínica. Versión actual **v334**.
+           
+           - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
+          -- [Archivo HTML v333](Hospitalito_v333.html)
+          +- [Archivo HTML v334](Hospitalito_v334.html)
+           - [Guía v307](Hospitalito_v307_guia.md)
+          @@ -10,2 +10,8 @@ Sistema Digital de Historia Clínica. Versión actual **v333**.
+           
+          +v334 corrige el guardado de Nutrición, la vista de servicio, la presentación de dietas en celular, las alertas de Enfermería, la impresión y la agenda profesional. Podés mover la ventana de impresión desde la barra superior y centrarla con doble clic. Cada recetario abre la plataforma oficial. Los accesos adicionales se guardan para el profesional en este dispositivo.
+          +
+          +Los resultados clínicos de Laboratorio e Imágenes solo aparecen en Mis Estudios con autorización expresa de quien informó. Si el informe cambia, el autor debe volver a autorizarlo. Los informes clínicos anteriores sin autorización registrada quedan privados. Los informes médicos de la versión 324 publicados explícitamente conservan su estado. En cada informe, «Portal del paciente» permite consultar o retirar la autorización. Los enlaces a visores externos no se comparten.
+          +
+          +Para comprobar esta versión con datos simulados, ejecutá `node tests/clinical-v334.cjs` con Playwright y `node tests/portal-approval-v334.cjs` con Node 24.
+          +
+           v333 incorpora un editor de texto que se despliega al escribir y una vista de hoja ampliada. El Portal vuelve a mostrar Nuevo Turno y reúne sus cuatro secciones en el encabezado. Mejora el contraste de Laboratorio, los antecedentes marcados y las acciones de las listas. Configuración incorpora 32 fuentes alojadas en Hospitalito. Las fotos nuevas del DNI se orientan antes de subirlas. Para fotos anteriores se conserva el original y se crea una copia privada orientada cuando la lectura es concluyente.
+          diff --git a/index.html b/index.html
+          index dd85baf..9874358 100644
+          --- a/index.html
+          +++ b/index.html
+          @@ -5,3 +5,3 @@
+           <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+          -<title>Hospitalito v333 · Historia Clínica Digital</title>
+          +<title>Hospitalito v334 · Historia Clínica Digital</title>
+           
+          @@ -236,3 +236,3 @@
+             }
+          -  #previewModal.show{ display:grid; }
+          +  #previewModal.show{ display:grid;z-index:2147483645!important; }
+             #previewCard{
+          @@ -6413,5 +6413,5 @@ html::-webkit-scrollbar-corner{
+           <div id="previewModal">
+          -  <div id="previewCard">
+          +  <div id="previewCard" role="dialog" aria-modal="true" aria-label="Vista previa de impresión">
+               <div class="bar">
+          -      <div style="font-weight:900;">Vista previa</div>
+          +      <div style="font-weight:900;">Vista previa</div><button id="hc334Print" type="button" class="btn small" title="Imprimir" aria-label="Imprimir">Imprimir</button>
+                 <button class="btn small" id="btnClosePreview" type="button">Cerrar</button>
+          @@ -7051,5 +7051,2 @@ function openPrintHTML(title, bodyHTML){
+                 <div class="page">
+          -        <div class="actions">
+          -          <button class="btn" onclick="window.print()">Imprimir</button>
+          -        </div>
+                   ${bodyHTML}
+          @@ -13104,2 +13101,27 @@ function hcPresIsHydration(item){
+           
+          +function hc334ActiveOrders(cur,day=hcCurrentMedicationPlanDate(),now=Date.now()){
+          +  const pres=cur?.prescripciones||{};
+          +  return hcPrescriptionItemsForPlanDate(pres,day).filter(it=>{
+          +    if(!it||it.active===false||it.archivedAt||it.cancelledAt||it.canceledAt||it.completedAt||it.endedAt||
+          +       it.nutritionStatus&&it.nutritionStatus!=='active'||hcIsDeletedPrescriptionItem(it)||hcIsTerminalPrescriptionItem(it,now))return false;
+          +    if(/^(?:pausad[ao]|paused|inactiv[ao]|inactive|suspended|suspendido|cancelad[ao]|cancelled|canceled|archived|completed|completad[ao]|finished|expired|stopped)$/i.test(it.status||''))return false;
+          +    if(it.id&&Array.isArray(pres.historial)&&pres.historial.some(h=>h?.id===it.id&&(h.deletedAt||h.suspendedAt||h.finishedAt||h.endedAt||h.completedAt)&&
+          +       Date.parse(h.deletedAt||h.suspendedAt||h.finishedAt||h.endedAt||h.completedAt)>=Date.parse(it.updatedAt||it.createdAt||it.startedAt||'1970-01-01')))return false;
+          +    if(hcIsFreeTextPrescriptionItem(it)){
+          +      const req=it.linkedModuleId&&cur.nutritionRequests?.find(r=>r.id===it.linkedModuleId);
+          +      return !req||!(req.deletedAt||req.suspendedAt||req.active===false||['paused','suspended'].includes(req.status));
+          +    }
+          +    const running=hcIntermittentInfusionIsRunning(it);
+          +    const start=Date.parse(hcMedicationFirstDoseAt(it)||'');
+          +    if(!running&&(start>now||Date.parse(hcPrescriptionTreatmentEndAt(it)||'')<=now))return false;
+          +    if(!running&&(hcIsIntermittentInfusionItem(it)||hcIsMedicationOrderItem(it))){
+          +      if(!hcMedicationFrequencyHours(it.regularidad)&&(!it.regularidad||it.regularidad==='dosis_unica')){
+          +        if(it.completedPreparedBags>0||it.administrationRecords?.some(r=>r?.administeredAt||r?.infusionFinishedAt||r?.notAdministered))return false;
+          +        if(Number.isFinite(start)&&hcMedicationOperationalDateKey(start)!==day)return false;
+          +      }
+          +      if(!hcIsIntermittentInfusionItem(it)&&!hcScheduledMedicationHasDisplaySlot(it,day))return false;
+          +    }
+          +    return true;
+          +  });
+          +}
+           function hcPresActiveItems(pid){
+          @@ -13108,3 +13130,3 @@ function hcPresActiveItems(pid){
+             if(!Array.isArray(arr)) return [];
+          -  return arr.filter(x => x && x.active !== false && !x.finishedAt);
+          +  return hc334ActiveOrders(cl[pid]);
+           }
+          @@ -16934,3 +16956,3 @@ function renderLAB(){
+                          <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+          -  <button class="btn small" type="button" onclick="printLabResult('${pid}','${r.id}')">Imprimir resultado</button>
+          +  <button class="btn small" type="button" onclick="printLabResult('${pid}','${r.id}')">Imprimir resultado</button>${window.hc334ShareButton(pid,r,'labResults')}
+           </div>
+          @@ -17117,2 +17139,3 @@ function renderLabGeneralResultsList(){
+           
+          +        ${window.hc334ShareButton(p.id,r,'labResults')}
+                   <div id="labResultView_${r.id}">
+          @@ -17307,3 +17330,3 @@ if(resBox){
+                   <div style="margin-top:8px;">
+          -          <button class="btn small" type="button" onclick="printLabResult('${pid}','${r.id}')">Imprimir resultado</button>
+          +          <button class="btn small" type="button" onclick="printLabResult('${pid}','${r.id}')">Imprimir resultado</button>${window.hc334ShareButton(pid,r,'labResults')}
+                   </div>
+          @@ -17474,2 +17497,5 @@ document.addEventListener("click", function(e){
+               logAction("editó resultado de laboratorio de " + buildPatientDisplayName(patient), pid);
+          +    window.hc224MarkClinicalFieldDirty?.(pid,'labResults');
+          +    hcBackendScheduleUrgentPush();
+          +    window.hc334OfferReport(pid,r,'labResults');
+           
+          @@ -18362,3 +18388,3 @@ function renderIMG(){
+                 ${canView ? `<div class="imgResultsList">${results.length ? results.map(r=>{
+          -        const files=Array.isArray(r.files)?r.files:[]; const url=hcImageSafeUrl(r.url); return `<article class="imgResultItem"><div class="imgResultHead"><div><span class="imgResultTitle">${escHTML(r.study || "Estudio")}</span>${r.modality?`<span class="imgModalityBadge">${escHTML(r.modality)}</span>`:""}<div class="moduleMeta">${escHTML(dmyhmFromISODateTime(r.reportedAt||""))} • ${escHTML(r.reportedByName||"—")} • ${files.length} adjunto${files.length===1?"":"s"}</div></div><div class="imgResultActions">${files.length?`<button class="btn primary small" type="button" data-img-open="${hcEscAttr(r.id)}" data-img-index="0">Abrir estudio</button>`:""}${url?`<button class="btn small" type="button" data-img-url="${hcEscAttr(url)}">Abrir web/PACS</button>`:""}<button class="btn small" type="button" data-img-print="${hcEscAttr(r.id)}">Imprimir</button></div></div><div class="imgReportText">${escHTML(r.report || "Sin informe escrito.")}</div>${hcRenderAttachments(files,r.id)}</article>`;
+          +        const files=Array.isArray(r.files)?r.files:[]; const url=hcImageSafeUrl(r.url); return `<article class="imgResultItem"><div class="imgResultHead"><div><span class="imgResultTitle">${escHTML(r.study || "Estudio")}</span>${r.modality?`<span class="imgModalityBadge">${escHTML(r.modality)}</span>`:""}<div class="moduleMeta">${escHTML(dmyhmFromISODateTime(r.reportedAt||""))} • ${escHTML(r.reportedByName||"—")} • ${files.length} adjunto${files.length===1?"":"s"}</div></div><div class="imgResultActions">${window.hc334ShareButton(pid,r,'imageResults')}${files.length?`<button class="btn primary small" type="button" data-img-open="${hcEscAttr(r.id)}" data-img-index="0">Abrir estudio</button>`:""}${url?`<button class="btn small" type="button" data-img-url="${hcEscAttr(url)}">Abrir web/PACS</button>`:""}<button class="btn small" type="button" data-img-print="${hcEscAttr(r.id)}">Imprimir</button></div></div><div class="imgReportText">${escHTML(r.report || "Sin informe escrito.")}</div>${hcRenderAttachments(files,r.id)}</article>`;
+                 }).join("") : `<div class="muted" style="font-size:12px;">Todavía no hay imágenes ni informes cargados.</div>`}</div>` : `<div class="muted" style="font-size:12px;">Este perfil no tiene acceso al visor de imágenes.</div>`}
+          @@ -18431,2 +18457,3 @@ function renderIMG(){
+                 const warnings=window.hcLastImageUploadWarnings||[];
+          +      if(selectedPatientId!==pid||me.username!==getCurrentUser()?.username)return alert("Cambió el paciente o la sesión. Volvé a abrir el estudio.");
+                 cur.imageResults.push({ id:uid("imgres"), requestId:reqId, study, modality:$("#imgResultModality")?.value||"", url, report, files, reportedAt:isoNowLocalFull(), reportedBy:me.username, reportedByName:me.name });
+          @@ -18437,2 +18464,3 @@ function renderIMG(){
+                 renderIMG();
+          +      window.hc334OfferReport(pid,cur.imageResults.at(-1),'imageResults');
+               }finally{ if(btn){ btn.disabled=false; btn.textContent="Guardar estudio e informe"; } }
+          @@ -23628,6 +23656,5 @@ function patientHasPendingNurseAlert(patientId){
+                 .map(item => {
+          -        const firstDate = String(hcMedicationFirstDoseAt(item) || "").slice(0,10);
+          -        let displayPlanDate = selectedDate;
+          -        if(!historicalView && firstDate > selectedDate) displayPlanDate = firstDate;
+          -        return { item, displayPlanDate, slots:hcV260CalendarMedicationSlots(item, displayPlanDate) };
+          +        const displayPlanDate=historicalView?selectedDate:hcPlanDateForMedicationDisplay(item,selectedDate);
+          +        const slots=historicalView?hcV260CalendarMedicationSlots(item,displayPlanDate):hcMedicationSlotsForDate(item,displayPlanDate);
+          +        return {item,displayPlanDate,slots};
+                 })
+          @@ -23716,3 +23743,3 @@ function patientHasPendingNurseAlert(patientId){
+                       <strong>${nutritionLabel}</strong>
+          -            <span class="hc325NutritionDescription">${escHTML(description)}</span>
+          +            <span class="hc325NutritionDescription">${escHTML(description.startsWith(nutritionLabel+' • ')?description.slice(nutritionLabel.length+3):description)}</span>
+                       ${item.active === false ? `<span class="hc325IndicationState">${status}</span>` : ""}
+          @@ -25187,4 +25214,3 @@ function patientHasPendingNurseAlert(patientId){
+                 const cur = cl[p.id] || {};
+          -      const items = hcPrescriptionItemsForPlanDate(cur?.prescripciones || {}, servicePlanDate)
+          -        .filter(it => window.hc306IsCurrentPrescription ? window.hc306IsCurrentPrescription(it) : it && !hcIsDeletedPrescriptionItem(it) && !hcIsTerminalPrescriptionItem(it));
+          +      const items = hc334ActiveOrders(cur,servicePlanDate);
+                 servicePatients.push({patient:p, area, cama, items});
+          @@ -28211,2 +28237,20 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+           
+          +  function currentNurseOrder(id,expected,slotKey){
+          +    if(!isCurrentPlanView||selectedPatientId!==pid||getCurrentUser()?.role!=='enfermero'||getCurrentUser()?.username!==me.username||
+          +       selectedPrescriptionDate!==hcCurrentMedicationPlanDate())return null;
+          +    const latest=getPresData(pid);
+          +    const item=latest.cur.prescripciones.infusionesContinuas.find(i=>i.id===id);
+          +    if(!item||item.active===false||hcIsDeletedPrescriptionItem(item)||hcIsTerminalPrescriptionItem(item)||
+          +       item.updatedAt!==expected.updatedAt||item.pendingNurseAt!==expected.pendingNurseAt||
+          +       item.pendingNurseField!==expected.pendingNurseField||item.drugId!==expected.drugId||
+          +       slotKey&&hcAdministrationRecordForSlot(item,slotKey))return null;
+          +    return {item,cl2:latest.cl};
+          +  }
+          +  function saveNurseOrder(clinical){
+          +    hcEnsurePrescriptionDailySnapshot(pid,clinical);
+          +    setClinical(clinical);
+          +    window.hc224MarkClinicalFieldDirty?.(pid,'prescripciones');
+          +    hcBackendMarkLocalSavedSoon();
+          +    if(hcBackendConfigured())hcBackendScheduleUrgentPush();
+          +  }
+             function hcOpenMedicationObservationModal(ctx, onSave){
+          @@ -28259,3 +28303,3 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+                 });
+          -      setTimeout(()=> txt?.focus(), 20);
+          +      if(!administered)setTimeout(()=> txt?.focus(), 20);
+               }
+          @@ -28284,2 +28328,5 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+                 hcOpenMedicationObservationModal({drugName,slotAt,administered:true,patientSupplied:!!item.patientSupplied},(observation,patientSupplied)=>{
+          +        const latest=currentNurseOrder(id,items[idx],slotKey);
+          +        if(!latest){renderMed();return alert('La indicación cambió o ya se registró. Revisá el horario antes de continuar.');}
+          +        const {item,cl2}=latest;
+                   if(hcAdministrationRecordForSlot(item,slotKey))return;
+          @@ -28300,4 +28347,4 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+                   item.updatedAt = nowIso;
+          -        setClinical(cl2);
+          -        if(hcBackendConfigured()) setTimeout(()=> hcBackendPushNow(false), 80);
+          +        saveNurseOrder(cl2);
+          +
+                   logAction(`Inició infusión programada ${drugName} (${dmyhmFromISODateTime(slotAt) || slotAt})`, pid);
+          @@ -28321,2 +28368,5 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+                 hcOpenMedicationObservationModal({ drugName, slotAt, patientSupplied:!!item.patientSupplied }, (observation,patientSupplied)=>{
+          +        const latest=currentNurseOrder(id,items[idx],slotKey);
+          +        if(!latest){renderMed();return alert('La indicación cambió o ya se registró. Revisá el horario antes de continuar.');}
+          +        const {item,cl2}=latest;
+                   item.patientSupplied=patientSupplied;item.billable=!patientSupplied;
+          @@ -28337,4 +28387,4 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+                   item.updatedAt = isoNowLocalFull();
+          -        setClinical(cl2);
+          -        if(hcBackendConfigured()) setTimeout(()=> hcBackendPushNow(false), 80);
+          +        saveNurseOrder(cl2);
+          +
+                   logAction(`Observación de infusión programada en ${drugName}: ${observation}`, pid);
+          @@ -28357,2 +28407,5 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+                 hcOpenMedicationObservationModal({drugName,slotAt,administered:true,patientSupplied:!!item.patientSupplied},(observation,patientSupplied)=>{
+          +        const latest=currentNurseOrder(id,items[idx],slotKey);
+          +        if(!latest){renderMed();return alert('La indicación cambió o ya se registró. Revisá el horario antes de continuar.');}
+          +        const {item,cl2}=latest;
+                   item.administrationRecords = Array.isArray(item.administrationRecords) ? item.administrationRecords : [];
+          @@ -28367,4 +28420,4 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+                   item.updatedAt = isoNowLocalFull();
+          -        setClinical(cl2);
+          -        if(hcBackendConfigured()) setTimeout(()=> hcBackendPushNow(false), 80);
+          +        saveNurseOrder(cl2);
+          +
+                   logAction(`Administró ${drugName} (${dmyhmFromISODateTime(slotAt) || slotAt})`, pid);
+          @@ -28388,2 +28441,5 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+                 hcOpenMedicationObservationModal({ drugName, slotAt, patientSupplied:!!item.patientSupplied }, (observation,patientSupplied)=>{
+          +        const latest=currentNurseOrder(id,items[idx],slotKey);
+          +        if(!latest){renderMed();return alert('La indicación cambió o ya se registró. Revisá el horario antes de continuar.');}
+          +        const {item,cl2}=latest;
+                   item.patientSupplied=patientSupplied;item.billable=!patientSupplied;
+          @@ -28412,4 +28468,4 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+                   item.updatedAt = isoNowLocalFull();
+          -        setClinical(cl2);
+          -        if(hcBackendConfigured()) setTimeout(()=> hcBackendPushNow(false), 80);
+          +        saveNurseOrder(cl2);
+          +
+                   logAction(`Observación de administración en ${drugName}: ${observation}`, pid);
+          @@ -28488,14 +28544,6 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
+                 if(idx < 0) return;
+          -      clearNurseAlert(items[idx]);
+          -      setClinical(cl2);
+          -
+          -      // Apagado visual inmediato del paciente actual; luego se reconstruye el censo completo.
+          -      if(selectedPatientId === pid){
+          -        document.querySelectorAll("#medCenso .censoNurseBlink").forEach(el => {
+          -          el.classList.remove("censoNurseBlink");
+          -        });
+          -      }
+          -
+          -      if(typeof renderMedCenso === "function") renderMedCenso();
+          -      if(hcBackendConfigured()) setTimeout(()=> hcBackendPushNow(false), 80);
+          +      const current=currentNurseOrder(id,items[idx]);
+          +      if(!current){renderMed();return alert('La indicación cambió. Revisala antes de marcarla como vista.');}
+          +      clearNurseAlert(current.item);
+          +      saveNurseOrder(current.cl2);
+                 logAction(`Enfermería marcó como visto el cambio en ${hcIsFreeTextPrescriptionItem(items[idx]) ? "indicación libre" : (getDrugMeta(items[idx].drugId)?.nombre || "infusión")}`, pid);
+          @@ -30711,2 +30759,55 @@ const AMB_EXTERNAL_RX_PLATFORMS = [
+           
+          +const hc334Logos={"rcta": "data:image/png;base64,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", "apross": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAATgAAAAsCAYAAADxT6RTAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAACc1JREFUeNrsXU9rG0cUHzt2CW1BOfRapJxzkHLIoSfLUEgIBKtfoN58gqx7SkjAawikl5LNsSevP0HkHgwNBa8JpYccIkFLofSwuvQsQyghTtPOc54aWdbOe7s7s9o/82ARSKvd2Zk3v/m9P/N26e7d+5eEEB1RHBk/evRwIGok9+496M75OpL9EAkr8/qrJT9acb/Lfgtj/gd6fqkoz6Fo57k5GXfuIvqxTLKCHXlYoDY9kYc7++XSwyMYdJjwjcl3V05Go1tv/mgmvP4Ir9OXR7hoMEVwm9f/R/LomrjnweG1rmrMnz+7nuayQ+zXMId+deSxrfh9KeZ7Xx5rBdHzkQJcoJ2bzGdaRD+ekx+a38G1dqe/+/PG6x+/+f7+DUPz5hLqWltx2vpyAUHXVwxGQ8P1m6jkj+XxUnZUGMOg8hI35vu1BbcrqYCibUz1ayQPFxXRynkJFKxqs4TP481+8Wb13XXQAYM40aZOKhrA7SnMMlMdBWB3KAein/dkRGXeIFbYskoTwQ6AzrNAd0aOFQu5W7aHkeyth+M9Tx6ja0DnvHG5i0DRAG7uqibNU0fRgboEgGagezBSsreJbCIIllkaaAYB0PUstp1KXy7k4xizq4yLGqXHoa4FDufnY+75RQK4I4VTM69BBxAN8mAbCZTZrcikBqB7Kp87sGzuvDk3peeNMj2IZG8dQfs14ZlCTXMm0XWKBHBx7K0r8nUMtxXmg07pMZXZqRggbOpc0Uso+wtwwyySvf0/r2Bxy8p8ky4AEEUFqnyU8oYq4JlEKzkCqSFBUvb2+/Ing1sxwDgjLTw6zA4C09AznKbBVYwG9oGfl8aurP4zfHtyYUyc1hHp2UYbQa47z1QzKGkju9SzJpk/fgw7cYR5N4xu9tYSyQIiMK9CxVxXsbdUEfAVDOd3U1LGf1WMTF7b07Tiz5V3Fz4bJL0HRiY9Rmd5pkxjbEM7wV/cPAHui/Wf3JvrL8KEz9NBPdpIAnIixxxMqStuyvEKVfoir9vV0LxWCdlbmjbvyv4cJEkjQvC/k6aBy6JmAn4+VMg9hglpSpICZxMHuch96ssD+uyyPHbE+0hhHmaLlfIJ20WBQYXUi/tyXXtYTkYHzehY09BERDVDnpNTkn6NkFV3mKbbpo2u1k7A3O8z5gqAYJDBFVJfgEOhOtmE2ZAWqEqV+ItAx2HKIL6NrNZO1tCvppJAJHPlWICbEcoPYMI/lCVS5pStg5EpUyDXFNVJh7HClztxrhcI8gm+P9cCXIxEed4MB1NFt28Lte+qlIm/CHJDg8BvpYCy+nbpZyZ778zME2D+24z/jizAFUtUk/gYTWaKtnslfXaKfTaKHEixklw+H178lrGwnfrjJi4KXMD7jMvvCUaKWN0Brkv8ri1Hi5EaMtm+QwFcr4z+KkwLWGTk2krOcvGvpVe4sFER9eYUqHGSeYdcxl93gKN8bDpL/lDsxEcgGBNA0CixOUexzw0LC9USXNg4CxcEHSJBBxUALHvcBPHaAhza/dSEGmi6F9BuVWrI0UziIwUETkmVPaJMlpKViLLCG/dQfmwxTuXs5Ogl2WFUS4DDvKuQosEatxFRgBTMAYJ9lSKU2F9F+Vc6FhIqCXK+4KUMqWQraZXhlZoBW0vQVUzngk5GUQYXYvbm+QTDdDW3MS+hWLHNh6uuuLiApclt20OQTCSlBrgrJyOotLFt4NLHusCDkRoSxNF6+d+hQhnauFk9LNmwcTbxW6kmixuj9TQQyXYnsIMK1kRlrjQazVNqYPyUvwlRwmADA5Atg6s2yEUiWbQ8UVDBAhyPCutib12CjqtqgwlshyqZcaMCFX+t1A/kYJHbYp7uZClbZgHurGxh1r0uoa7FAVLqHK9MHcwA5LFVw1qAHCfosCPP62e5z4rt6vesDYBCZ4FLZtUQl/HWIcpkO038zblwZBahAG5g1bE2ogo67OuoJ1l3gIMIpimfD4cJ6ijFPkn8LQuTo4IIlsHVh8WN0Y0TibNBh6HQlOtZdxO1gVULTK1OeYlToj7Pc/eIlWxsOheQE2e3TEJQwdFlkZSawf222gx+3fnaI0xFsPVV5Y63oaqsZvPUEfm+Hek08VdXcMSU4B7aHqHwocWd+gAcjjm8rvOqeO+OiXTOxTqYqB5OKtU2kECkfC9FAdjb9D2Dgo8F9SaxfYs5sYtDJ8l7DDTIMM/nM/VslTdRkepSgLPGcPazFVFkrEKaUtpF3seJ7I3K6+sLK3FiwleschdUwhdaCx8chpopduBpyilbZPJtkRN/A4K9Hdcc4CjTXOvihbquGo+oCp1apyiqI85Ha6algQyjl0FpYJXdJGi/qwEo4szt08Rfw+9zTdMv8MxU5Ra/RKkuJoQaM9BLT/N8UEklgj21ATgMScNE21WcBgDRy5Bc6DImcZgRLDziGTxRoKgqtpfaL3wscnzva0H1M5J9NVIsXu2Mujm7EFO6Wgk2vVwzJQL2Q73KLshQMdcxbYLhM6gqpBai4i+0QR59wavc4tWcvXFBJcj6KkvUjZAwT4dFswIswCUDIRVANNKYApgaoozUapzEPtH+hfniENg8NLk4FXqP0pTBqahQ/QBjG6Z9jyz63QDcqCBYUJUOreOb7SMGgN1JEZF0Mipv0olwnMFUNgFqPXxLfYSsjZMHeFopwuLaGd2k9mdCvz4Fdsxlc1OLzkDwSoJXBuBWaqpIPq6Ca5Q5wGFdqGiqa+3rpPzoTwRzJi6g0SASfweoyHNB6JfDL/3nzx5w2GZL8MpMx02krjVNz5vrgs4XFMiON7BmYIhjOq1jYIqCXnZFsi2BTpXGpM57UYHlvFT8PnkZsce8Vt6U3xPqiK0Xd9+b6y/GB4fXYgHy7ckF03l8E3Cz27LmsDh0dzxl/qUt9OVd7ukIYlgTtRiKBJNrhzhtmzIDGKkhIxNKw3xvQ5cAwEXI0IIbObagL7dzvu2e5lJhFuAKoEieoLekUOwrS8XerJL6JdGSxVEAaUKeWHBj62aQI8hVEtxqD3BMgGoT27gcwhQLDE6CUKjTXtaI3Rl5RS+hjVdle13rc0sMcleFuX2hoJ9fVRXcLMB9AIknFBOaBxSM1JB+DhOaAlAViwsNTp4R9utl2QeWtaXXz4E8OsjmRhqBDdwzrar53GbFVvT9AAKqiiMNMb/iCLXy+TlMgABTAOLavgkMVAG00MZdDWAGJu8Aj7AqiaIFY3MBRv8nR9KSXOCS6Oe08FYC4NYVv+lScOP3mKos2koBjMrVN6dxTNP2CYsLDg6vnenHix+/+fT13x+9YjDfRQlM9jzvDy6KQrztCxlXHy2IFo57l5gjkaHxGhDzc7BgPRj8J8AA9GS4MkJp0xcAAAAASUVORK5CYII=", "pami_cup": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMzEuODUgNzEuMTQiPjxkZWZzPjxzdHlsZT4uY2xzLTF7ZmlsbDojMGIyMzQ0O308L3N0eWxlPjwvZGVmcz48ZyBpZD0iQ2FwYV8yIiBkYXRhLW5hbWU9IkNhcGEgMiI+PGcgaWQ9IkNhcGFfMS0yIiBkYXRhLW5hbWU9IkNhcGEgMSI+PHBhdGggY2xhc3M9ImNscy0xIiBkPSJNMTA5LDI0YzAsMy43NS0yLjgxLDYuNjMtNy42Miw2LjYzSDkzLjc3VjE3LjI3aDcuNDRjNC44MSwwLDcuODEsMi4zMyw3LjgxLDYuNjJaTTEwMiw4LjU4SDg4LjkzYTQuNzcsNC43NywwLDAsMC00LjgxLDQuOFY1MWExLjMyLDEuMzIsMCwwLDAsMS4yOSwxLjNoN0ExLjMzLDEuMzMsMCwwLDAsOTMuNzcsNTFWMzkuMjRoNy4zMWM5LjgyLDAsMTcuNjktNS4yNSwxNy42OS0xNS4zOXYtLjE0YzAtOS02LjMxLTE1LjEzLTE2Ljc1LTE1LjEzIi8+PHBhdGggY2xhc3M9ImNscy0xIiBkPSJNMjMxLjg1LDUwLjkxaDBWMTIuNzVhNC44Miw0LjgyLDAsMSwwLTkuNjMsMFY1MC45MWExLjMyLDEuMzIsMCwwLDAsMS4zMywxLjMyaDdhMS4zMSwxLjMxLDAsMCwwLDEuMzItMS4zMiIvPjxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTEzMi42MywzNC4wN2w2LjA3LTE0LjQ2LDYuMDYsMTQuNDZaTTE2Miw1MWExLjI3LDEuMjcsMCwwLDAtLjA4LS40NEwxNDQuNywxMS43M2E1Ljg4LDUuODgsMCwwLDAtNS41Ni0zLjgyaC0uNThhNiw2LDAsMCwwLTUuNjIsMy44MmwtMTcsMzguM2MtLjA3LjE1LS4xMy4yOS0uMTkuNDVhMS4zNiwxLjM2LDAsMCwwLS4wOC40N0ExLjMyLDEuMzIsMCwwLDAsMTE3LDUyLjI3aDdhMS4zMSwxLjMxLDAsMCwwLDEuMTktLjhsMy44Ny04LjloMTkuMjdsMy44Niw4LjlhMS4zNCwxLjM0LDAsMCwwLDEuMTguODJsNy4zMSwwQTEuMywxLjMsMCwwLDAsMTYyLDUxIi8+PHJlY3QgY2xhc3M9ImNscy0xIiB4PSIxNjcuMTMiIHk9IjU3LjExIiB3aWR0aD0iMS40MSIgaGVpZ2h0PSIxMy42NyIvPjxwb2x5Z29uIGNsYXNzPSJjbHMtMSIgcG9pbnRzPSIxODMuMjQgNTcuMSAxODMuMjQgNjguNzQgMTgzLjE5IDY4Ljc0IDE3NS4yMiA1Ny4xIDE3My40OSA1Ny4xIDE3My40OSA3MC43NiAxNzQuODggNzAuNzYgMTc0Ljg4IDU5LjAxIDE3NC45MSA1OS4wMSAxODIuODggNzAuNzYgMTg0LjYzIDcwLjc2IDE4NC42MyA1Ny4xIDE4My4yNCA1Ny4xIi8+PHBhdGggY2xhc3M9ImNscy0xIiBkPSJNMTk1Ljg0LDU5LjNBMy4zMSwzLjMxLDAsMCwwLDE5Myw1Ny45M2E0LjE0LDQuMTQsMCwwLDAtMSwuMTUsMy4xNSwzLjE1LDAsMCwwLTEsLjQ4LDIuMzUsMi4zNSwwLDAsMC0xLDEuOTQsMi4xMiwyLjEyLDAsMCwwLC4yNiwxLjA5LDIuODIsMi44MiwwLDAsMCwuNjYuNzIsMy44OCwzLjg4LDAsMCwwLC45NS40OWwxLjEyLjM5Yy40Ny4xNCwxLC4zMiwxLjQyLjVhNC45LDQuOSwwLDAsMSwxLjMyLjcsMy4yNiwzLjI2LDAsMCwxLDEuMjksMi43OSwzLjYsMy42LDAsMCwxLS4zOSwxLjc4LDMuNjUsMy42NSwwLDAsMS0xLDEuMjIsNCw0LDAsMCwxLTEuNDMuNzIsNS44NSw1Ljg1LDAsMCwxLTEuNi4yNCw1LjkxLDUuOTEsMCwwLDEtMS4yNS0uMTQsNi41Myw2LjUzLDAsMCwxLTEuMTYtLjM3LDMuODQsMy44NCwwLDAsMS0xLS42NCw0LDQsMCwwLDEtLjg1LS44OWwxLjE4LS44OGE0LjA5LDQuMDksMCwwLDAsMS4yNiwxLjIyLDMuNjMsMy42MywwLDAsMCwxLjg4LjQ5LDMuMjgsMy4yOCwwLDAsMCwxLjA3LS4xNywyLjg2LDIuODYsMCwwLDAsMS0uNDksMy40LDMuNCwwLDAsMCwuNzMtLjgzLDIuNTQsMi41NCwwLDAsMCwuMjYtMS4xNiwyLjE0LDIuMTQsMCwwLDAtMS0yLDQsNCwwLDAsMC0xLjA3LS41M2wtMS4yNS0uNDNjLS40Ni0uMTUtLjktLjMtMS4zNC0uNDlhNC42OSw0LjY5LDAsMCwxLTEuMTgtLjcxLDMuMzMsMy4zMywwLDAsMS0uODQtMS4wNywzLjU5LDMuNTksMCwwLDEtLjMyLTEuNTUsMy40NywzLjQ3LDAsMCwxLC40MS0xLjcyLDMuMTksMy4xOSwwLDAsMSwxLTEuMTYsMy45MywzLjkzLDAsMCwxLDEuNDEtLjY4LDUuNjgsNS42OCwwLDAsMSwxLjUyLS4yMSw1LjEsNS4xLDAsMCwxLDIuMzguNSwzLjczLDMuNzMsMCwwLDEsMS40OCwxLjE3WiIvPjxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTIwNy43Myw1OS4zYTMuMzcsMy4zNywwLDAsMC0xLjEzLTEsMy40OCwzLjQ4LDAsMCwwLTEuNjktLjM4LDQuMDYsNC4wNiwwLDAsMC0xLC4xNSwzLjE1LDMuMTUsMCwwLDAtLjk1LjQ4LDIuNCwyLjQsMCwwLDAtLjY4LjhBMi4zMiwyLjMyLDAsMCwwLDIwMiw2MC41YTIuMTIsMi4xMiwwLDAsMCwuMjUsMS4wOSwyLjY1LDIuNjUsMCwwLDAsLjY2LjcyLDMuODgsMy44OCwwLDAsMCwuOTUuNDlsMS4xMi4zOWMuNDcuMTQuOTQuMzIsMS40Mi41YTQuODMsNC44MywwLDAsMSwxLjMxLjcsMy40NSwzLjQ1LDAsMCwxLC45NCwxLjEyLDMuMzYsMy4zNiwwLDAsMSwuMzYsMS42NywzLjYsMy42LDAsMCwxLS4zOSwxLjc4LDMuNTQsMy41NCwwLDAsMS0xLDEuMjIsNC4wNSw0LjA1LDAsMCwxLTEuNDIuNzIsNi4wNSw2LjA1LDAsMCwxLTEuNjIuMjQsNS44Miw1LjgyLDAsMCwxLTEuMjQtLjE0LDYuNTMsNi41MywwLDAsMS0xLjE2LS4zNyw0LjE2LDQuMTYsMCwwLDEtMS0uNjQsNC4yMiw0LjIyLDAsMCwxLS44NS0uODlsMS4xOS0uODhhNC4wNSw0LjA1LDAsMCwwLDEuMjUsMS4yMiwzLjYzLDMuNjMsMCwwLDAsMS44OC40OSwzLjIyLDMuMjIsMCwwLDAsMS4wNi0uMTcsMy4wNiwzLjA2LDAsMCwwLDEtLjQ5LDMsMywwLDAsMCwuNzEtLjgzLDIuMzEsMi4zMSwwLDAsMCwuMjctMS4xNiwyLjI3LDIuMjcsMCwwLDAtLjI3LTEuMTgsMi4zMywyLjMzLDAsMCwwLS43NC0uNzksNC4yNyw0LjI3LDAsMCwwLTEuMDctLjUzYy0uNDEtLjE1LS44MS0uMjktMS4yNS0uNDNzLS45LS4zLTEuMzQtLjQ5YTQsNCwwLDAsMS0xLjE3LS43MSwzLjEsMy4xLDAsMCwxLS44NS0xLjA3LDMuNTksMy41OSwwLDAsMS0uMzMtMS41NSwzLjQ4LDMuNDgsMCwwLDEsLjQyLTEuNzIsMy4zNiwzLjM2LDAsMCwxLDEtMS4xNiw0LjE5LDQuMTksMCwwLDEsMS40MS0uNjgsNS44MSw1LjgxLDAsMCwxLDEuNTMtLjIxLDUuMDksNS4wOSwwLDAsMSwyLjM3LjUsMy44NywzLjg3LDAsMCwxLDEuNSwxLjE3WiIvPjxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTIxMi4xOSw2OGEyLjMzLDIuMzMsMCwwLDAsLjczLDEuMzYsMiwyLDAsMCwwLDEuNDkuNTUsMi42NiwyLjY2LDAsMCwwLDEuMTktLjI0LDIuMjIsMi4yMiwwLDAsMCwuNzQtLjcyLDMuMTEsMy4xMSwwLDAsMCwuMzctMSw1LjExLDUuMTEsMCwwLDAsLjEyLTEuMTlWNTcuMWgxLjM5djkuNzRhNy4zMiw3LjMyLDAsMCwxLS4xNSwxLjQzLDMuNjUsMy42NSwwLDAsMS0uNTUsMS4zOSwzLjA3LDMuMDcsMCwwLDEtMS4xMiwxLDMuNTEsMy41MSwwLDAsMS0xLjg0LjQzLDMuNzUsMy43NSwwLDAsMS0yLjQ0LS44LDMuNTYsMy41NiwwLDAsMS0xLjIyLTJaIi8+PHBhdGggY2xhc3M9ImNscy0xIiBkPSJNMjI0LjcxLDYzLjI2aDIuMzZhNCw0LDAsMCwwLDIuNDktLjY1LDIuMTUsMi4xNSwwLDAsMCwuODUtMS44NiwyLjA2LDIuMDYsMCwwLDAtLjg4LTEuODcsNC4zOSw0LjM5LDAsMCwwLTIuNDYtLjU3aC0yLjM2Wm0tMS4zOC02LjE2aDMuODZhNy4xMyw3LjEzLDAsMCwxLDEuOS4yMiw0LjM3LDQuMzcsMCwwLDEsMS40Ni42OCwzLjE3LDMuMTcsMCwwLDEsLjkzLDEuMTMsMy43MiwzLjcyLDAsMCwxLC4zMiwxLjYyLDMuNDUsMy40NSwwLDAsMS0uMzQsMS42MiwzLjI1LDMuMjUsMCwwLDEtLjkzLDEuMTQsMy45LDMuOSwwLDAsMS0xLjQ3LjY3LDYuNzUsNi43NSwwLDAsMS0xLjkxLjI0aC0yLjQ0djYuMzZoLTEuMzhaIi8+PHBhdGggY2xhc3M9ImNscy0xIiBkPSJNMjEzLjY4LDUxVjEyLjc4YTQuODMsNC44MywwLDAsMC00Ljg0LTQuODdoLTEuMDlhNC43Niw0Ljc2LDAsMCwwLTQuMzQsMi40NkwxOTAuNDYsMjkuNTJsLTEzLTE5LjA4YTUsNSwwLDAsMC00LjQxLTIuNTNIMTcyYTQuODMsNC44MywwLDAsMC00Ljg1LDQuODdWNTFhMS4zNSwxLjM1LDAsMCwwLDEuMjUsMS4zNGg3QTEuMzIsMS4zMiwwLDAsMCwxNzYuNjQsNTFWMjZsOS42OCwxMi45MmE0LjY3LDQuNjcsMCwwLDAsNCwyLjQ1LDQuNzIsNC43MiwwLDAsMCw0LTIuNDVMMjA0LDI1LjgxVjUxYTEuMzUsMS4zNSwwLDAsMCwxLjMzLDEuMzRoN3YwQTEuMzMsMS4zMywwLDAsMCwyMTMuNjgsNTEiLz48cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik0yMC4xMSwzMC4wN0E5Ljg1LDkuODUsMCwxLDAsMzAsMjAuMmE5Ljg1LDkuODUsMCwwLDAtOS44Niw5Ljg3Ii8+PHBhdGggY2xhc3M9ImNscy0xIiBkPSJNMy4zOSwyNi4xOWwuMTIsMEE5LjQ5LDkuNDksMCwwLDEsNS4yNCwyNmE4LjU0LDguNTQsMCwwLDEsNC40MywxLjIybC4zOS4yNmEyMC4wNiwyMC4wNiwwLDAsMSwzOS44LDBjLjE1LS4wOC4yNi0uMTguMzktLjI2QTguNTksOC41OSwwLDAsMSw1NC42OCwyNmE5LjE5LDkuMTksMCwwLDEsMS43My4xNWwuMTIsMGE4Ljc1LDguNzUsMCwwLDEsMy4zOSwxLjRBMzAuMDYsMzAuMDYsMCwwLDAsMCwyNy41OWE4Ljg4LDguODgsMCwwLDEsMy4zOS0xLjQiLz48cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik0zMCw2MC4xNEEzMC4wNiwzMC4wNiwwLDAsMSwuMjksMzQuODlhNC40NSw0LjQ1LDAsMCwxLDMuNzgtNS4zN2M1LjM5LS44OCw2LjE4LDQuNDEsNi4xOCw0LjQxYTIwLjA5LDIwLjA5LDAsMCwwLDM5LjQzLDBzLjc5LTUuMjksNi4xOC00LjQxYTQuNDUsNC40NSwwLDAsMSwzLjc4LDUuMzdBMzAsMzAsMCwwLDEsMzAsNjAuMTQiLz48L2c+PC9nPjwvc3ZnPg=="};
+          +// Official site marks bundled locally so opening the chart makes no requests to external platforms.
+          +function hc334RxKey(){
+          + const u=loadJSON(LS.globalAuthUser,{});
+          + return 'hc334.rx.'+String(session?.username||u?.username||'').toLowerCase();
+          +}
+          +function hc334ExtraLinks(){
+          + const links=loadJSON(hc334RxKey(),[]);
+          + return Array.isArray(links)?links.filter(l=>l&&/^https:\/\//i.test(l.url)&&l.name).slice(0,12):[];
+          +}
+          +function hc334LinkList(){
+          + return hc334ExtraLinks().map((l,i)=>'<span class="hc334Shortcut"><a target="_blank" rel="noopener noreferrer" href="'+escHTML(l.url)+'" title="'+escHTML(l.url)+'">'+(/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(l.logo||'')?'<img alt="" src="'+l.logo+'">':'')+escHTML(l.name)+'</a><button type="button" title="Quitar acceso" aria-label="Quitar acceso" data-remove-shortcut="'+i+'">×</button></span>').join('');
+          +}
+          +function hc334Platforms(office){
+          + const marks=AMB_EXTERNAL_RX_PLATFORMS.map(p=>{
+          +   const inner='<img alt="" src="'+hc334Logos[p.id]+'"><span>'+escHTML(p.name)+'</span>';
+          +   return office?'<button class="hc334Platform btn" type="button" data-amb-rx-open="'+p.id+'">'+inner+'</button>':
+          +     '<a class="hc334Platform" target="_blank" rel="noopener noreferrer" href="'+escHTML(p.url)+'">'+inner+'</a>';
+          + }).join('');
+          + return '<section class="hc334Platforms" aria-label="Recetarios externos"><b>Recetarios externos</b><div class="ambRxPlatforms">'+marks+'</div>'+
+          +   '<div class="hc334Shortcuts">'+hc334LinkList()+'</div><button type="button" class="btn small" data-add-shortcut>Agregar otra plataforma</button></section>';
+          +}
+          +document.addEventListener('click',e=>{
+          + const b=e.target.closest('.hc334Platforms [data-add-shortcut],.hc334Platforms [data-remove-shortcut]');
+          + if(!b)return;
+          + const key=hc334RxKey();
+          + function write(rows){
+          +   if(key!==hc334RxKey())throw Error('Cambió la sesión.');
+          +   localStorage.setItem(key,JSON.stringify(rows));
+          +   for(const el of document.querySelectorAll('.hc334Shortcuts'))el.innerHTML=hc334LinkList();
+          + }
+          + if(b.hasAttribute('data-remove-shortcut')){
+          +   const rows=hc334ExtraLinks();rows.splice(Number(b.dataset.removeShortcut),1);write(rows);return;
+          + }
+          + const dialog=HC320UI.openDialog('<header><b>Agregar recetario</b>'+HC320UI.closeButton()+'</header><p>Guardá un acceso de tu cuenta en este dispositivo. Ingresá solo la dirección oficial, sin credenciales.</p><form><label>Plataforma<input name="platform" required maxlength="55"></label><label>Dirección web<input required type="url" name="site" maxlength="300" placeholder="https://…"></label><label>Logo opcional · PNG, JPG o WebP de hasta 100 KB<input type="file" name="mark" accept="image/png,image/jpeg,image/webp"></label><button type="submit" class="btn primary">Guardar acceso</button><p role="status"></p></form>','Agregar recetario');
+          + const form=dialog.querySelector('form');
+          + form.onsubmit=async ev=>{
+          +   ev.preventDefault();
+          +   try{
+          +     const u=new URL(form.elements.site.value),name=form.elements.platform.value.trim(),rows=hc334ExtraLinks();
+          +     if(!name||u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('Usá una dirección HTTPS sin claves ni parámetros.');
+          +     if(rows.length>=12||rows.some(l=>l.url===u.href))throw Error('La dirección ya está agregada o llegaste al máximo de accesos.');
+          +     const image=form.elements.mark.files[0];let logo='';
+          +     if(image){
+          +       if(image.size>100000||!['image/jpeg','image/png','image/webp'].includes(image.type))throw Error('Elegí un logo PNG, JPG o WebP de hasta 100 KB.');
+          +       logo=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('No se pudo leer el logo.'));r.readAsDataURL(image);});
+          +     }
+          +     if(!dialog.open)return;
+          +     write([...rows,{name,url:u.href,logo}]);dialog.close();
+          +   }catch(error){form.querySelector('[role=status]').textContent=error.message;}
+          + };
+          +});
+          +
+           function getAmbExternalRxPlatform(id){
+          @@ -30862,5 +30963,3 @@ function renderAmbulatoryPrescriptionPanel(p, appt, amb){
+                 </div>
+          -      <div class="ambRxPlatforms">
+          -        ${AMB_EXTERNAL_RX_PLATFORMS.map(x=>`<button class="btn primary" type="button" data-amb-rx-open="${escHTML(x.id)}">Abrir ${escHTML(x.name)}</button>`).join("")}
+          -      </div>
+          +      ${hc334Platforms(true)}
+                 <div class="ambRxRegister">
+          @@ -34120,2 +34219,5 @@ document.addEventListener("click", function(e){
+           
+          +    window.hc224MarkClinicalFieldDirty?.(currentLabPatient,'labResults');
+          +    hcBackendScheduleUrgentPush();
+          +    const reportPatient=currentLabPatient;
+               closeLabModal();
+          @@ -34123,2 +34225,3 @@ document.addEventListener("click", function(e){
+               updateLabAlert();
+          +    window.hc334OfferReport(reportPatient,result,'labResults');
+             }
+          @@ -47813,3 +47916,3 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
+             // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
+          -  const CURRENT_VERSION = 333;
+          +  const CURRENT_VERSION = 334;
+             function remoteVersionFromHtml(html){
+          @@ -49520,3 +49623,3 @@ function addBox(){const root=q('#medLab');if(!root||q('#hc280LabBridge'))return;
+            box.querySelector('[data-receive]').onclick=async function(){if(!draft)return;this.disabled=true;try{await api('receive',{message:draft});draft=null;file.value='';box.querySelector('[data-import-preview]').textContent='';msg('Envío recibido: pendiente de validación profesional.');await list();}catch(e){msg(e.message);this.disabled=false;}};
+          - async function list(){try{const r=await api('list',{patientId:selectedPatientId||''}),host=box.querySelector('[data-inbox]');host.innerHTML=r.messages.length?r.messages.map(m=>`<div class="hc280Notice"><b>${escHTML(buildPatientDisplayName(findPatient(m.patient_id))||m.patient_id)}</b><div>${escHTML(m.source)} · Solicitud ${escHTML(m.request_id)}</div><pre>${escHTML(m.payload.resultText||'')}</pre><div>La validación incorpora el informe y no modifica prescripciones automáticamente.</div><button class="btn primary" type="button" data-approve="${m.id}">Validar e informar</button><button class="btn" type="button" data-reject="${m.id}">Rechazar envío</button></div>`).join(''):'<p>Sin envíos pendientes.</p>';host.querySelectorAll('[data-approve],[data-reject]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const approve=!!b.dataset.approve;if(!confirm(approve?'¿Confirmás que verificaste la muestra, las unidades y los resultados para informar esta solicitud?':'¿Rechazar este envío? Quedará registrado.')){b.disabled=false;return;}const result=await api(approve?'approve':'reject',{id:b.dataset.approve||b.dataset.reject});if(approve&&result.result){const pid=r.messages.find(m=>m.id===b.dataset.approve).patient_id,cl=getClinical();cl[pid]||={};cl[pid].labResults=cl[pid].labResults||[];if(!cl[pid].labResults.some(x=>x.id===result.result.id))cl[pid].labResults.push(result.result);const req=cl[pid].labRequests?.find(x=>x.id===result.result.requestId);if(req)Object.assign(req,{completed:true,completedAt:result.result.reportedAt,updatedAt:result.result.reportedAt});setClinical(cl);}msg(approve?'Resultado validado e informado.':'Envío rechazado.');await list();hcBackendPull?.(false);}catch(e){msg(e.message);b.disabled=false;}});}catch(e){msg(e.message);}}
+          + async function list(){try{const r=await api('list',{patientId:selectedPatientId||''}),host=box.querySelector('[data-inbox]');host.innerHTML=r.messages.length?r.messages.map(m=>`<div class="hc280Notice"><b>${escHTML(buildPatientDisplayName(findPatient(m.patient_id))||m.patient_id)}</b><div>${escHTML(m.source)} · Solicitud ${escHTML(m.request_id)}</div><pre>${escHTML(m.payload.resultText||'')}</pre><div>La validación incorpora el informe y no modifica prescripciones automáticamente.</div><button class="btn primary" type="button" data-approve="${m.id}">Validar e informar</button><button class="btn" type="button" data-reject="${m.id}">Rechazar envío</button></div>`).join(''):'<p>Sin envíos pendientes.</p>';host.querySelectorAll('[data-approve],[data-reject]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const approve=!!b.dataset.approve;if(!confirm(approve?'¿Confirmás que verificaste la muestra, las unidades y los resultados para informar esta solicitud?':'¿Rechazar este envío? Quedará registrado.')){b.disabled=false;return;}const result=await api(approve?'approve':'reject',{id:b.dataset.approve||b.dataset.reject});if(approve&&result.result){const pid=r.messages.find(m=>m.id===b.dataset.approve).patient_id,cl=getClinical();cl[pid]||={};cl[pid].labResults=cl[pid].labResults||[];if(!cl[pid].labResults.some(x=>x.id===result.result.id))cl[pid].labResults.push(result.result);const req=cl[pid].labRequests?.find(x=>x.id===result.result.requestId);if(req)Object.assign(req,{completed:true,completedAt:result.result.reportedAt,updatedAt:result.result.reportedAt});setClinical(cl);window.hc334OfferReport(pid,result.result,'labResults');}msg(approve?'Resultado validado e informado.':'Envío rechazado.');await list();hcBackendPull?.(false);}catch(e){msg(e.message);b.disabled=false;}});}catch(e){msg(e.message);}}
+            box.querySelector('[data-refresh-inbox]').onclick=list;
+          @@ -51145,3 +51248,3 @@ function bookingRow(b){
+           }
+          -function resultsView(){main().dataset.view='results';window.HC311.markPortal('studies');bookingUI=null;main().innerHTML=window.HC314.sectionHeader('Mis Estudios')+data.orders.map(o=>'<article class="hc289Panel"><b>'+E(({lab:'Laboratorio',micro:'Microbiología',image:'Imágenes'})[o.kind])+'</b><p>'+E(o.requestedText)+'</p><p>'+E(statusLabel(o.status))+'</p>'+(o.status==='published'?'<pre class="hc289ResultText">'+E(o.text)+'</pre>'+o.files.map(f=>'<button data-289-file="'+E(o.id)+'" data-index="'+f.index+'">'+E(f.name)+'</button>').join(''):'')+'</article>').join('')+data.results.map(r=>r.source==='clinical-study'&&window.hc324PortalStudyMarkup?window.hc324PortalStudyMarkup(r):'<article class="hc289Panel"><b>'+E(r.institutionName)+' · '+E(r.kind)+'</b><p>'+E(window.HC313.dateTime(r.date))+'</p><pre class="hc289ResultText">'+E(r.text)+'</pre></article>').join('')+(!data.orders.length&&!data.results.length?'<p class="hc289Notice">No hay resultados disponibles. Los informes aparecen cuando el profesional los publica.</p>':'');window.HC310.privateReports(main());}
+          +function resultsView(){main().dataset.view='results';window.HC311.markPortal('studies');bookingUI=null;main().innerHTML=window.HC314.sectionHeader('Mis Estudios')+data.orders.map(o=>'<article class="hc289Panel"><b>'+E(({lab:'Laboratorio',micro:'Microbiología',image:'Imágenes'})[o.kind])+'</b><p>'+E(o.requestedText)+'</p><p>'+E(statusLabel(o.status))+'</p>'+(o.status==='published'?'<pre class="hc289ResultText">'+E(o.text)+'</pre>'+o.files.map(f=>'<button data-289-file="'+E(o.id)+'" data-index="'+f.index+'">'+E(f.name)+'</button>').join(''):'')+'</article>').join('')+data.results.map(r=>r.source==='approved-result'?window.hc334Result(r):r.source==='clinical-study'&&window.hc324PortalStudyMarkup?window.hc324PortalStudyMarkup(r):'<article class="hc289Panel"><b>'+E(r.institutionName)+' · '+E(r.kind)+'</b><p>'+E(window.HC313.dateTime(r.date))+'</p><pre class="hc289ResultText">'+E(r.text)+'</pre></article>').join('')+(!data.orders.length&&!data.results.length?'<p class="hc289Notice">No hay resultados disponibles. Los informes aparecen cuando el profesional los publica.</p>':'');window.HC310.privateReports(main());}
+           window.hc310ReleaseBooking=()=>{bookingUI=null;};
+          @@ -51311,3 +51414,3 @@ async function outpatient(){
+            q('#hc289OutOrders').innerHTML=r.orders.map((o,i)=>{const p=c.clients.find(p=>p.username===o.username),can=({lab:'bioquimico',micro:'microbiologo',image:'imagenologo'})[o.kind]===role();return '<article class="hc289Panel"><h3>'+E(labels[o.kind])+' · '+E(p?.legal_name||o.username)+'</h3><p>'+E(o.requested_text)+'</p><p>Estado: '+E(o.status)+' · '+E(window.HC313.dateTime(o.created_at,{timeZone:window.HC313.argentina}))+'</p>'+(can?'<form class="hc289Form" data-report="'+i+'"><label class="hc289Full">Informe<textarea name="text" rows="8">'+E(o.draft_text??o.report_text)+'</textarea></label><label class="hc289Full">Adjuntar PDF o imagen (hasta 5 MB)<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label><div class="hc289Full">'+[...(o.draft_text!==null?o.draft_files:o.report_files)||[]].map(f=>'<p>'+E(f.name)+'</p>').join('')+'</div><button type="submit" name="draft">Guardar borrador</button><button type="submit" name="publish" class="hc289Primary">Publicar al cliente</button><p role="status" class="hc289Full"></p></form>':'<pre class="hc289ResultText">'+E(o.status==='published'?o.report_text:'Informe pendiente de publicación')+'</pre>')+'</article>';}).join('')||'<p>No hay solicitudes ambulatorias para este servicio.</p>';
+          - q('#hc289OutOrders').querySelectorAll('form').forEach(f=>f.onsubmit=e=>{e.preventDefault();const o=r.orders[Number(f.dataset.report)],publish=e.submitter.name==='publish';action(e.submitter,async()=>{if(scope()!==captured)throw Error('Cambió la institución. Abrí nuevamente la bandeja.');const file=f.elements.file.files[0]?await window.hc289ReadFile(f.elements.file.files[0]):undefined;const j=await api('saveReport',{id:o.id,revision:o.revision,text:f.elements.text.value,publish,file,keepFiles:(o.draft_text!==null?o.draft_files:o.report_files||[]).map(f=>f.path)});r.orders[Number(f.dataset.report)]=j.order;delete f.dataset.dirty;f.elements.file.value='';f.querySelector('[role=status]').textContent=publish?'Informe publicado al cliente.':'Borrador guardado; el cliente sigue viendo la última versión publicada, si existía.';},f.querySelector('[role=status]'));});
+          + q('#hc289OutOrders').querySelectorAll('form').forEach(f=>f.onsubmit=e=>{e.preventDefault();const o=r.orders[Number(f.dataset.report)],publish=e.submitter?.name==='publish';if(publish&&!confirm('¿Autorizás publicar este informe y sus adjuntos en el portal del paciente vinculado?'))return;action(e.submitter||f.elements.draft,async()=>{if(scope()!==captured)throw Error('Cambió la institución. Abrí nuevamente la bandeja.');const file=f.elements.file.files[0]?await window.hc289ReadFile(f.elements.file.files[0]):undefined;const j=await api('saveReport',{id:o.id,revision:o.revision,text:f.elements.text.value,publish,file,keepFiles:(o.draft_text!==null?o.draft_files:o.report_files||[]).map(f=>f.path)});r.orders[Number(f.dataset.report)]=j.order;delete f.dataset.dirty;f.elements.file.value='';f.querySelector('[role=status]').textContent=publish?'Informe publicado al cliente.':'Borrador guardado; el cliente sigue viendo la última versión publicada, si existía.';},f.querySelector('[role=status]'));});
+            const signature=rows=>rows.map(o=>o.id+':'+o.revision+':'+o.status).join('|');let checking=false;const poll=setInterval(async()=>{if(!el.isConnected||scope()!==captured){clearInterval(poll);return;}if(document.hidden||checking)return;checking=true;try{const incoming=await api('listOrders');if(el.isConnected&&signature(incoming.orders)!==signature(r.orders)){if(el.querySelector('form[data-dirty="1"]'))q('#hc289OutStatus').textContent='Llegaron nuevas solicitudes o cambios. Tu texto se conserva: guardá el borrador y actualizá la bandeja.';else{clearInterval(poll);outpatient();}}}catch{}finally{checking=false;}},8000);
+          @@ -51555,5 +51658,5 @@ window.hc292Visit=async function(id){
+           
+          -async function documents(root,id,visit){const j=await api('documents',{visitId:id});if(!root.isConnected)return;root.innerHTML='<h3>Documentos de esta consulta</h3><div>'+j.documents.map(d=>'<p>'+E(d.name)+'<button data-tele-doc="'+E(d.id)+'">Descargar / compartir PDF</button></p>').join('')+'</div>'+(!j.documents.length?'<p>No hay documentos publicados.</p>':'')+(visit.side==='provider'&&['confirmed','active','finished'].includes(visit.visit.status)?'<button data-tele-templates>Preparar receta, certificado o valoración</button><form class="hc289Form" id="hc292UploadDoc"><label>Tipo<select name="kind">'+(visit.role==='medico'?'<option value="report">Informe profesional</option><option value="prescription">Receta médica de plataforma externa</option><option value="certificate">Certificado médico</option><option value="preoperative">Valoración prequirúrgica</option>':'<option value="report">Informe profesional</option>')+'</select></label><p class="hc289Full hc310Muted">Para una receta, adjuntá el PDF firmado que emitiste en el recetario que uses. Se publicará en Mis Recetas de este paciente.</p><label>PDF firmado (hasta 5 MB)<input name="file" type="file" accept="application/pdf" required></label><label class="hc289Check"><input name="signed" type="checkbox" required>Revisé y firmé este documento. Corresponde a este paciente y a mis incumbencias profesionales.</label><button type="submit">Publicar al paciente</button><p role="status"></p></form>':'');root.querySelectorAll('[data-tele-doc]').forEach(b=>b.onclick=()=>run(b,async()=>{const d=await api('documentFile',{visitId:id,documentId:b.dataset.teleDoc}),res=await fetch(d.url,{credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)throw Error('El enlace venció. Volvé a abrir el documento');const blob=await res.blob(),file=new File([blob],d.name,{type:'application/pdf'});const share=dialog('Compartir documento','<p>Descargá el PDF o compartilo desde este dispositivo. WhatsApp y correo requieren confirmar el destinatario y adjuntar el archivo.</p><button data-download>Descargar PDF</button><button data-share>Compartir archivo</button><button data-email>Redactar correo</button><button data-whatsapp>Abrir WhatsApp</button><p role="status"></p>');share.querySelector('[data-email]').onclick=()=>{const address=visit.side==='provider'?String(visit.patient?.profile?.email||''):'';location.href='mailto:'+encodeURIComponent(address)+'?subject='+encodeURIComponent('Documento de consulta Hospitalito')+'&body='+encodeURIComponent('Adjunto el documento de la consulta.');share.querySelector('[role=status]').textContent='Descargá el PDF y adjuntalo al correo antes de enviarlo. Verificá el destinatario.';};share.querySelector('[data-whatsapp]').onclick=()=>{const phone=visit.side==='provider'?String(visit.patient?.profile?.phone||'').replace(/\D/g,''):'';window.open('https://wa.me/'+phone+'?text='+encodeURIComponent('Te comparto el documento de la consulta Hospitalito.'),'_blank','noopener');share.querySelector('[role=status]').textContent='Descargá el PDF y adjuntalo al mensaje. Verificá el destinatario antes de enviar.';};share.querySelector('[data-download]').onclick=()=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=d.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);};share.querySelector('[data-share]').onclick=()=>run(share.querySelector('[data-share]'),async()=>{if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'Documento de tu consulta Hospitalito'});}catch(e){if(e.name!=='AbortError')throw e;}}else share.querySelector('[role=status]').textContent='Este navegador no comparte adjuntos. Descargá el PDF y adjuntalo en WhatsApp o correo.';},share.querySelector('[role=status]'));},root.querySelector('[role=status]')));root.querySelector('[data-tele-templates]')?.addEventListener('click',()=>template(visit));const f=root.querySelector('form');if(f)f.onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{await api('uploadDocument',{visitId:id,kind:f.elements.kind.value,file:await window.hc289ReadFile(f.elements.file.files[0]),confirmSigned:f.elements.signed.checked});await documents(root,id,visit);},f.querySelector('[role=status]'));};}
+          +async function documents(root,id,visit){const j=await api('documents',{visitId:id});if(!root.isConnected)return;root.innerHTML='<h3>Documentos de esta consulta</h3><div>'+j.documents.map(d=>'<p>'+E(d.name)+'<button data-tele-doc="'+E(d.id)+'">Descargar / compartir PDF</button></p>').join('')+'</div>'+(!j.documents.length?'<p>No hay documentos publicados.</p>':'')+(visit.side==='provider'&&['confirmed','active','finished'].includes(visit.visit.status)?(visit.role==='medico'?hc334Platforms(false):'')+'<button data-tele-templates>Preparar receta, certificado o valoración</button><form class="hc289Form" id="hc292UploadDoc"><label>Tipo<select name="kind">'+(visit.role==='medico'?'<option value="report">Informe profesional</option><option value="prescription">Receta médica de plataforma externa</option><option value="certificate">Certificado médico</option><option value="preoperative">Valoración prequirúrgica</option>':'<option value="report">Informe profesional</option>')+'</select></label><p class="hc289Full hc310Muted">Para una receta, adjuntá el PDF firmado que emitiste en el recetario que uses. Se publicará en Mis Recetas de este paciente.</p><label>PDF firmado (hasta 5 MB)<input name="file" type="file" accept="application/pdf" required></label><label class="hc289Check"><input name="signed" type="checkbox" required>Revisé y firmé este documento. Corresponde a este paciente y a mis incumbencias profesionales.</label><button type="submit">Publicar al paciente</button><p role="status"></p></form>':'');root.querySelectorAll('[data-tele-doc]').forEach(b=>b.onclick=()=>run(b,async()=>{const d=await api('documentFile',{visitId:id,documentId:b.dataset.teleDoc}),res=await fetch(d.url,{credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)throw Error('El enlace venció. Volvé a abrir el documento');const blob=await res.blob(),file=new File([blob],d.name,{type:'application/pdf'});const share=dialog('Compartir documento','<p>Descargá el PDF o compartilo desde este dispositivo. WhatsApp y correo requieren confirmar el destinatario y adjuntar el archivo.</p><button data-download>Descargar PDF</button><button data-share>Compartir archivo</button><button data-email>Redactar correo</button><button data-whatsapp>Abrir WhatsApp</button><p role="status"></p>');share.querySelector('[data-email]').onclick=()=>{const address=visit.side==='provider'?String(visit.patient?.profile?.email||''):'';location.href='mailto:'+encodeURIComponent(address)+'?subject='+encodeURIComponent('Documento de consulta Hospitalito')+'&body='+encodeURIComponent('Adjunto el documento de la consulta.');share.querySelector('[role=status]').textContent='Descargá el PDF y adjuntalo al correo antes de enviarlo. Verificá el destinatario.';};share.querySelector('[data-whatsapp]').onclick=()=>{const phone=visit.side==='provider'?String(visit.patient?.profile?.phone||'').replace(/\D/g,''):'';window.open('https://wa.me/'+phone+'?text='+encodeURIComponent('Te comparto el documento de la consulta Hospitalito.'),'_blank','noopener');share.querySelector('[role=status]').textContent='Descargá el PDF y adjuntalo al mensaje. Verificá el destinatario antes de enviar.';};share.querySelector('[data-download]').onclick=()=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=d.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);};share.querySelector('[data-share]').onclick=()=>run(share.querySelector('[data-share]'),async()=>{if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'Documento de tu consulta Hospitalito'});}catch(e){if(e.name!=='AbortError')throw e;}}else share.querySelector('[role=status]').textContent='Este navegador no comparte adjuntos. Descargá el PDF y adjuntalo en WhatsApp o correo.';},share.querySelector('[role=status]'));},root.querySelector('[role=status]')));root.querySelector('[data-tele-templates]')?.addEventListener('click',()=>template(visit));const f=root.querySelector('form');if(f)f.onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{await api('uploadDocument',{visitId:id,kind:f.elements.kind.value,file:await window.hc289ReadFile(f.elements.file.files[0]),confirmSigned:f.elements.signed.checked});await documents(root,id,visit);},f.querySelector('[role=status]'));};}
+           window.hc292Documents=documents;
+          -function template(j){const el=dialog('Preparar documento','<p>Prepará el texto, imprimilo para completar la firma o incorporalo a tu sistema de firma autorizado. Luego adjuntá el PDF firmado en la consulta.</p><form class="hc289Form"><label>Plantilla<select name="kind"><option>Informe profesional</option><option>Receta médica</option><option>Certificado médico</option><option>Valoración prequirúrgica</option></select></label><label class="hc289Full">Contenido<textarea name="body" rows="12" required></textarea></label><button type="submit">Vista para imprimir o guardar como PDF</button></form>');const f=el.querySelector('form');if(j.role!=='medico')f.elements.kind.innerHTML='<option>Informe profesional</option>';const templates={'Informe profesional':'Motivo de consulta:\nEvaluación:\nConducta e indicaciones:\nSeguimiento:', 'Receta médica':'Medicamento (nombre genérico):\nConcentración y forma farmacéutica:\nDosis y vía:\nFrecuencia y duración:\nCantidad y observaciones:', 'Certificado médico':'Se deja constancia de:\nFecha y alcance del certificado:\nObservaciones:', 'Valoración prequirúrgica':'Cirugía / procedimiento previsto:\nAntecedentes y medicación:\nExamen físico:\nECG y estudios complementarios:\nEvaluación del riesgo:\nConclusión e indicaciones:'};f.elements.body.value=templates[f.elements.kind.value];f.elements.kind.onchange=()=>f.elements.body.value=templates[f.elements.kind.value];f.onsubmit=e=>{e.preventDefault();const w=window.open('about:blank','_blank');if(!w)return window.hc289Toast('Permití abrir la vista de impresión');w.opener=null;w.document.write('<!doctype html><html lang="es-AR"><meta charset="utf-8"><title>Documento para revisión y firma</title><style>body{font:16px Arial;max-width:760px;margin:40px auto;padding:24px}pre{white-space:pre-wrap;font:inherit;line-height:1.6}.draft{border:1px solid #777;padding:12px}@media print{button{display:none}}</style><h1>'+E(f.elements.kind.value)+'</h1><p>Paciente: '+E(j.patient?.legal_name||'')+' · DNI '+E(j.patient?.dni||'')+'</p><p>Fecha: '+E(window.HC313.date(dateKey()))+'</p><pre>'+E(f.elements.body.value)+'</pre><p>Profesional: '+E(window.hc297CurrentProfessionalName?.()||session?.name||'')+'</p><p>Firma y matrícula: _______________________________</p><p class="draft">Borrador para revisión y firma. Este archivo no incorpora firma electrónica ni digital.</p><button onclick="window.print()">Imprimir / guardar como PDF</button></html>');w.document.close();};}
+          +function template(j){const el=dialog('Preparar documento',(j.role==='medico'?hc334Platforms(false):'')+'<p>Prepará el texto, imprimilo para completar la firma o incorporalo a tu sistema de firma autorizado. Luego adjuntá el PDF firmado en la consulta.</p><form class="hc289Form"><label>Plantilla<select name="kind"><option>Informe profesional</option><option>Receta médica</option><option>Certificado médico</option><option>Valoración prequirúrgica</option></select></label><label class="hc289Full">Contenido<textarea name="body" rows="12" required></textarea></label><button type="submit">Vista para imprimir o guardar como PDF</button></form>');const f=el.querySelector('form');if(j.role!=='medico')f.elements.kind.innerHTML='<option>Informe profesional</option>';const templates={'Informe profesional':'Motivo de consulta:\nEvaluación:\nConducta e indicaciones:\nSeguimiento:', 'Receta médica':'Medicamento (nombre genérico):\nConcentración y forma farmacéutica:\nDosis y vía:\nFrecuencia y duración:\nCantidad y observaciones:', 'Certificado médico':'Se deja constancia de:\nFecha y alcance del certificado:\nObservaciones:', 'Valoración prequirúrgica':'Cirugía / procedimiento previsto:\nAntecedentes y medicación:\nExamen físico:\nECG y estudios complementarios:\nEvaluación del riesgo:\nConclusión e indicaciones:'};f.elements.body.value=templates[f.elements.kind.value];f.elements.kind.onchange=()=>f.elements.body.value=templates[f.elements.kind.value];f.onsubmit=e=>{e.preventDefault();const w=window.open('about:blank','_blank');if(!w)return window.hc289Toast('Permití abrir la vista de impresión');w.opener=null;w.document.write('<!doctype html><html lang="es-AR"><meta charset="utf-8"><title>Documento para revisión y firma</title><style>body{font:16px Arial;max-width:760px;margin:40px auto;padding:24px}pre{white-space:pre-wrap;font:inherit;line-height:1.6}.draft{border:1px solid #777;padding:12px}@media print{button{display:none}}</style><h1>'+E(f.elements.kind.value)+'</h1><p>Paciente: '+E(j.patient?.legal_name||'')+' · DNI '+E(j.patient?.dni||'')+'</p><p>Fecha: '+E(window.HC313.date(dateKey()))+'</p><pre>'+E(f.elements.body.value)+'</pre><p>Profesional: '+E(window.hc297CurrentProfessionalName?.()||session?.name||'')+'</p><p>Firma y matrícula: _______________________________</p><p class="draft">Borrador para revisión y firma. Este archivo no incorpora firma electrónica ni digital.</p><button onclick="window.print()">Imprimir / guardar como PDF</button></html>');w.document.close();};}
+           window.hc292Admin=async function(){const el=dialog('Hospitalito · Telemedicina y cobros','<p id="hc292AdminStatus" role="status">Cargando…</p><div id="hc292AdminBody"></div>');try{const j=await api('adminSettings');if(!el.isConnected)return;const s=j.settings;q('#hc292AdminStatus').textContent=j.credentialsReady?'Pasarela configurada en el servidor.':'Falta configurar la aplicación Marketplace de Mercado Pago y sus credenciales en el servidor. No se realizan cobros.';q('#hc292AdminBody').innerHTML='<form class="hc289Form"><label>Comisión Hospitalito sobre el total (%)<input name="percent" type="number" min="0.01" max="99.99" step="0.01" value="'+E(s.commission_bps==null?'':s.commission_bps/100)+'" required></label><label>Anticipo para reservar Consultorio Privado (%)<input name="officeDeposit" type="number" min="0.01" max="99.99" step="0.01" value="'+E(s.office_deposit_bps==null?'':s.office_deposit_bps/100)+'" placeholder="A definir por Hospitalito" required></label><label class="hc289Full">Condiciones de cancelación y reintegros<textarea name="policy" rows="5" required>'+E(s.cancellation_policy)+'</textarea></label><label class="hc289Check hc289Full"><input name="enabled" type="checkbox" '+(s.enabled?'checked':'')+'>Habilitar cobros reales con la cuenta configurada</label><p class="hc289Notice">Telemedicina: pago total antes de la consulta y reparto por comisión. Consultorio Privado: anticipo al reservar y saldo al iniciar la atención; ambos se acreditan en Hospitalito. El anticipo forma parte del precio y es independiente de la comisión. Los honorarios del profesional quedan registrados para su liquidación.</p><button type="submit">Guardar configuración</button></form><h3>Calidad de videollamada</h3><p>'+E(j.relayConfigured?'Relevo TURN configurado.':'Falta configurar el relevo TURN para redes que impiden una conexión directa.')+'</p><h3>Reintegros por revisar</h3>'+j.refunds.map(r=>'<article class="hc289Panel">'+E(r.reason)+' · '+money(r.hc_tele_payments?.amount_cents)+'<p>Pago: '+E(r.hc_tele_payments?.payment_id||'Ver revisión de pagos')+'</p><p>Gestioná el reintegro desde Mercado Pago y comprobá su estado antes de informar al paciente.</p></article>').join('')+'<h3>Pagos duplicados o fuera de reserva</h3>'+j.paymentReviews.map(r=>'<p>'+E(r.payment_id)+' · '+E(r.review_reason)+'</p>').join('');el.querySelector('form').onsubmit=e=>{e.preventDefault();const f=e.target;run(e.submitter,async()=>{await api('saveAdminSettings',{revision:s.revision,settings:{commission_bps:Math.round(Number(f.elements.percent.value)*100),office_deposit_bps:Math.round(Number(f.elements.officeDeposit.value)*100),cancellation_policy:f.elements.policy.value,enabled:f.elements.enabled.checked}});await window.hc292Admin();},q('#hc292AdminStatus'));};}catch(e){if(el.isConnected)q('#hc292AdminStatus').textContent=e.message;}};
+          @@ -51605,3 +51708,3 @@ window.hc292OpenVideo=async function(id,host){
+             await newPeer(rtc);if(side==='client')await offer();else await send('restart',{at:Date.now()});poll=setInterval(consume,1800);beat=setInterval(heartbeat,4000);timer=setInterval(drawClock,1000);await consume();await heartbeat();
+          -  visit=await api('visit',{visitId:id});if(visit.side==='provider'){root.classList.add('hc297CallWithNotes');window.hc297MountClinical(root,id).catch(e=>status.textContent=e.message);}find('[data-doc-refresh]').onclick=e=>run(e.currentTarget,()=>window.hc292Documents(find('[data-room-docs]'),id,visit),status);await window.hc292Documents(find('[data-room-docs]'),id,visit);docsPoll=setInterval(async()=>{if(!live())return;try{await extensionIfNeeded();}catch{}},10000);
+          +  visit=await api('visit',{visitId:id});if(visit.side==='provider'){if(visit.role==='medico'&&!root.querySelector('.hc334Platforms'))root.insertAdjacentHTML('beforeend',hc334Platforms(false));root.classList.add('hc297CallWithNotes');window.hc297MountClinical(root,id).catch(e=>status.textContent=e.message);}find('[data-doc-refresh]').onclick=e=>run(e.currentTarget,()=>window.hc292Documents(find('[data-room-docs]'),id,visit),status);await window.hc292Documents(find('[data-room-docs]'),id,visit);docsPoll=setInterval(async()=>{if(!live())return;try{await extensionIfNeeded();}catch{}},10000);
+            }catch(e){if(live()){status.textContent=e.message;stream?.getTracks().forEach(t=>t.stop());pc?.close();find('nav').hidden=true;find('[data-clock]').textContent='Sin iniciar';}}
+          @@ -52319,3 +52422,4 @@ let lastTasks='';window.hc306RefreshPrescriptions=()=>{
+            const cl=getClinical(),items=selectedPatientId?cl[selectedPatientId]?.prescripciones?.infusionesContinuas||[]:Object.values(cl).flatMap(c=>c?.prescripciones?.infusionesContinuas||[]);
+          - const tasks=JSON.stringify([hcNursePrescriptionTasks(items),items.map(i=>[i.id,window.hc306IsCurrentPrescription(i)])]);forceRx=tasks!==lastTasks;lastTasks=tasks;try{renderPrescripciones();}finally{forceRx=false;}
+          + const active=selectedPatientId?null:Object.values(cl).map(c=>hc334ActiveOrders(c).map(i=>i.id));
+          + const tasks=JSON.stringify([active,hcNursePrescriptionTasks(items),items.map(i=>[i.id,window.hc306IsCurrentPrescription(i)])]);forceRx=tasks!==lastTasks;lastTasks=tasks;try{renderPrescripciones();}finally{forceRx=false;}
+           };
+          @@ -53155,3 +53259,3 @@ body :is(#hc289Portal,#hc289Dialog) .hc289Slots button[aria-pressed=true] {
+                     'aria-label="'+E(dayLabel(key)+(summary?' · '+summary:''))+'"><span>'+d.getDate()+'</span>'+
+          -          (summary?'<small>'+E(summary)+'</small>':'')+'</button>';
+          +          (summary?'<small title="'+E(summary)+'">'+(options.eventLabel?E(summary):events.length+'<span class="hc334CountLabel">'+(events.length===1?' turno':' turnos')+'</span>')+'</small>':'')+'</button>';
+                 });
+          @@ -55245,3 +55349,5 @@ function mount(textarea){
+            wrapper.addEventListener('focusin',()=>{if(!moving){build();wrapper.classList.add('editing333');status();}});
+          - wrapper.addEventListener('focusout',()=>queueMicrotask(()=>{
+          + // Avoid moving a submit button between pointerdown and click.
+          + wrapper.addEventListener('focusout',()=>queueMicrotask(function leave(){
+          +   if(window.hc334PointerDown){window.addEventListener('hc334Release',leave,{once:true});return;}
+              if(moving||sheet||wrapper.contains(document.activeElement))return;
+          @@ -55784,3 +55890,3 @@ window.HC322TransportDirectory=transportDirectory;
+           enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
+          -window.HC_DEMO_VERSION='v333';document.title='Hospitalito · Historia Clínica Digital · v333';
+          +window.HC_DEMO_VERSION='v334';document.title='Hospitalito · Historia Clínica Digital · v334';
+           })();
+          @@ -56545,3 +56651,9 @@ function commitNutrition(pid,draft,existingId,requestedState){
+             updateNutritionPrescription(pid,cl,cur,request,!requestedState);
+          +  const changed=cur.prescripciones.infusionesContinuas.find(row=>row.linkedModuleId===request.id);
+          +  if(!changed)throw Error('No se encontró la indicación de Nutrición.');
+             setClinical(cl);
+          +  const persisted=getClinical()[pid];
+          +  if(!persisted?.nutritionRequests?.some(r=>r.id===request.id&&r.updatedAt===now)||
+          +     !persisted?.prescripciones?.infusionesContinuas?.some(r=>r.id===changed.id&&r.nutritionStatus===state))
+          +     throw Error('Verificá los permisos de escritura y volvé a intentar.');
+             window.hc224MarkClinicalFieldDirty?.(pid,'nutritionRequests');
+          @@ -56595,5 +56707,23 @@ window.hc324MountNutrition=(root,pid,canEdit)=>{
+             };
+          +  const feedback=document.createElement('p');
+          +  feedback.className='hc334NutStatus';feedback.setAttribute('role','status');cancel.after(feedback);
+          +  const priority=q('#nutReqTiming',root);
+          +  priority.required=true;priority.setAttribute('aria-label','Prioridad y programación obligatoria');
+          +  priority.closest('.field').querySelector('label').textContent='Prioridad y programación *';
+          +  priority.querySelector('option[value=""]').textContent='Elegí una opción…';
+          +  const immediate=document.createElement('option');immediate.value='now';immediate.textContent='Desde ahora';priority.options[0].after(immediate);
+          +  if(savedEdit&&(getClinical()[pid]?.nutritionRequests||[]).find(r=>r.id===savedEdit)?.timing==='now')priority.value='now';
+          +  function scheduling(){
+          +    const timed=priority.value==='custom';
+          +    q('#nutReqAt',root).closest('.field').hidden=!timed;
+          +    q('#nutReqDate',root).closest('.field').hidden=!priority.value||['urgent','now'].includes(priority.value);
+          +  }
+          +  priority.addEventListener('change',scheduling);scheduling();
+             save.onclick=()=>{
+               try{
+          -      const timing=hc264ReadRequestTiming(root,'nutReq');
+          +      if(!priority.value){
+          +        feedback.textContent='Para guardar, elegí la prioridad y programación de la dieta.';
+          +        priority.focus();return;
+          +      }
+          +      const timing=priority.value==='now'?{priority:'scheduled',timing:'now',scheduledDate:isoNowLocalFull().slice(0,10),scheduledAt:isoNowLocalFull()}:hc264ReadRequestTiming(root,'nutReq');
+                 const meals=window.hc306ReadNutritionMeals(root);
+          @@ -56605,3 +56735,5 @@ window.hc324MountNutrition=(root,pid,canEdit)=>{
+                 renderNUT();
+          -    }catch(error){toast(error.message);}
+          +      const message=q('.hc334NutStatus',root);
+          +      if(message)message.textContent='Solicitud guardada. Ya figura en Prescripciones.';
+          +    }catch(error){feedback.textContent='No se pudo completar el guardado. '+error.message;toast(error.message);}
+             };
+          @@ -56640,3 +56772,3 @@ function studyForm(pid,onSaved){
+             const captured=scope();
+          -  const fields='<form class="hc324StudyForm"><label>Nombre del estudio<input name="title" list="hc324StudySuggestions" maxlength="160" placeholder="Ej.: Ergometría" required></label><datalist id="hc324StudySuggestions">'+supportedStudies.map(title=>'<option value="'+esc(title)+'"></option>').join('')+'</datalist><label>Informe<textarea name="report" rows="4" maxlength="15000"></textarea></label><label>Archivo · PDF o imagen, hasta 5 MB<input name="attachment" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label><label class="hc324Check"><input name="published" type="checkbox">Publicar en Mis estudios del paciente vinculado</label><div class="hc324Actions"><button class="btn primary" type="submit">Guardar informe</button><span role="status"></span></div></form>';
+          +  const fields='<form class="hc324StudyForm"><label>Nombre del estudio<input name="title" list="hc324StudySuggestions" maxlength="160" placeholder="Ej.: Ergometría" required></label><datalist id="hc324StudySuggestions">'+supportedStudies.map(title=>'<option value="'+esc(title)+'"></option>').join('')+'</datalist><label>Informe<textarea name="report" rows="4" maxlength="15000"></textarea></label><label>Archivo · PDF o imagen, hasta 5 MB<input name="attachment" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label><div class="hc324Actions"><button class="btn primary" type="submit">Guardar solo en la institución</button><button class="btn" type="submit" data-share-study>Guardar y publicar en el portal…</button><span role="status"></span></div></form>';
+             const d=dialog('Cargar informe de estudio',fields,'hc324StudyDialog'),form=q('form',d),status=q('[role=status]',form),submit=q('[type=submit]',form);
+          @@ -56647,6 +56779,8 @@ function studyForm(pid,onSaved){
+               if(captured!==scope()||String(selectedPatientId)!==String(pid)){status.textContent='Cambió el paciente o la institución. Volvé a abrir el formulario.';return;}
+          -    const values={title:form.elements.title.value.trim(),report:form.elements.report.value.trim(),published:form.elements.published.checked};
+          +    const values={title:form.elements.title.value.trim(),report:form.elements.report.value.trim(),published:event.submitter?.hasAttribute('data-share-study')===true};
+               const file=form.elements.attachment.files[0];
+               if(!values.title||!file&&!values.report){status.textContent='Indicá el estudio y agregá el informe o un archivo.';return;}
+          +    if(values.published&&!window.hc334Approve(pid,values.title))return;
+               submit.disabled=true;
+          +    form.querySelector('[data-share-study]').disabled=true;
+               status.textContent='Guardando informe…';
+          @@ -56659,3 +56793,3 @@ function studyForm(pid,onSaved){
+               }catch(error){status.textContent=error.message;}
+          -    finally{submit.disabled=false;}
+          +    finally{submit.disabled=false;form.querySelector('[data-share-study]').disabled=false;}
+             };
+          @@ -56691,2 +56825,3 @@ window.hc324MountStudies=(root,pid,canWrite)=>{
+                   try{
+          +          if(button.dataset.published!=='true'&&!window.hc334Approve(pid,reports.find(r=>r.id===button.dataset.studyPublish)?.title))return;
+                     await api('clinicalStudyPublish',{institutionId,patientId:pid,id:button.dataset.studyPublish,published:button.dataset.published!=='true'});
+          @@ -57222,2 +57357,165 @@ body[data-hc289-mode=dark] .hc320RichInput:not(.hc333Sheet *) font[color="#a85b0
+           </style>
+          +<style id="hc334style">
+          +#previewModal #previewCard .bar{cursor:move;touch-action:none;user-select:none;gap:8px}
+          +#previewModal #previewCard .bar>div{flex:1}
+          +#previewModal #previewCard .bar button{cursor:pointer}
+          +#previewModal #previewFrame{min-height:0;flex:1}
+          +#previewModal #previewCard{max-height:96dvh;max-width:98vw}
+          +#medNutricion .hc334NutStatus:not(:empty){padding:7px;border-inline-start:4px solid var(--hc-theme-accent);font-weight:700;color:var(--hc-theme-text);background:var(--hc-theme-accent-soft)}
+          +#medNutricion .imgTimingControls .field[hidden]{display:none!important}
+          +body #appMed #medPanel #medPres .hc325IndicationList .hc323NutritionRow{display:flex!important;flex-flow:row nowrap!important;align-items:center!important;min-height:34px!important;height:auto!important;padding:4px 6px!important}
+          +body #appMed #medPanel #medPres .hc323NutritionRow .hc325NutritionDetails{display:flex!important;flex:1 1 0!important;flex-flow:row wrap!important;align-items:center!important;min-width:0!important;width:auto!important;gap:3px 7px!important;line-height:1.25!important}
+          +body #appMed #medPanel #medPres .hc325NutritionDetails strong{display:inline!important;white-space:nowrap!important;flex:0 0 auto!important;width:auto!important;word-break:normal!important;font-size:12px!important}
+          +body #appMed #medPanel #medPres .hc325NutritionDescription{flex:1 1 112px!important;width:auto!important;word-break:normal!important;white-space:normal!important;overflow-wrap:break-word!important}
+          +body #appMed #medPanel #medPres .hc323NutritionRow .hc325RxPencil{flex:0 0 30px!important;width:30px!important}
+          +body :is(#hc297Workspace,#hc289Dialog,#hc289Portal) .hc310Calendar .hc310MonthGrid>button[data-day-key]{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;min-width:0!important;padding:2px!important}
+          +body :is(#hc297Workspace,#hc289Dialog,#hc289Portal) .hc310Calendar .hc310MonthGrid>button[data-day-key]>span{font-size:clamp(15px,1.45vw,22px)!important;font-weight:800!important;line-height:1.05!important}
+          +body :is(#hc297Workspace,#hc289Dialog,#hc289Portal) .hc310Calendar .hc310MonthGrid>button[data-day-key]>small,
+          +body #hc289AgendaCalendar [data-289-day]>small,body .hc323CalendarGrid button[data-date] small{
+          + display:block!important;width:fit-content!important;max-width:100%!important;box-sizing:border-box!important;font-size:11px!important;line-height:1.25!important;font-weight:650!important;background:#154778!important;color:#fff!important;-webkit-text-fill-color:#fff!important;padding:2px 6px!important;border-radius:9px!important;white-space:normal!important;overflow-wrap:normal!important
+          +}
+          +body #hc289Dialog [data-hc318-hours-calendar] .hc310MonthGrid>button[data-day-key]>small{border-radius:5px!important;font-size:10px!important;padding-inline:2px!important}
+          +@media(max-width:640px){
+          + body :is(#hc297Workspace,#hc289Dialog,#hc289Portal) .hc310Calendar .hc310MonthGrid>button[data-day-key]>small{font-size:10px!important;padding:1px 3px!important}
+          + body .hc310MonthGrid [data-day-key] .hc334CountLabel{display:none!important}
+          +}
+          +body .hc334Platforms{margin:9px 0;min-width:0;max-width:100%}
+          +body .hc334Platforms .ambRxPlatforms,body .hc334Shortcuts{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0}
+          +body :is(#hc297Workspace,#hc289Dialog,#medPanel,#appMed,.hc334Platforms) .ambRxPlatforms .hc334Platform{
+          + display:flex!important;flex:1 1 105px!important;flex-direction:column!important;align-items:center!important;gap:4px!important;max-width:183px!important;min-width:0!important;
+          + height:auto!important;border:1px solid #b3c5d8!important;background:white!important;color:#183657!important;border-radius:9px!important;font:600 12px/1.25 system-ui!important;padding:8px!important;text-decoration:none!important}
+          +body .hc334Platforms .hc334Platform img{width:100%!important;height:32px!important;max-width:138px!important;object-fit:contain!important}
+          +body :is(#hc297Workspace,#hc289Dialog,#medPanel,#appMed,.hc334Platforms) .ambRxPlatforms .hc334Platform span{color:#183657!important;-webkit-text-fill-color:#183657!important}
+          +body .hc334Platform:hover{box-shadow:0 0 0 2px var(--hc-theme-accent)!important}
+          +.hc334Shortcut{display:flex;align-items:center;gap:4px}
+          +.hc334Shortcut a{color:var(--hc-theme-text);text-decoration:underline}
+          +.hc334Share{width:min(460px,95vw)}
+          +.hc334Shortcut img{height:27px;max-width:90px;object-fit:contain;vertical-align:middle;margin-inline-end:6px;border-radius:4px;background:white}
+          +
+          +</style>
+          +<script id="hc334">
+          +(()=>{
+          +function reportContent(item,field){
+          + const lab=field==='labResults';
+          + const text=String(lab?(item.prettyText||item.resultText||item.text||item.freeNote||''):(item.report||item.prettyText||item.resultText||item.text||''));
+          + const files=(!lab&&Array.isArray(item.files)?item.files:[]).filter(f=>/^data:(application\/pdf|image\/(jpeg|png|webp));base64,[a-z0-9+/=]+$/i.test(f?.dataUrl||'')).map(f=>({name:String(f.name||'Adjunto'),data:f.dataUrl}));
+          + return {id:String(item.id),field,title:lab?'Laboratorio':String(item.study||'Estudio'),text,files,date:item.editedAt||item.reportedAt||item.reported_at,author:item.reportedBy};
+          +}
+          +function authorized(r,field){
+          + const me=getCurrentUser();
+          + return !!me?.username&&r?.reportedBy===me.username&&['medico',field==='labResults'?'bioquimico':'imagenologo'].includes(me.role);
+          +}
+          +window.hc334ShareButton=(pid,r,field)=>authorized(r,field)?
+          + '<button type="button" class="btn small" data-report-visibility="'+escHTML(r.id)+'" data-field="'+field+'" data-patient="'+escHTML(pid)+'">Portal del paciente…</button>':'';
+          +window.hc334Approve=(pid,title)=>confirm('¿Autorizás publicar «'+(title||'Informe')+'» y sus adjuntos en Mis Estudios de '+buildPatientDisplayName(findPatient(pid))+'?');
+          +window.hc334OfferReport=(pid,item,field,fresh=true)=>{
+          + if(!authorized(item,field))return;
+          + const report=reportContent(item,field);
+          + const owner=session.username,inst=hcGlobalCurrentInstitutionId()||session.institutionId;
+          + const current=()=>session?.username===owner&&(hcGlobalCurrentInstitutionId()||session?.institutionId)===inst;
+          + const name=buildPatientDisplayName(findPatient(pid));
+          + const dialog=HC320UI.openDialog('<header><b>'+escHTML(report.title)+'</b>'+HC320UI.closeButton()+'</header><p>'+escHTML(name)+' · '+escHTML(dmyhmFromISODateTime(report.date))+'</p>'+
+          + '<p>¿Autorizás que el paciente vinculado vea este informe en Mis Estudios?</p><p>Se comparte el texto y los PDF e imágenes compatibles ('+report.files.length+'). Los enlaces a visores y otros archivos quedan en la institución.</p>'+
+          + '<div class="hc324Actions"><button type="button" class="btn" data-private>Ahora no</button><button type="button" class="btn primary" data-approve-report disabled>Autorizar publicación</button></div><p role="status"></p>','Portal del paciente','hc334Share');
+          + const action=dialog.querySelector('[data-approve-report]'),status=dialog.querySelector('[role=status]'),cancel=dialog.querySelector('[data-private]');
+          + cancel.onclick=()=>dialog.close();
+          + let digest,published=false;
+          + async function call(operation,value){
+          +   if(!current()||!dialog.open)throw Error('Cambió la sesión.');
+          +   if(!digest){
+          +     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(report)));
+          +     digest=[...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,'0')).join('');
+          +   }
+          +   if(!current()||!dialog.open)throw Error('Cambió la sesión.');
+          +   return window.hc289PortalApi(operation,{institutionId:inst,patientId:pid,id:item.id,field,digest,published:value});
+          + }
+          + async function refresh(){
+          +   status.textContent='Consultando autorización…';action.disabled=true;
+          +   try{
+          +     published=(await call('reportVisibility')).published===true;
+          +     action.textContent=published?'Retirar del portal':'Autorizar publicación';
+          +     cancel.textContent='Cerrar';
+          +     status.textContent=published?'Publicado en Mis Estudios.':'Esta versión es privada.';
+          +     action.onclick=save;
+          +   }catch(e){status.textContent=e.message;action.textContent='Volver a consultar';action.onclick=refresh;}
+          +   finally{action.disabled=false;}
+          + }
+          + async function save(){
+          +   if(action.disabled||!current())return;
+          +   action.disabled=true;cancel.disabled=true;status.textContent='Guardando la decisión…';
+          +   try{
+          +     if(fresh&&hcBackendConfigured())await hcBackendPushNow(false);
+          +     const next=!published;
+          +     const response=await call('changeReportVisibility',next);
+          +     if(response.published!==next)throw Error('No se confirmó el cambio.');
+          +     published=next;fresh=false;cancel.textContent='Cerrar';
+          +     action.textContent=published?'Retirar del portal':'Autorizar publicación';
+          +     status.textContent=published?'Publicado en Mis Estudios.':'Retirado del portal.';
+          +   }catch(e){status.textContent='No se confirmó la publicación. '+e.message;action.textContent='Volver a consultar';action.onclick=refresh;}
+          +   finally{action.disabled=false;cancel.disabled=false;}
+          + }
+          + if(fresh){status.textContent='Esta versión queda privada salvo que autorices la publicación.';action.disabled=false;action.onclick=save;}
+          + else refresh();
+          +};
+          +window.hc334Result=r=>'<article class="hc289Panel"><b>'+escHTML(r.institutionName)+' · '+escHTML(r.title)+'</b><p>'+escHTML(window.HC313.dateTime(r.date))+'</p><pre class="hc289ResultText">'+escHTML(r.text)+'</pre>'+
+          + (r.files||[]).map((name,index)=>'<button type="button" data-published-file="'+escHTML(r.id)+'" data-site="'+escHTML(r.institutionId)+'" data-index="'+index+'">Abrir '+escHTML(name)+'</button>').join('')+'</article>';
+          +document.addEventListener('click',async e=>{
+          + const b=e.target.closest('[data-report-visibility]');
+          + if(b){
+          +   const {patient,field,reportVisibility}=b.dataset;
+          +   const r=getClinical()?.[patient]?.[field]?.find(x=>x.id===reportVisibility);
+          +   if(r)window.hc334OfferReport(patient,r,field,false);
+          + }
+          + const f=e.target.closest('#hc289Portal [data-published-file]');
+          + if(!f)return;
+          + f.disabled=true;
+          + try{
+          +   const {data,name}=await hc289PortalApi('publishedClinicalFile',{institutionId:f.dataset.site,field:'imageResults',id:f.dataset.publishedFile,index:Number(f.dataset.index)});
+          +   if(!f.isConnected||!/^data:(application\/pdf|image\/(jpeg|png|webp));base64,/i.test(data))throw Error('No se pudo abrir el adjunto.');
+          +   const file=await (await fetch(data)).blob(),url=URL.createObjectURL(file);
+          +   const d=HC320UI.openDialog('<header><strong>'+escHTML(name)+'</strong>'+HC320UI.closeButton()+'</header>','Adjunto del estudio','hc324StudyDialog');
+          +   const v=document.createElement(file.type==='application/pdf'?'iframe':'img');
+          +   v.title=name;v.src=url;v.style.cssText='display:block;width:100%;height:62dvh;object-fit:contain;border:0';d.append(v);
+          +   const link=document.createElement('a');link.href=url;link.download=name;link.textContent='Descargar archivo';d.append(link);
+          +   d.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});
+          + }catch(error){window.hc289Toast(error.message);}
+          + finally{f.disabled=false;}
+          +});
+          +})();
+          +(()=>{
+          +'use strict';
+          +const q=s=>document.querySelector(s);
+          +let release;
+          +function finish(){
+          +  clearTimeout(release);
+          +  release=setTimeout(()=>{
+          +    window.hc334PointerDown=false;
+          +    window.dispatchEvent(new Event('hc334Release'));
+          +  },30);
+          +}
+          +window.addEventListener('pointerdown',()=>{clearTimeout(release);window.hc334PointerDown=true;},true);
+          +for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,finish,event!=='blur');
+          +const preview=q('#previewModal'),card=q('#previewCard'),bar=q('#previewCard .bar');
+          +q('#hc334Print').onclick=()=>{const w=q('#previewFrame').contentWindow;w.focus();w.print();};
+          +let drag;
+          +function center(){card.style.transform='';drag=null;}
+          +new MutationObserver(center).observe(preview,{attributes:true,attributeFilter:['class']});
+          +window.addEventListener('resize',center);
+          +bar.addEventListener('dblclick',e=>{if(!e.target.closest('button'))center();});
+          +bar.addEventListener('pointerdown',e=>{
+          +  if(e.button!==0||e.target.closest('button'))return;
+          +  const r=card.getBoundingClientRect();
+          +  drag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height};
+          +  bar.setPointerCapture(e.pointerId);e.preventDefault();
+          +});
+          +bar.addEventListener('pointermove',e=>{
+          +  if(!drag||drag.id!==e.pointerId)return;
+          +  const dx=Math.max(0,(innerWidth-drag.w)/2),dy=Math.max(0,(innerHeight-drag.h)/2);
+          +  const x=Math.max(-dx,Math.min(dx,e.clientX-drag.x-dx)),y=Math.max(-dy,Math.min(dy,e.clientY-drag.y-dy));
+          +  card.style.transform='translate('+x+'px,'+y+'px)';
+          +});
+          +bar.addEventListener('lostpointercapture',()=>{drag=null;});
+          +})();
+          +
+          +</script>
+           </body>
+          diff --git a/supabase/functions/hospitalito-portal/index.ts b/supabase/functions/hospitalito-portal/index.ts
+          index bbbbf74..e4f9193 100644
+          --- a/supabase/functions/hospitalito-portal/index.ts
+          +++ b/supabase/functions/hospitalito-portal/index.ts
+          @@ -222,2 +222,50 @@ async function clinicalStudyAction(c:any,a:any,inst:string,action:string,b:any){
+           
+          +function reportContent(item:any,field:string){
+          + const lab=field==='labResults';
+          + const text=String(lab?(item.prettyText||item.resultText||item.text||item.freeNote||''):(item.report||item.prettyText||item.resultText||item.text||''));
+          + const files=(!lab&&Array.isArray(item.files)?item.files:[]).filter((f:any)=>/^data:(application\/pdf|image\/(jpeg|png|webp));base64,[a-z0-9+/=]+$/i.test(f?.dataUrl||'')).map((f:any)=>({name:String(f.name||'Adjunto'),data:f.dataUrl}));
+          + return {id:String(item.id),field,title:lab?'Laboratorio':String(item.study||'Estudio'),text,files,date:item.editedAt||item.reportedAt||item.reported_at,author:item.reportedBy};
+          +}
+          +const REPORT_PERMISSIONS='hc_clinical_report_permissions';
+          +async function reportAction(c:any,a:any,inst:string,b:any){
+          + const field=b.field,id=text(b.id,160),patientId=text(b.patientId,160);
+          + if(!['labResults','imageResults'].includes(field)||!id||!inst)throw Error('Informe inválido.');
+          + const site=await institution(c,inst);
+          + const downloading=b.action==='publishedClinicalFile';
+          + let pid=patientId;
+          + if(downloading){
+          +   client(a);
+          +   const link=await verified(c,a.username,inst);
+          +   pid=link?.patient_id;
+          +   if(!pid||field!=='imageResults')throw Error('Estudio no disponible.');
+          + }else{
+          +   if(!pid||a.institutionId!==inst||!['medico',field==='labResults'?'bioquimico':'imagenologo'].includes(a.role))throw Error('Acceso no autorizado.');
+          +   const permission=ok(await c.rpc('hc284_access_mode',{p_data_id:site.data_institution_id,p_username:a.username}));
+          +   if(permission==='ro')throw Error('Acceso de solo lectura.');
+          + }
+          + const state=ok(await c.from('hc_state').select('payload').eq('institution_id',site.data_institution_id).eq('bucket','clinical').eq('record_id',pid+'::'+field).eq('deleted',false).maybeSingle());
+          + const item=state?.payload?.value?.find((r:any)=>String(r?.id)===id&&!r.deletedAt&&!r.deleted);
+          + if(!item||!item.reportedBy||!item.reportedAt)throw Error('El informe todavía no está sincronizado.');
+          + const report=reportContent(item,field);
+          + const digest=await hash(JSON.stringify(report));
+          + const key={institution_id:inst,patient_id:pid,field,result_id:id};
+          + if(downloading){
+          +   const permit=ok(await c.from(REPORT_PERMISSIONS).select('published').match({...key,author:item.reportedBy,digest,published:true}).maybeSingle());
+          +   const file=Number.isInteger(b.index)&&report.files[b.index];
+          +   if(!permit||!file)throw Error('Adjunto no disponible.');
+          +   await audit(c,a,'read_published_attachment',inst,id,{field,index:b.index});
+          +   return response({ok:true,...file});
+          + }
+          + if(item.reportedBy!==a.username)throw Error('Solo el autor puede autorizar la publicación.');
+          + if(b.digest!==digest)throw Error('Esperá a que se sincronice la última versión y volvé a intentar.');
+          + if(!report.text.trim()&&!report.files.length)throw Error('Se necesita texto, un PDF o una imagen.');
+          + if(b.action==='reportVisibility'){
+          +   const r=ok(await c.from(REPORT_PERMISSIONS).select('published').match({...key,author:a.username,digest}).maybeSingle());
+          +   return response({ok:true,published:r?.published===true});
+          + }
+          + if(typeof b.published!=='boolean')throw Error('Elegí si querés publicar este informe.');
+          + ok(await c.from(REPORT_PERMISSIONS).upsert({...key,author:a.username,digest,published:b.published,changed_at:new Date().toISOString()}));
+          + await audit(c,a,b.published?'authorize_report':'withdraw_report',inst,id,{field});
+          + return response({ok:true,published:b.published});
+          +}
+           async function clientData(c:any,a:any){
+          @@ -227,3 +275,21 @@ async function clientData(c:any,a:any){
+            for(const link of links){const inst=await institution(c,link.institution_id);if(!link.patient_id)continue;const fields=['labResults','microResults','imageResults'],ids=fields.map(f=>link.patient_id+'::'+f);const rows=ok(await c.from('hc_state').select('record_id,payload').eq('institution_id',inst.data_institution_id).eq('bucket','clinical').in('record_id',ids).eq('deleted',false));
+          -  for(const row of rows){for(const item of Array.isArray(row.payload?.value)?row.payload.value:[]){if(!item.reportedAt&&!item.reported_at)continue;results.push({id:String(item.id),institutionId:inst.id,institutionName:inst.display_name||inst.name,kind:row.record_id.endsWith('labResults')?'lab':row.record_id.endsWith('microResults')?'micro':'image',date:item.editedAt||item.reportedAt||item.reported_at,text:text(item.prettyText||item.resultText||item.text,40000)});}}
+          +  const permissions=ok(await c.from(REPORT_PERMISSIONS).select('field,result_id,author,digest').eq('institution_id',inst.id).eq('patient_id',link.patient_id).eq('published',true));
+          +  for(const row of rows){
+          +   const field=fields.find(f=>row.record_id===link.patient_id+'::'+f);
+          +   if(!field)continue;
+          +   for(const item of Array.isArray(row.payload?.value)?row.payload.value:[]){
+          +    if(item?.deletedAt||item?.deleted||(!item?.reportedAt&&!item?.reported_at))continue;
+          +    if(field==='microResults'){
+          +      results.push({id:String(item.id),institutionId:inst.id,institutionName:inst.display_name||inst.name,kind:'micro',date:item.editedAt||item.reportedAt||item.reported_at,text:text(item.prettyText||item.resultText||item.text,40000)});
+          +      continue;
+          +    }
+          +    const permit=permissions.find((p:any)=>p.field===field&&p.result_id===String(item.id)&&p.author===item.reportedBy);
+          +    if(!permit)continue;
+          +    const report=reportContent(item,field);
+          +    if(permit.digest!==await hash(JSON.stringify(report)))continue;
+          +    results.push({id:report.id,institutionId:inst.id,institutionName:inst.display_name||inst.name,
+          +     kind:field==='labResults'?'lab':'image',source:'approved-result',date:report.date,title:report.title,text:report.text,
+          +     files:report.files.map((f:any)=>f.name)});
+          +   }
+          +  }
+             const published=ok(await c.from(STUDY_TABLE).select(STUDY_COLUMNS).eq('institution_id',inst.id).eq('patient_id',link.patient_id).not('published_at','is',null).order('created_at',{ascending:false}).limit(200));
+          @@ -243,2 +309,3 @@ Deno.serve(async(req:Request)=>{
+            if(action==='me')return response(await profile(c,a));
+          + if(['reportVisibility','changeReportVisibility','publishedClinicalFile'].includes(action))return await reportAction(c,a,inst,b);
+            if(action==='saveIdentityRotation'){
+          diff --git a/supabase/migrations/20261218020215_hospitalito_report_permissions.sql b/supabase/migrations/20261218020215_hospitalito_report_permissions.sql
+          new file mode 100644
+          index 0000000..3f667da
+          --- /dev/null
+          +++ b/supabase/migrations/20261218020215_hospitalito_report_permissions.sql
+          @@ -0,0 +1,15 @@
+          +-- No implicit publication of a clinical result, including older records.
+          +create table public.hc_clinical_report_permissions (
+          +  institution_id text not null references public.hc_auth_institutions(id),
+          +  patient_id text not null,
+          +  field text not null check(field in ('labResults','imageResults')),
+          +  result_id text not null,
+          +  author text not null,
+          +  digest text not null check(length(digest)=64),
+          +  published boolean not null default false,
+          +  changed_at timestamptz not null default now(),
+          +  primary key(institution_id,patient_id,field,result_id)
+          +);
+          +alter table public.hc_clinical_report_permissions enable row level security;
+          +revoke all on public.hc_clinical_report_permissions from public, anon, authenticated;
+          +grant select,insert,update on public.hc_clinical_report_permissions to service_role;
+          diff --git a/tests/clinical-v334.cjs b/tests/clinical-v334.cjs
+          new file mode 100644
+          index 0000000..0d4f0b0
+          --- /dev/null
+          +++ b/tests/clinical-v334.cjs
+          @@ -0,0 +1,142 @@
+          +const fs = require('node:fs');
+          +const { chromium } = require('playwright');
+          +const path = require('node:path');
+          +const file = process.argv[2] || path.join(__dirname,'../index.html');
+          +const html = fs.readFileSync(file,'utf8');
+          +const url = 'https://hospitalito-audit.test/';
+          +const widths = process.env.HOSPITALITO_QA_WIDTH ? [Number(process.env.HOSPITALITO_QA_WIDTH)] : [1280,390];
+          +(async()=>{
+          +const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE||undefined});
+          +
+          +try {
+          + for(const width of widths){
+          +  const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',isMobile:width<800,hasTouch:width<800});
+          +  const errors=[];page.on("dialog",async d=>{console.log(d.message());await d.accept()});page.on("console",m=>{if(m.type()==="log")console.log(m.text())});page.on("pageerror",error=>errors.push(error.message));
+          +  await page.route('**/*',route=>{
+          +    const req=route.request();if(req.url()===url)return route.fulfill({contentType:'text/html',body:html});
+          +    if(req.url().startsWith(url+"fonts333/"))return route.fulfill({contentType:"font/woff2",path:path.join(__dirname,"..",new URL(req.url()).pathname)});
+          +    let action;try{action=req.postDataJSON()?.action;}catch{}
+          +    const result=action==='publicBranding'?{ok:true,settings:{programName:'Hospitalito'}}:action==='calendar'?{ok:true,days:[]}:action==='directory'?{ok:true,institutions:[],providers:[]}:{ok:true,documents:[],visits:[],appointments:[],reports:[],prescriptions:[],services:[],items:[]};
+          +    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
+          +  });
+          +  await page.goto(url);
+          +  await page.waitForSelector('#loginPass',{timeout:8000});
+          +  await page.evaluate(()=>{
+          +    session={username:'qa',role:'medico',institutionId:'inst',name:'Profesional de prueba'};
+          +    getCurrentUser=()=>({id:'qa',...session,active:true});
+          +    saveJSON(LS.users,[getCurrentUser()]);saveJSON(LS.session,session);
+          +    saveJSON(LS.patients,[{id:'p',dni:'00000001',lastName:'Paciente',firstNames:'Prueba',hc:'QA-1'}]);
+          +    saveJSON(LS.beds,[{id:'UTI-1',area:'UTI',bed:'1',label:'UTI 1'}]);
+          +    saveJSON(LS.registry,[{id:'a',patientId:'p',active:true,bedId:'UTI-1',admDateTime:isoNowLocalFull()}]);
+          +    hcBackendConfigured=()=>false;hc270CheckScope=()=>{};hcBackendScheduleUrgentPush=()=>{};hcBackendMarkLocalSavedSoon=()=>{};
+          +    const now=Date.now(),day=isoNowLocalFull().slice(0,10),inst=localStorage.getItem(LS.backendRegistryId)||'inst';
+          +    localStorage.setItem('hc306.shift.'+inst+'.qa',JSON.stringify({id:'workshift:'+inst+':qa:'+day,kind:'work_shift',user:'qa',institutionDataId:inst,dateLocal:day,startDateTime:new Date(now-3600000).toISOString(),endDateTime:new Date(now+3600000).toISOString(),services:['UTI']}));
+          +    selectedPatientId='p';medTab='ingreso';showAppByRole('medico');renderMed();
+          +  });
+          +  page.setDefaultTimeout(4500);
+          +  const assert=require('node:assert/strict');
+          +  const touch=width<800;
+          +  const activate=b=>touch?b.tap():b.click();
+          +  await page.waitForTimeout(500);
+          +const tab=async t=>{await page.evaluate(name=>{medTab=name;renderMed()},t);await page.waitForTimeout(160)};
+          +await tab('nutricion');
+          +const save=page.locator('#btnSaveNutReq');
+          +await activate(save);
+          +assert.match(await page.locator('.hc334NutStatus').innerText(),/prioridad/);
+          +await page.locator('#nutType').selectOption({index:1});
+          +await page.locator('#nutReqTiming').selectOption('now');
+          +await page.locator('#nutRate').fill('30');
+          +await page.locator('#nutNote + .hc320Rich .hc320RichInput').fill('Prueba');
+          +await activate(save);
+          +assert.equal(await page.locator('.hc324NutritionRow').count(),1);
+          +assert(await page.evaluate(()=>getClinical().p.nutritionRequests[0].id===getClinical().p.prescripciones.infusionesContinuas[0].linkedModuleId));
+          +await tab('prescripciones');
+          +const nut=page.locator('.hc323NutritionRow strong');
+          +assert((await nut.boundingBox()).height<30);
+          +assert.equal(await nut.innerText(),'Nutrición enteral');
+          +console.log('nutrition ok');
+          +await page.evaluate(()=>{
+          + const c=getClinical(),start=hcLocalDateTimeValue(new Date(Date.now()-400000)),old=hcLocalDateTimeValue(new Date(Date.now()-86400000*3));
+          + c.p.prescripciones.infusionesContinuas=[
+          +  {id:'past',drugId:'qa',drugName:'Amiodarona',type:'medicacion',via:'Oral',regularidad:'dosis_unica',active:true,medicationScheduleStartAt:old,administrationRecords:[{administeredAt:old}]},
+          +  {id:'prior',drugId:'qa',drugName:'Pasada',type:'infusion_no_continua',administrationMode:'programada',via:'EV',regularidad:'dosis_unica',active:true,scheduleStartAt:old},
+          +  {id:'pause',drugId:'qa',drugName:'Pausada',active:false},
+          +  {id:'future',drugId:'qa',drugName:'Futura',active:true,startedAt:hcLocalDateTimeValue(new Date(Date.now()+3600000))},
+          +  {id:'finished',drugId:'qa',drugName:'Suspendida',active:true,suspendedAt:start},
+          +  {id:'given',drugId:'qa',drugName:'Única',type:'medicacion',active:true,regularidad:'dosis_unica',startedAt:start,administrationRecords:[{administeredAt:start}]},
+          +  {id:'active',drugId:'qa',drugName:'Vigente',type:'medicacion',via:'Oral',active:true,startedAt:start,regularidad:'cada_12h'},
+          +  {id:'current',drugId:'qa',drugName:'Infusión',type:'infusion_continua',via:'EV',active:true,startedAt:old}
+          + ];
+          + setClinical(c);selectedPatientId=null;renderMed();
+          +});
+          +assert.deepEqual(await page.locator('.hcServiceRxItemTop b').allTextContents(),['Vigente','Infusión']);
+          +console.log('service ok');
+          +await page.evaluate(()=>{
+          + selectedPatientId='p';medTab='laboratorio';
+          + const c=getClinical();c.p.labResults=[{id:'l1',reportedBy:'qa',reportedAt:isoNowLocalFull(),prettyText:'Control',resultRows:[{label:'Glucemia',value:'99'}]}];
+          + c.p.imageResults=[{id:'i1',reportedBy:'qa',reportedAt:isoNowLocalFull(),report:'Informe',study:'Ecografía'}];
+          + setClinical(c);renderMed();
+          + window.calls=[];window.hc289PortalApi=async (action,b)=>{window.calls.push({action,...b});return {ok:true,published:b.published===true}};
+          +});
+          +await page.evaluate(()=>printLabResult('p','l1'));
+          +const preview=page.locator('#previewCard');
+          +await preview.waitFor();
+          +assert(await preview.evaluate(card=>{const r=card.getBoundingClientRect();return card.contains(document.elementFromPoint(r.x+42,r.y+15))}));
+          +if(!touch){
+          + const box=await preview.boundingBox();await page.mouse.move(box.x+51,box.y+17);
+          + await page.mouse.down();await page.mouse.move(box.x+120,box.y+77,{steps:6});await page.mouse.up();
+          + assert((await preview.boundingBox()).x>box.x+40);
+          +}
+          +await activate(page.locator('#btnClosePreview'));
+          +await activate(page.locator('[data-report-visibility="l1"]:visible').first());
+          +const approve=page.locator('[data-approve-report]');
+          +await page.waitForFunction(()=>document.querySelector('[data-approve-report]')?.textContent==='Autorizar publicación'&&document.querySelector('.hc334Share [role=status]')?.textContent.includes('privada'));
+          +assert.equal(await page.evaluate(()=>calls.filter(c=>c.action==='changeReportVisibility').length),0);
+          +await activate(approve);
+          +await page.waitForFunction(()=>document.querySelector('[data-approve-report]').textContent==='Retirar del portal');
+          +await activate(approve);await activate(page.locator('.hc334Share [data-private]'));
+          +assert.deepEqual(await page.evaluate(()=>calls.filter(c=>c.action==='changeReportVisibility').map(c=>c.published)),[true,false]);
+          +await tab('imagenes');
+          +assert(await page.locator('[data-report-visibility="i1"]').isVisible());
+          +console.log('lab, print, portal ok');
+          +await page.evaluate(async()=>{
+          + const root=HC320UI.openDialog('<div id="agenda"></div><div id="docs"></div>','Prueba');
+          + const agenda=root.querySelector('#agenda');agenda.id='hc297Workspace';
+          + agenda.style.height='420px';
+          + window.HC310.calendar(agenda,{month:new Date(),getEvents:()=>['future','future'],onDay:()=>{}});
+          + await window.hc292Documents(root.querySelector('#docs'),'test',{visit:{status:'active'},side:'provider',role:'medico'});
+          +});
+          +const day=page.locator('#hc297Workspace [data-day-key]:enabled').first();
+          +assert(await day.evaluate(b=>parseFloat(getComputedStyle(b.querySelector('span')).fontSize)>parseFloat(getComputedStyle(b.querySelector('small')).fontSize)));
+          +assert.equal(await page.locator('#docs .hc334Platform').count(),3);
+          +await page.waitForFunction(()=>[...document.querySelectorAll('#docs .hc334Platform img')].every(i=>i.naturalWidth>0));
+          +await page.evaluate(()=>document.querySelector('#docs').closest('dialog').close());
+          +console.log('agenda and links ok');
+          +await page.evaluate(()=>{
+          + session.role='enfermero';saveJSON(LS.session,session);saveJSON(LS.users,[getCurrentUser()]);
+          + const at=hcLocalDateTimeValue(new Date(Date.now()-15000));
+          + const list=['Claritromicina','Acetilsalicílico'].map((drugName,num)=>({drugName,drugId:'x'+num,id:'r'+num,type:'medicacion',via:'Oral',regularidad:'cada_24h',active:true,continua:false,administrationMode:'programada',createdAt:at,medicationScheduleStartAt:at,pendingNurseAlert:true,pendingNurseAt:at,pendingNurseField:'Nueva indicación'}));
+          + const cl=getClinical();cl.p={prescripciones:{infusionesContinuas:list}};setClinical(cl);medTab='prescripciones';renderMed();
+          +});
+          +const state=async expected=>{
+          + await page.waitForTimeout(240);
+          + const got=await page.evaluate(()=>[hcNursePrescriptionTasks(getClinical().p.prescripciones.infusionesContinuas).map(x=>x.kind+x.itemId),...['.hc275MedicationNameAlert','.hc275DoseAlert','.hcNurseTabAlert','.hcNursePatientAlert'].map(s=>document.querySelectorAll(s).length)]);
+          + assert.deepEqual(got,expected);
+          +};
+          +await state([['vistor0','vistor1'],2,0,1,1]);
+          +for(const id of ['r0','r1']){
+          + const first=id==='r0';
+          + await activate(page.locator('[data-pr-action=nurse-ack][data-pr-id='+id+']').first());
+          + await state(first?[['medicacionr0','vistor1'],2,1,1,1]:[['medicacionr1'],1,1,1,1]);
+          + await activate(page.locator('[data-pr-action=dose-administered][data-pr-id='+id+']:enabled').first());
+          + if(first)await page.locator('.medObsModalCard .hc320RichInput').fill('Prueba de registro');
+          + await activate(page.locator('#medObsSave'));
+          + await state(first?[['vistor1'],1,0,1,1]:[[],0,0,0,0]);
+          +}
+          +assert.deepEqual(await page.evaluate(()=>getClinical().p.prescripciones.infusionesContinuas.map(i=>i.administrationRecords.length)),[1,1]);
+          +assert.deepEqual(errors,[]);
+          +console.log(width,'PASS separate acknowledgments and dose records');
+          +  console.log('errors',errors);await page.close();
+          + }
+          +}finally{await browser.close();}
+          +})().catch(e=>{console.error(e);process.exitCode=1});
+          diff --git a/tests/portal-approval-v334.cjs b/tests/portal-approval-v334.cjs
+          new file mode 100644
+          index 0000000..ab31947
+          --- /dev/null
+          +++ b/tests/portal-approval-v334.cjs
+          @@ -0,0 +1,39 @@
+          +const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+          +const {stripTypeScriptTypes}=require('node:module');
+          +const source=fs.readFileSync('supabase/functions/hospitalito-portal/index.ts','utf8');
+          +const html=fs.readFileSync('index.html','utf8');
+          +const token=value=>require('node:crypto').createHash('sha256').update(value).digest('hex');
+          +const functionCode=source.slice(source.indexOf('function reportContent('),source.indexOf('Deno.serve('));
+          +const staff={username:'doctor',role:'medico',institutionId:'site'},patient={role:'cliente',username:'user'};
+          +const site={id:'site',data_institution_id:'data'},link={patient_id:'p',status:'verified',institution_id:'site',username:'user'};
+          +const lab={id:'lab1',reportedAt:'2026-12-17',reportedBy:'doctor',prettyText:'Informe de prueba'};
+          +const image={id:'img1',reportedAt:'2026-12-17',reportedBy:'doctor',report:'Informe de prueba',files:[{dataUrl:'data:image/png;base64,YWJj',name:'test.png'}]};
+          +const rows={hc_portal_verifications:[link],hc_state:[lab,image].map((item,i)=>({record_id:'p::'+(i?'imageResults':'labResults'),institution_id:'data',bucket:'clinical',deleted:false,payload:{value:[item]}})),hc_clinical_report_permissions:[]};
+          +const db={rpc:()=>Promise.resolve({data:'rw'}),from(name){
+          + let matches=rows[name]||[];
+          + return {select(){return this},eq(k,v){matches=matches.filter(r=>r[k]===v);return this},match(filter){for(const [k,v] of Object.entries(filter))this.eq(k,v);return this},
+          + in(k,values){matches=matches.filter(r=>values.includes(r[k]));return this},not(){return this},order(){return this},limit(){return this},maybeSingle(){return {data:matches[0]}},
+          + upsert(entry){const r=matches.find(v=>v.result_id===entry.result_id);if(r)Object.assign(r,entry);else matches.push(entry);return {}},
+          + then(resolve){resolve({data:matches})}};
+          +}};
+          +const ctx=vm.createContext({text:v=>String(v),verified:async()=>link,hash:token,ok:r=>r.data,response:v=>v,client:a=>assert.equal(a.role,'cliente'),audit:()=>{},institution:()=>site,STUDY_TABLE:'studies',STUDY_COLUMNS:'*',stateValue:()=>[],publicOrder:()=>{}});
+          +vm.runInContext(stripTypeScriptTypes(functionCode),ctx);
+          +const browser=vm.createContext({});
+          +vm.runInContext(html.slice(html.indexOf('function reportContent(item,field)'),html.indexOf('function authorized(r,field)')),browser);
+          +(async()=>{
+          + const list=async()=>(await ctx.clientData(db,patient)).results;
+          + const change=(item,field,published,actor=staff,digest=token(JSON.stringify(browser.reportContent(item,field))))=>ctx.reportAction(db,actor,'site',{action:'changeReportVisibility',id:item.id,patientId:'p',field,digest,published});
+          + const attachment=()=>ctx.reportAction(db,patient,'site',{action:'publishedClinicalFile',id:image.id,field:'imageResults',index:0});
+          + assert.equal((await list()).length,0);
+          + await assert.rejects(attachment);
+          + await assert.rejects(change(lab,'labResults',true,{...staff,username:'other'}));
+          + await assert.rejects(change(lab,'labResults',true,{...staff,role:'enfermero'}));
+          + await assert.rejects(change(lab,'labResults',true,staff,'old'));
+          + await change(lab,'labResults',true);assert.equal((await list())[0].id,'lab1');
+          + lab.prettyText='Edición privada';assert.equal((await list()).length,0);
+          + await change(image,'imageResults',true);assert.equal((await attachment()).data,image.files[0].dataUrl);
+          + assert.equal((await list())[0].files[0],'test.png');
+          + link.patient_id='other';await assert.rejects(attachment);assert.equal((await list()).length,0);link.patient_id='p';
+          + await change(image,'imageResults',false);await assert.rejects(attachment);assert.equal((await list()).length,0);
+          + console.log('PASS private by default, author, revision, patient isolation, attachment and withdrawal');
+          +})().catch(e=>{console.error(e);process.exitCode=1});
+          HOSPITALITO_V334_PATCH
+          test "$(git hash-object index.html)" = 9874358669a921c03f689c94aba28be4aa4c760d
+          cp index.html Hospitalito_v334.html
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+            .filter(row => !/\bsrc\s*=/.test(row[1]));
+          assert.equal(scripts.length, 74);
+          scripts.forEach(row => new vm.Script(row[2]));
+          NODE
+          node --check tests/editor-v333.cjs
+          node tests/dni-v333.cjs
+          node tests/portal-identity.cjs
+          node tests/portal-approval-v334.cjs
+          node --check tests/clinical-v334.cjs
+          test "$(find fonts333 -name '*.woff2' | wc -l)" = 32
+          node tests/doctor-alerts.cjs
+          node tests/access-v311.cjs
+          node tests/work-shift-close.cjs
+          node tests/prescription-flow.cjs
+          node tests/clinical-scales.cjs
+          node tests/history.cjs
+          node tests/clinical-sync.cjs
+          node tests/formats-v313.cjs
+      - name: Publish verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'Hospitalito releases'
+          git config user.email 'actions@users.noreply.github.com'
+          git add index.html Hospitalito_v334.html README.md tests/{clinical,portal-approval}-v334.cjs supabase/functions/hospitalito-portal/index.ts supabase/migrations/20261218020215_hospitalito_report_permissions.sql
+          git commit -m 'Hospitalito v334 · Prescripciones, Enfermería, Nutrición y autorización del portal'
+          git push origin HEAD:main
