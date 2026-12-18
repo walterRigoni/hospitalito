@@ -220,12 +220,78 @@ async function clinicalStudyAction(c:any,a:any,inst:string,action:string,b:any){
  }
 }
 
+function reportContent(item:any,field:string){
+ const lab=field==='labResults';
+ const text=String(lab?(item.prettyText||item.resultText||item.text||item.freeNote||''):(item.report||item.prettyText||item.resultText||item.text||''));
+ const files=(!lab&&Array.isArray(item.files)?item.files:[]).filter((f:any)=>/^data:(application\/pdf|image\/(jpeg|png|webp));base64,[a-z0-9+/=]+$/i.test(f?.dataUrl||'')).map((f:any)=>({name:String(f.name||'Adjunto'),data:f.dataUrl}));
+ return {id:String(item.id),field,title:lab?'Laboratorio':String(item.study||'Estudio'),text,files,date:item.editedAt||item.reportedAt||item.reported_at,author:item.reportedBy};
+}
+const REPORT_PERMISSIONS='hc_clinical_report_permissions';
+async function reportAction(c:any,a:any,inst:string,b:any){
+ const field=b.field,id=text(b.id,160),patientId=text(b.patientId,160);
+ if(!['labResults','imageResults'].includes(field)||!id||!inst)throw Error('Informe inválido.');
+ const site=await institution(c,inst);
+ const downloading=b.action==='publishedClinicalFile';
+ let pid=patientId;
+ if(downloading){
+   client(a);
+   const link=await verified(c,a.username,inst);
+   pid=link?.patient_id;
+   if(!pid||field!=='imageResults')throw Error('Estudio no disponible.');
+ }else{
+   if(!pid||a.institutionId!==inst||!['medico',field==='labResults'?'bioquimico':'imagenologo'].includes(a.role))throw Error('Acceso no autorizado.');
+   const permission=ok(await c.rpc('hc284_access_mode',{p_data_id:site.data_institution_id,p_username:a.username}));
+   if(permission==='ro')throw Error('Acceso de solo lectura.');
+ }
+ const state=ok(await c.from('hc_state').select('payload').eq('institution_id',site.data_institution_id).eq('bucket','clinical').eq('record_id',pid+'::'+field).eq('deleted',false).maybeSingle());
+ const item=state?.payload?.value?.find((r:any)=>String(r?.id)===id&&!r.deletedAt&&!r.deleted);
+ if(!item||!item.reportedBy||!item.reportedAt)throw Error('El informe todavía no está sincronizado.');
+ const report=reportContent(item,field);
+ const digest=await hash(JSON.stringify(report));
+ const key={institution_id:inst,patient_id:pid,field,result_id:id};
+ if(downloading){
+   const permit=ok(await c.from(REPORT_PERMISSIONS).select('published').match({...key,author:item.reportedBy,digest,published:true}).maybeSingle());
+   const file=Number.isInteger(b.index)&&report.files[b.index];
+   if(!permit||!file)throw Error('Adjunto no disponible.');
+   await audit(c,a,'read_published_attachment',inst,id,{field,index:b.index});
+   return response({ok:true,...file});
+ }
+ if(item.reportedBy!==a.username)throw Error('Solo el autor puede autorizar la publicación.');
+ if(b.digest!==digest)throw Error('Esperá a que se sincronice la última versión y volvé a intentar.');
+ if(!report.text.trim()&&!report.files.length)throw Error('Se necesita texto, un PDF o una imagen.');
+ if(b.action==='reportVisibility'){
+   const r=ok(await c.from(REPORT_PERMISSIONS).select('published').match({...key,author:a.username,digest}).maybeSingle());
+   return response({ok:true,published:r?.published===true});
+ }
+ if(typeof b.published!=='boolean')throw Error('Elegí si querés publicar este informe.');
+ ok(await c.from(REPORT_PERMISSIONS).upsert({...key,author:a.username,digest,published:b.published,changed_at:new Date().toISOString()}));
+ await audit(c,a,b.published?'authorize_report':'withdraw_report',inst,id,{field});
+ return response({ok:true,published:b.published});
+}
 async function clientData(c:any,a:any){
  client(a);const links=ok(await c.from('hc_portal_verifications').select('institution_id,patient_id,status').eq('username',a.username).eq('status','verified'));
  const [br,or]=await Promise.all([c.from('hc_portal_bookings').select('id,starts_at,ends_at,status,provider_id,reason,telemedicine').eq('username',a.username).order('starts_at',{ascending:false}).limit(300),c.from('hc_portal_orders').select('*').eq('username',a.username).order('created_at',{ascending:false}).limit(300)]);
  const results:any[]=[],admissions:any[]=[];
  for(const link of links){const inst=await institution(c,link.institution_id);if(!link.patient_id)continue;const fields=['labResults','microResults','imageResults'],ids=fields.map(f=>link.patient_id+'::'+f);const rows=ok(await c.from('hc_state').select('record_id,payload').eq('institution_id',inst.data_institution_id).eq('bucket','clinical').in('record_id',ids).eq('deleted',false));
-  for(const row of rows){for(const item of Array.isArray(row.payload?.value)?row.payload.value:[]){if(!item.reportedAt&&!item.reported_at)continue;results.push({id:String(item.id),institutionId:inst.id,institutionName:inst.display_name||inst.name,kind:row.record_id.endsWith('labResults')?'lab':row.record_id.endsWith('microResults')?'micro':'image',date:item.editedAt||item.reportedAt||item.reported_at,text:text(item.prettyText||item.resultText||item.text,40000)});}}
+  const permissions=ok(await c.from(REPORT_PERMISSIONS).select('field,result_id,author,digest').eq('institution_id',inst.id).eq('patient_id',link.patient_id).eq('published',true));
+  for(const row of rows){
+   const field=fields.find(f=>row.record_id===link.patient_id+'::'+f);
+   if(!field)continue;
+   for(const item of Array.isArray(row.payload?.value)?row.payload.value:[]){
+    if(item?.deletedAt||item?.deleted||(!item?.reportedAt&&!item?.reported_at))continue;
+    if(field==='microResults'){
+      results.push({id:String(item.id),institutionId:inst.id,institutionName:inst.display_name||inst.name,kind:'micro',date:item.editedAt||item.reportedAt||item.reported_at,text:text(item.prettyText||item.resultText||item.text,40000)});
+      continue;
+    }
+    const permit=permissions.find((p:any)=>p.field===field&&p.result_id===String(item.id)&&p.author===item.reportedBy);
+    if(!permit)continue;
+    const report=reportContent(item,field);
+    if(permit.digest!==await hash(JSON.stringify(report)))continue;
+    results.push({id:report.id,institutionId:inst.id,institutionName:inst.display_name||inst.name,
+     kind:field==='labResults'?'lab':'image',source:'approved-result',date:report.date,title:report.title,text:report.text,
+     files:report.files.map((f:any)=>f.name)});
+   }
+  }
   const published=ok(await c.from(STUDY_TABLE).select(STUDY_COLUMNS).eq('institution_id',inst.id).eq('patient_id',link.patient_id).not('published_at','is',null).order('created_at',{ascending:false}).limit(200));
   results.push(...published.map((row:any)=>studySummary(row,'',inst.display_name||inst.name)));
   const archived=await stateValue(c,inst.data_institution_id,'archive');for(const item of Array.isArray(archived)?archived:[]){if(String(item.patientId||item.patient?.id||'')!==link.patient_id)continue;admissions.push({id:String(item.id),institutionName:inst.display_name||inst.name,date:item.date||item.closedAt||item.admission?.closedAt||'',start:item.admission?.admDateTime||'',destination:text(item.destination,150),summary:text(item.historySnapshot?.modules?.epicrisisFull?.prettyText||item.epicrisis?.prettyText||'',40000)});}
@@ -241,6 +307,7 @@ Deno.serve(async(req:Request)=>{
  if(action==='directory')return response(await directory(c));
  const inst=text(b.institutionId),a=await actor(c,text(b.token,300),inst);
  if(action==='me')return response(await profile(c,a));
+ if(['reportVisibility','changeReportVisibility','publishedClinicalFile'].includes(action))return await reportAction(c,a,inst,b);
  if(action==='saveIdentityRotation'){
    let username=a.username;
    if(inst){

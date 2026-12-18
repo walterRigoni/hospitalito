@@ -1,12 +1,18 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v333**.
+Sistema Digital de Historia Clínica. Versión actual **v334**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v333](Hospitalito_v333.html)
+- [Archivo HTML v334](Hospitalito_v334.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+v334 corrige el guardado de Nutrición, la vista de servicio, la presentación de dietas en celular, las alertas de Enfermería, la impresión y la agenda profesional. Podés mover la ventana de impresión desde la barra superior y centrarla con doble clic. Cada recetario abre la plataforma oficial. Los accesos adicionales se guardan para el profesional en este dispositivo.
+
+Los resultados clínicos de Laboratorio e Imágenes solo aparecen en Mis Estudios con autorización expresa de quien informó. Si el informe cambia, el autor debe volver a autorizarlo. Los informes clínicos anteriores sin autorización registrada quedan privados. Los informes médicos de la versión 324 publicados explícitamente conservan su estado. En cada informe, «Portal del paciente» permite consultar o retirar la autorización. Los enlaces a visores externos no se comparten.
+
+Para comprobar esta versión con datos simulados, ejecutá `node tests/clinical-v334.cjs` con Playwright y `node tests/portal-approval-v334.cjs` con Node 24.
 
 v333 incorpora un editor de texto que se despliega al escribir y una vista de hoja ampliada. El Portal vuelve a mostrar Nuevo Turno y reúne sus cuatro secciones en el encabezado. Mejora el contraste de Laboratorio, los antecedentes marcados y las acciones de las listas. Configuración incorpora 32 fuentes alojadas en Hospitalito. Las fotos nuevas del DNI se orientan antes de subirlas. Para fotos anteriores se conserva el original y se crea una copia privada orientada cuando la lectura es concluyente.
 
