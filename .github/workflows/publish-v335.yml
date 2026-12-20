@@ -1,0 +1,1139 @@
+name: Publish Hospitalito v335
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v335.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and verify Hospitalito v335
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object index.html)" = 9874358669a921c03f689c94aba28be4aa4c760d
+          git apply --unidiff-zero --whitespace=error <<'HOSPITALITO_V335_PATCH'
+          diff --git a/README.md b/README.md
+          index 903735e..38e34fa 100644
+          --- a/README.md
+          +++ b/README.md
+          @@ -3 +3 @@
+          -Sistema Digital de Historia Clínica. Versión actual **v334**.
+          +Sistema Digital de Historia Clínica. Versión actual **v335**.
+          @@ -6 +6 @@ Sistema Digital de Historia Clínica. Versión actual **v334**.
+          -- [Archivo HTML v334](Hospitalito_v334.html)
+          +- [Archivo HTML v335](Hospitalito_v335.html)
+          @@ -10,0 +11,8 @@ Sistema Digital de Historia Clínica. Versión actual **v334**.
+          +En v335 el guardado de Ingreso verifica la copia local y muestra el texto. Si falla la recepción de la historia o el envío, revisá el aviso de sincronización y verificá los datos antes de usarlos. Prescripciones permite actualizar peso y talla por internación. Las órdenes existentes no se modifican y deben revisarse individualmente.
+          +
+          +El editor guarda la entrada original en memoria durante la edición. ABC✓ o Alt+Z alternan entre el original y la corrección. Las reglas de español son conservadoras. Revisá las notas antes de confirmar. Los efectos se silencian en Personalización o en el acceso.
+          +
+          +La cuenta Hospitalito abre Clientes y servicios. Las fichas permiten configurar contrato, tarifa mensual en ARS, cuenta, prueba y días de gracia. El cobro requiere habilitación general e individual. Revisá la fecha de fin de prueba antes de habilitarlo porque se generan liquidaciones desde esa fecha. Las liquidaciones y las cuentas receptoras no autorizan débitos. Una suspensión institucional deja la historia en consulta. Para particulares vinculados afecta nuevas reservas, preservando turnos e informes. Los comercios cuentan con ficha, oferta y estado comercial.
+          +
+          +Pruebas de v335 con Node 24 y datos ficticios en tests/access-v335.cjs, tests/clinical-v335.cjs (Playwright) y tests/billing-v335.mjs (@electric-sql/pglite).
+          +
+          diff --git a/index.html b/index.html
+          index 9874358..0ec8f65 100644
+          --- a/index.html
+          +++ b/index.html
+          @@ -6 +6 @@
+          -<title>Hospitalito v334 · Historia Clínica Digital</title>
+          +<title>Hospitalito v335 · Historia Clínica Digital</title>
+          @@ -9528,0 +9529 @@ function hcMergeClinicalPrescripciones(localPresc, remotePresc){
+          +  out.measurements335 = hcMergeRecordArrays(lp.measurements335||[],rp.measurements335||[],{prefix:"measure335",sortDir:"asc"});
+          @@ -12267,0 +12269,4 @@ function renderMedPanel(){
+          +  window.HC335?.warn();
+          +  const onlyLab335=getCurrentUser()?.role==='bioquimico';
+          +  document.querySelector('#medPanel')?.classList.toggle('lab335',onlyLab335);
+          +  if(onlyLab335)medTab='laboratorio';
+          @@ -12326 +12331 @@ document.querySelectorAll("[data-medtab]").forEach(btn=>{
+          -    const allowed = ["escalas", "historia", "laboratorio", "informes_enfermeria", "foja_quirurgica", "monitoreos"];
+          +    const allowed = [];
+          @@ -12554 +12559 @@ function renderIngresoUI(){
+          -  const isAuthor = rec ? (String(rec.author?.id||"") === String(me?.id||"")) : true;
+          +  const isAuthor = rec ? (String(rec.author?.id||"") === String(me?.id||me?.username||"")) : true;
+          @@ -12569,3 +12573,0 @@ let mode = rec ? "view" : (isEnfermero ? "view" : "edit");
+          -        <button class="btn primary" type="button" id="btnGuardarIngreso" style="${rec ? "display:none;" : ""}">Guardar ingreso</button>
+          -        <button class="btn primary" type="button" id="btnGuardarCambiosIngreso" style="${rec ? "display:none;" : "display:none;"}">Guardar cambios</button>
+          -        <button class="btn" type="button" id="btnCancelarIngreso" style="display:none;">Cancelar</button>
+          @@ -12578,0 +12581,4 @@ let mode = rec ? "view" : (isEnfermero ? "view" : "edit");
+          +      <div class="admit335">        <button class="btn primary" type="button" id="btnGuardarIngreso" style="${rec ? "display:none;" : ""}">Guardar ingreso</button>
+          +        <button class="btn primary" type="button" id="btnGuardarCambiosIngreso" style="${rec ? "display:none;" : "display:none;"}">Guardar cambios</button>
+          +        <button class="btn" type="button" id="btnCancelarIngreso" style="display:none;">Cancelar</button>
+          +</div>
+          @@ -12842 +12848 @@ autoGrowTA($("#in_plan"));
+          -      if(String(prev.author?.id||"") !== String(me?.id||"")) return alert("Solo el autor puede editar.");
+          +      if(String(prev.author?.id||"") !== String(me?.id||me?.username||"")) return alert("Solo el autor puede editar.");
+          @@ -12937 +12943 @@ bindClick("btnEditarIngreso", ()=>{
+          -  if(String(fresh.author?.id||"") !== String(me?.id||"")) return alert("Solo el autor puede editar.");
+          +  if(String(fresh.author?.id||"") !== String(me?.id||me?.username||"")) return alert("Solo el autor puede editar.");
+          @@ -13272 +13278 @@ function buildPrettyEvoTemplate(d){
+          -  L.push(`- ${d.catarsis || "—"}`);
+          +  L.push(d.catarsis || "—");
+          @@ -13274 +13280 @@ function buildPrettyEvoTemplate(d){
+          -    L.push(`  + ${d.catPosChecks?.length ? d.catPosChecks.join(", ") : "—"}`);
+          +    if(d.catPosChecks?.length)L.push(d.catPosChecks.join(", "));
+          @@ -13277 +13283 @@ function buildPrettyEvoTemplate(d){
+          -    L.push(`  + ${d.catNegChecks?.length ? d.catNegChecks.join(", ") : "—"}`);
+          +    if(d.catNegChecks?.length)L.push(d.catNegChecks.join(", "));
+          @@ -20349 +20355 @@ function renderPrescripciones(){
+          -    const w = Number(String(ing.weightKg ?? ing.pesoKg ?? "").replace(",", "."));
+          +    const w = Number(String(getPatientWeight(patientId) ?? ing.weightKg ?? ing.pesoKg ?? "").replace(",", "."));
+          @@ -22790,0 +22797 @@ function hcTreatmentDaysBetween(startValue, endValue){
+          +      HC335.measure(pid,cur).weightKg,
+          @@ -25497 +25504 @@ function patientHasPendingNurseAlert(patientId){
+          -  const currentWeight = autoWeight ? formatDoseValue(autoWeight) : (root.dataset.prWeight || "");
+          +  const currentWeight = isEditingPrescription && root.dataset.prWeight ? root.dataset.prWeight : autoWeight ? formatDoseValue(autoWeight) : (root.dataset.prWeight || "");
+          @@ -25607,0 +25615 @@ function patientHasPendingNurseAlert(patientId){
+          +      ${isCurrentPlanView && isMedico ? HC335.weightPanel(pid,cur,showRxPanel) : ''}
+          @@ -25864 +25872 @@ function patientHasPendingNurseAlert(patientId){
+          -              <label>Peso (kg) ${autoWeight ? "• tomado de Ingreso" : "• completar si falta en Ingreso"}</label>
+          +              <label>Peso (kg) ${autoWeight ? "• verificar antes de indicar" : "• completar si falta"}</label>
+          @@ -25975 +25983 @@ function patientHasPendingNurseAlert(patientId){
+          -              <label>Peso (kg) ${autoWeight ? "• tomado de Ingreso" : "• completar si falta en Ingreso"}</label>
+          +              <label>Peso (kg) ${autoWeight ? "• verificar antes de indicar" : "• completar si falta"}</label>
+          @@ -29497 +29505 @@ const isKinesiologo = user?.role === "kinesiologo";
+          -if(isBioq && medTab !== "escalas" && medTab !== "historia" && medTab !== "laboratorio" && medTab !== "informes_enfermeria" && medTab !== "foja_quirurgica" && medTab !== "monitoreos"){
+          +if(isBioq){
+          @@ -39906 +39914,4 @@ function hcV198SaveIngresoAtomic(pid,isEdit){
+          -
+          +  const form=document.querySelector('#ingresoFormWrap');
+          +  if(!form?.offsetHeight || form.dataset.hc280Patient!==pid || medTab!=='ingreso' || getCurrentUser()?.role!=='medico' || window.hc280Locked || window.hc284LicenseMode?.()==='ro'){
+          +    alert('No se guardó el ingreso. Verificá la internación seleccionada, tu sesión y los permisos de edición.');return false;
+          +  }
+          @@ -39927,0 +39939,3 @@ function hcV198SaveIngresoAtomic(pid,isEdit){
+          +  if((!isEdit && prev) || (isEdit && (prev?.updatedAt||'')!==form.dataset.base335)){
+          +    alert('El ingreso cambió mientras escribías. Conservamos tu borrador. Revisá la última versión antes de guardar.');return false;
+          +  }
+          @@ -39962,0 +39977 @@ function hcV198SaveIngresoAtomic(pid,isEdit){
+          +  let commitMedia;
+          @@ -39964 +39979,2 @@ function hcV198SaveIngresoAtomic(pid,isEdit){
+          -    setClinical(cl);
+          +    commitMedia=window.hc335AdmissionMedia?.(pid,newRec,cl);
+          +    if(setClinical(cl)===false)throw Error('El dispositivo rechazó el guardado.');
+          @@ -39973 +39989,4 @@ function hcV198SaveIngresoAtomic(pid,isEdit){
+          -  if(!persisted || !persisted.data){
+          +  if(commitMedia&&(!persisted?.mediaIds||!newRec.mediaIds.every(id=>persisted.mediaIds.includes(id)&&getClinical()?.[pid]?.clinicalMedia?.some(x=>x.id===id)))){
+          +    alert('No se verificaron los adjuntos del ingreso. Conservá las imágenes y revisá el registro antes de continuar.');return false;
+          +  }
+          +  if(!persisted?.data || persisted.updatedAt!==nowIso || persisted.prettyText!==prettyText || JSON.stringify(persisted.data)!==JSON.stringify(data)){
+          @@ -39986,0 +40006,2 @@ function hcV198SaveIngresoAtomic(pid,isEdit){
+          +  try{commitMedia?.();window.hc224MarkClinicalFieldDirty?.(pid,'ingresoFull');window.hc335ClearAdmission?.()}catch(e){console.warn(e)}
+          +  window.HC335?.sound("saved");form.dataset.hc280Patient='';
+          @@ -40000 +40021 @@ function hcV198SaveIngresoAtomic(pid,isEdit){
+          -  try{ toast(isEdit?"Cambios del ingreso guardados":"Ingreso guardado"); }catch(_){ }
+          +  try{ document.getElementById('ingresoPrettyWrap')?.scrollIntoView({block:'nearest'});toast(hc207Inst()?"Ingreso guardado en el equipo · sincronizando…":"Ingreso guardado"); }catch(_){ }
+          @@ -42754,0 +42776 @@ async function hc207EnsureSession(force=false){
+          +  if(actor!==hc279ActorKey()||inst!==hc207Inst()||window.hc280Locked)throw Object.assign(Error("Cambió la sesión."),{sessionChanged:true});
+          @@ -43251,0 +43274 @@ async function hc229WarmActiveClinical(){
+          +  const warmActor=hc279ActorKey(),warmInst=hc207Inst();
+          @@ -43257,2 +43280,3 @@ async function hc229WarmActiveClinical(){
+          -    for(let i=0;i<ids.length;i+=4){
+          -      const batch=ids.slice(i,i+4);
+          +    for(let i=0;i<ids.length;i+=2){
+          +      if(warmActor!==hc279ActorKey()||warmInst!==hc207Inst()||window.hc280Locked)return false;
+          +      const batch=ids.slice(i,i+2);
+          @@ -43261,0 +43286,2 @@ async function hc229WarmActiveClinical(){
+          +      if(warmActor!==hc279ActorKey()||warmInst!==hc207Inst()||window.hc280Locked)return false;
+          +      if(results.every(x=>!x)){failed=true;break}
+          @@ -43322 +43348,19 @@ function hc221PatientFields(){
+          -async function hc221PatientReq(pid,fields){
+          +const inFlight335=new Map();
+          +function hc221PatientReq(pid,fields){
+          +  const actor=hc279ActorKey(),inst=hc207Inst(),key=JSON.stringify([actor,inst,pid,fields]);
+          +  if(!inFlight335.has(key)){
+          +    const task=async()=>{
+          +      try{return await fetch335(pid,fields,false,actor,inst)}
+          +      catch(err){
+          +        if(!/AbortError|Failed to fetch|PGRST00|52[234]|50[0234]|timeout|statement timeout|sesión de sincronización|respuesta clínica dirigida inválida/i.test(String(err)))throw err;
+          +        await new Promise(done=>setTimeout(done,650+Math.random()*450));
+          +        if(actor!==hc279ActorKey()||inst!==hc207Inst()||window.hc280Locked||!navigator.onLine)throw err;
+          +        if(/sesión de sincronización/i.test(String(err)))await hc207EnsureSession(true);
+          +        return fetch335(pid,fields,true,actor,inst);
+          +      }
+          +    };
+          +    inFlight335.set(key,task().finally(()=>inFlight335.delete(key)));
+          +  }
+          +  return inFlight335.get(key);
+          +}
+          +async function fetch335(pid,fields,alternate,actor,inst){
+          @@ -43325 +43369,2 @@ async function hc221PatientReq(pid,fields){
+          -  const timer=setTimeout(()=>ctl.abort(),9000);
+          +  if(actor!==hc279ActorKey()||inst!==hc207Inst()||window.hc280Locked)throw Error("Cambió la sesión");
+          +  const timer=setTimeout(()=>ctl.abort(),alternate?14500:9000);
+          @@ -43327 +43372 @@ async function hc221PatientReq(pid,fields){
+          -    const res=await fetch(HC221_PATIENT_SYNC_URL,{
+          +    const res=await fetch(alternate?HC221_PATIENT_SYNC_URL.split('?')[0]:HC221_PATIENT_SYNC_URL,{
+          @@ -43353 +43398 @@ async function hc221PullPatientClinical(pid,force=false){
+          -    hc221PatientLastPull.set(pid,Date.now());
+          +    hc221PatientLastPull.set(pid,Date.now());window.HC335?.warn(pid,true);
+          @@ -43362,0 +43408 @@ async function hc221PullPatientClinical(pid,force=false){
+          +    if(String(selectedPatientId)===pid)window.HC335?.warn(pid);
+          @@ -43410,2 +43456,3 @@ function hc215NextDelay(){
+          -  if(document.hidden)return 2500;
+          -  return Date.now()<hc214HotUntil?1000:5000;
+          +  if(hc281CarePending())return 100;
+          +  if(document.hidden)return 18000;
+          +  return Date.now()<hc214HotUntil?2200:8500;
+          @@ -43470,0 +43518 @@ async function hc215SyncCycle(showAlert=false){
+          +    if(!hc281CarePending())window.HC335?.warn(null,true);
+          @@ -43480 +43528 @@ async function hc215SyncCycle(showAlert=false){
+          -    hc207Err(e,"Sincronización Supabase");
+          +    hc207Err(e,"Sincronización Supabase");window.HC335?.warn(null,false);
+          @@ -43546 +43594 @@ async function hc207Connect(inst){
+          -  }catch(e){hc207Connected=false;hc207Err(e,"Conexión Supabase");hc207Status("guardado local · Supabase sin conexión","warn");hc207RetryCount=Math.min(8,hc207RetryCount+1);hc279RetryAt=Date.now()+Math.min(30000,1500*Math.pow(2,hc207RetryCount-1));setTimeout(()=>hc207Poll(),Math.max(1500,hc279RetryAt-Date.now()));}
+          +  }catch(e){hc207Connected=false;window.HC335?.warn(null,false);hc207Err(e,"Conexión Supabase");hc207Status("guardado local · Supabase sin conexión","warn");hc207RetryCount=Math.min(8,hc207RetryCount+1);hc279RetryAt=Date.now()+Math.min(30000,1500*Math.pow(2,hc207RetryCount-1));setTimeout(()=>hc207Poll(),Math.max(1500,hc279RetryAt-Date.now()));}
+          @@ -43584 +43632 @@ window.__hcV216Watchdog=setInterval(()=>{
+          -    if(hc207Connected&&!hc215Syncing&&Date.now()-Number(hc215LastCycleAt||0)>1800)hc215ScheduleSync(25);
+          +    if(hc207Connected&&!hc215Syncing&&(hc281CarePending()||Date.now()-Number(hc215LastCycleAt||0)>hc215NextDelay()+4000))hc215ScheduleSync(25);
+          @@ -43593 +43641 @@ try{
+          -  window.hc207Inst=hc207Inst;
+          +  window.hc207Inst=hc207Inst;window.hc335Retry=()=>hc215SyncCycle(false);
+          @@ -46973,0 +47022 @@ body.hcObserver::before{content:"OBSERVADOR · SOLO LECTURA";position:fixed;righ
+          +  let lastContact335=0;
+          @@ -47000 +47049 @@ body.hcObserver::before{content:"OBSERVADOR · SOLO LECTURA";position:fixed;righ
+          -  setInterval(()=>{if(document.hidden||!session)return;if(session.role!=='superadmin'){refreshNotifications(false);refreshContacts(false);if(window.hc231ActiveChat)refreshConversation(window.hc231ActiveChat,true);}},4000);
+          +  setInterval(()=>{if(document.hidden||!session)return;if(session.role!=='superadmin'){if(!window.hc280Locked){refreshNotifications(false);if(window.hc231ActiveChat||Date.now()-lastContact335>60000){lastContact335=Date.now();refreshContacts(false)}}if(window.hc231ActiveChat)refreshConversation(window.hc231ActiveChat,true);}},12000);
+          @@ -47217 +47266,3 @@ let rtcConfig={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.clou
+          -async function refreshActiveCalls(render=false){if(!session||session.role==='superadmin'||!token()||!inst())return;try{const j=await callReq('activeCalls');activeCalls=Array.isArray(j.calls)?j.calls:[];const badge=$('#hc232CallBadge');if(badge){badge.textContent=String(activeCalls.length);badge.style.display=activeCalls.length?'inline-flex':'none';}if(render)renderCallLobby();const mine=actorKey();const incoming=activeCalls.find(c=>(c.participants||[]).some(p=>p.participant_key===mine&&!p.joined_at&&!p.left_at));if(incoming&&incoming.id!==lastIncomingCall){lastIncomingCall=incoming.id;try{toast?.(`Llamada: ${incoming.title||'Hospitalito'}`);}catch(_){ }}}catch(e){console.warn('v232 calls',e)}}
+          +let calls335=false,nextCalls335=0;
+          +async function refreshActiveCalls(render=false){if(!session||window.hc280Locked||session.role==='superadmin'||!token()||!inst()||calls335||(!render&&Date.now()<nextCalls335))return;
+          +const actor=actorKey();calls335=true;try{const j=await callReq('activeCalls');if(!session||actor!==actorKey())return;nextCalls335=Date.now()+4500;activeCalls=Array.isArray(j.calls)?j.calls:[];const badge=$('#hc232CallBadge');if(badge){badge.textContent=String(activeCalls.length);badge.style.display=activeCalls.length?'inline-flex':'none';}if(render)renderCallLobby();const mine=actorKey();const incoming=activeCalls.find(c=>(c.participants||[]).some(p=>p.participant_key===mine&&!p.joined_at&&!p.left_at));if(incoming&&incoming.id!==lastIncomingCall){lastIncomingCall=incoming.id;try{toast?.(`Llamada: ${incoming.title||'Hospitalito'}`);}catch(_){ }}}catch(e){nextCalls335=Date.now()+30000;console.warn('v232 calls',e)}finally{calls335=false}}
+          @@ -47917 +47968 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
+          -  const CURRENT_VERSION = 334;
+          +  const CURRENT_VERSION = 335;
+          @@ -49273 +49324,8 @@ function injectPicker(container,pid,kind,label){
+          -function savePendingToRecord(pid,kind,rec){
+          +window.hc335AdmissionMedia=(pid,record,cl)=>{
+          +  const st=pending(pid,'ingreso');
+          +  if(st.loading)throw Error('Todavía se están procesando las imágenes.');
+          +  if(!st.items.length)return null;
+          +  savePendingToRecord(pid,'ingreso',record,cl);
+          +  return ()=>{clearPending(pid,'ingreso');window.hc224MarkClinicalFieldDirty?.(pid,'clinicalMedia')};
+          +};
+          +function savePendingToRecord(pid,kind,rec,snapshot=null){
+          @@ -49276 +49334 @@ function savePendingToRecord(pid,kind,rec){
+          -  const me=getCurrentUser?.()||session||{},cl=getClinical(),cur=cl[pid]||{},media=Array.isArray(cur.clinicalMedia)?cur.clinicalMedia.slice():[];
+          +  const me=getCurrentUser?.()||session||{},cl=snapshot||getClinical(),cur=cl[pid]||{},media=Array.isArray(cur.clinicalMedia)?cur.clinicalMedia.slice():[];
+          @@ -49284 +49342 @@ function savePendingToRecord(pid,kind,rec){
+          -  rec.mediaIds=Array.from(new Set(ids));cur.clinicalMedia=media;cl[pid]=cur;setClinical(cl);
+          +  rec.mediaIds=Array.from(new Set(ids));cur.clinicalMedia=media;cl[pid]=cur;if(snapshot)return true;setClinical(cl);
+          @@ -49333,8 +49390,0 @@ document.addEventListener("click",ev=>{
+          -  const saveIngreso=ev.target.closest?.("#btnGuardarIngreso,#btnGuardarCambiosIngreso");
+          -  if(saveIngreso){
+          -    const pid=String(selectedPatientId||""),st=pending(pid,"ingreso");
+          -    if(st.loading){ev.preventDefault();ev.stopImmediatePropagation();alert("Esperá un instante: las imágenes todavía se están procesando.");return;}
+          -    const before=getClinical?.()?.[pid]?.ingresoFull?.updatedAt||"";
+          -    setTimeout(()=>{const rec=getClinical?.()?.[pid]?.ingresoFull;if(rec&&st.items.length&&(!before||rec.updatedAt!==before)){if(savePendingToRecord(pid,"ingreso",rec)){const cl=getClinical();cl[pid].ingresoFull=rec;setClinical(cl);try{window.hc224MarkClinicalFieldDirty?.(pid,"ingresoFull");}catch(_){}scheduleDecorate();}}},0);
+          -    return;
+          -  }
+          @@ -49505,0 +49556 @@ window.hc280RestoreDraft=async function(module){const d=await readDraft(module);
+          +window.hc335ClearAdmission=()=>{clearTimeout(draftTimer);clearDraft('ingreso')};
+          @@ -49541 +49592 @@ const ingresoBase=renderIngresoUI;
+          -renderIngresoUI=function(){if(visible(q('#ingresoFormWrap'))&&q('#ingresoFormWrap').dataset.hc280Patient===String(selectedPatientId))return;const r=ingresoBase.apply(this,arguments);q('#ingresoFormWrap')?.setAttribute('data-hc280-patient',String(selectedPatientId));readDraft('ingreso').then(d=>{const bar=q('#btnNuevoIngreso')?.parentElement;if(d&&bar&&!bar.querySelector('[data-restore-ingreso]')){const b=document.createElement('button');b.className='btn';b.type='button';b.dataset.restoreIngreso='1';b.textContent='Retomar borrador guardado';b.onclick=()=>window.hc280RestoreDraft('ingreso');bar.appendChild(b);}});return r;};window.renderIngresoUI=renderIngresoUI;
+          +renderIngresoUI=function(){if(visible(q('#ingresoFormWrap'))&&q('#ingresoFormWrap').dataset.hc280Patient===String(selectedPatientId))return;const r=ingresoBase.apply(this,arguments);if(q('#ingresoFormWrap')){const el=q('#ingresoFormWrap');el.dataset.hc280Patient=String(selectedPatientId);el.dataset.base335=getClinical()?.[selectedPatientId]?.ingresoFull?.updatedAt||'';}readDraft('ingreso').then(d=>{const bar=q('#btnNuevoIngreso')?.parentElement;if(d&&bar&&!bar.querySelector('[data-restore-ingreso]')){const b=document.createElement('button');b.className='btn';b.type='button';b.dataset.restoreIngreso='1';b.textContent='Retomar borrador guardado';b.onclick=()=>window.hc280RestoreDraft('ingreso');bar.appendChild(b);}});return r;};window.renderIngresoUI=renderIngresoUI;
+          @@ -49558 +49609 @@ async function passwordAuth(username,password){const u=loadJSON(LS.globalAuthUse
+          -async function acceptLogin(a){if(a.user?.role==='cliente'){await window.hc289EnterClient(a);return;}hcGlobalPendingAuth={token:a.token,user:a.user,institutions:a.institutions};localStorage.setItem(LS.globalAuthToken,a.token);saveJSON(LS.globalAuthUser,a.user);saveJSON(LS.globalAuthInstitutions,a.institutions);if(a.user.isGlobalAdmin){session={username:a.user.username,name:a.user.name,role:'superadmin',globalToken:a.token,platform:true};saveJSON(LS.session,session);window.hc231EnterPlatform?.(a);return;}if(a.institutions.length===1&&!window.hc297IsProfessional?.(a.user))return await hcGlobalEnterInstitution(a.institutions[0].id);hcInstitutionChooserOpen(a.institutions,{required:true});}
+          +async function acceptLogin(a){window.HC335?.sound("login");if(a.user?.role==='cliente'){await window.hc289EnterClient(a);return;}hcGlobalPendingAuth={token:a.token,user:a.user,institutions:a.institutions};localStorage.setItem(LS.globalAuthToken,a.token);saveJSON(LS.globalAuthUser,a.user);saveJSON(LS.globalAuthInstitutions,a.institutions);if(a.user.isGlobalAdmin){session={username:a.user.username,name:a.user.name,role:'superadmin',globalToken:a.token,platform:true};saveJSON(LS.session,session);window.hc231EnterPlatform?.(a);return;}if(a.institutions.length===1&&!window.hc297IsProfessional?.(a.user))return await hcGlobalEnterInstitution(a.institutions[0].id);hcInstitutionChooserOpen(a.institutions,{required:true});}
+          @@ -49842,2 +49893,2 @@ function accountOptions(value){return '<option value="">Sin cuenta receptora</op
+          -function institutionName(id){const i=finance?.institutions?.find(i=>String(i.id)===String(id));return i?.display_name||i?.name||session?.institutionName||id}
+          -function invoiceHTML(v){const account=finance.accounts.find(a=>a.id===v.account_id),p=account?.payload||{},balance=Math.max(0,v.amount_cents-v.paid_cents),overdue=v.status==='pending'&&Date.parse(v.due_at)<Date.now();return `<div class="hc284Box"><b>${esc(v.title)}</b> · ${money(v.amount_cents)}<div>${esc(institutionName(v.institution_id))} · ${v.username?'@'+esc(v.username):'Institución'} · vence ${date(v.due_at)}</div><div>${v.status==='paid'?'Pagado':overdue?'Vencido':'Pendiente'} · recibido ${money(v.paid_cents)} · saldo ${money(balance)}</div><small>Cuenta: ${esc(p.label||'Pendiente de configuración')} · ${esc(p.beneficiary||'')}</small>${p.provider==='transfer'?`<div>Alias: ${esc(p.alias||'—')} · CBU/CVU: ${esc(p.cbu||'—')}</div>`:''}<div class="hc284Actions">${balance&&v.status==='pending'?`${p.provider==='mercadopago'?`<button class="btn primary" data-pay="${v.id}" ${!finance.settings.collectionEnabled||!account.ready||!p.active?'disabled':''}>Pagar con tarjeta / Mercado Pago</button>`:`<button class="btn" data-report="${v.id}">Informar transferencia</button>`}${p.provider==='mercadopago'?`<button class="btn" data-refresh-pay="${v.id}">Verificar mi pago</button>`:''}${finance.global?`<button class="btn" data-receive="${v.id}">Registrar cobro recibido</button>`:''}`:''}<button class="btn" data-print-invoice="${v.id}">Imprimir liquidación</button></div>${p.provider==='mercadopago'&&!account.ready?'<small>La cuenta de Mercado Pago aún requiere activación en el servidor.</small>':''}</div>`}
+          +function institutionName(id){if(!id)return 'Particular';const i=finance?.institutions?.find(i=>String(i.id)===String(id));return i?.display_name||i?.name||session?.institutionName||id}
+          +function invoiceHTML(v){const account=finance.accounts.find(a=>a.id===v.account_id),p=account?.payload||{},balance=Math.max(0,v.amount_cents-v.paid_cents),overdue=v.status==='pending'&&Date.parse(v.due_at)<Date.now();return `<div class="hc284Box"><b>${esc(v.title)}</b> · ${money(v.amount_cents)}<div>${esc(finance.contracts.find(c=>c.id===v.contract_id)?.payload?.customer?.name||institutionName(v.institution_id))} · ${v.username?'@'+esc(v.username):'Institución'} · vence ${date(v.due_at)}</div><div>${v.status==='paid'?'Pagado':overdue?'Vencido':'Pendiente'} · recibido ${money(v.paid_cents)} · saldo ${money(balance)}</div><small>Cuenta: ${esc(p.label||'Pendiente de configuración')} · ${esc(p.beneficiary||'')}</small>${p.provider==='transfer'?`<div>Alias: ${esc(p.alias||'—')} · CBU/CVU: ${esc(p.cbu||'—')}</div>`:''}<div class="hc284Actions">${balance&&v.status==='pending'?`${p.provider==='mercadopago'?`<button class="btn primary" data-pay="${v.id}" ${!finance.settings.collectionEnabled||!account.ready||!p.active?'disabled':''}>Pagar con tarjeta / Mercado Pago</button>`:`<button class="btn" data-report="${v.id}">Informar transferencia</button>`}${p.provider==='mercadopago'?`<button class="btn" data-refresh-pay="${v.id}">Verificar mi pago</button>`:''}${finance.global?`<button class="btn" data-receive="${v.id}">Registrar cobro recibido</button>`:''}`:''}<button class="btn" data-print-invoice="${v.id}">Imprimir liquidación</button></div>${p.provider==='mercadopago'&&!account.ready?'<small>La cuenta de Mercado Pago aún requiere activación en el servidor.</small>':''}</div>`}
+          @@ -49846 +49897 @@ window.hc284OpenFinance=openFinance;
+          -function renderFinance(root){const config=finance.settings;root.querySelector('.hc284Card').innerHTML=`<div class="hc284Actions" style="justify-content:space-between"><h2>${finance.global?'Hospitalito · Facturación y licencias':'Mi licencia y pagos'}</h2><button class="btn" data-hc284-close>Cerrar</button></div><p>${config.collectionEnabled?'Cobros habilitados según los acuerdos activos.':'Cobros desactivados. Configurá precios y cuentas antes de habilitarlos.'}</p><p><small>Las liquidaciones son internas. El contador deberá definir la emisión de comprobantes fiscales.</small></p><div class="hc284Actions"><button class="btn" id="hc284FinanceRefresh">Actualizar</button>${finance.global?'<button class="btn primary" id="hc284NewContract">Nuevo acuerdo</button><button class="btn" id="hc284NewAccount">Agregar cuenta de cobro</button><button class="btn" id="hc284BillingMessage">Enviar aviso de pago</button>':''}</div>${finance.global?`<div class="hc284Box"><h3>Configuración general</h3><div class="hc284Grid">${field('Prueba inicial (días) · editable por acuerdo','hc284TrialDefault',config.defaultTrialDays,'number')}${checkbox('Habilitar cobros de los acuerdos activos','hc284CollectionEnabled',config.collectionEnabled)}</div><button class="btn" id="hc284SaveBillingSettings">Guardar configuración</button></div><h3>Cuentas receptoras</h3>${finance.accounts.map(a=>`<div class="hc284Box"><b>${esc(a.payload.label)}</b> · ${esc(a.payload.beneficiary)} · ${a.payload.active?'Habilitada':'Desactivada'}<div>${a.payload.provider==='mercadopago'?'Mercado Pago · '+(a.ready?'conexión configurada':'conexión pendiente'):esc(a.payload.alias||a.payload.cbu||'Datos pendientes')}</div><small>ID para configurar Mercado Pago en el servidor: ${a.id}</small><div><button class="btn small" data-account="${a.id}">Editar cuenta</button></div></div>`).join('')||'<p>Aún no configuraste cuentas.</p>'}`:''}<h3>Acuerdos y prueba gratuita</h3>${finance.contracts.map(c=>{const p=c.payload;return `<div class="hc284Box"><b>${esc(p.title)}</b> · ${esc(institutionName(c.institution_id))} · ${c.username?'@'+esc(c.username):'Paga la institución'}<div>${money(p.amountCents)} / mes · prueba ${date(p.trialStart)} al ${date(p.trialEnd)} (${p.trialDays} días iniciales)</div><div>${p.enabled?'Acuerdo activo':'Borrador · sin cobros'} · ${p.serviceState==='read_only'?'Nuevas cargas suspendidas':'Servicio habilitado'}${p.autoRestrict?' · consulta por falta de pago tras '+p.graceDays+' días de gracia':''}</div>${finance.global?`<div class="hc284Actions"><button class="btn small" data-contract="${c.id}">Editar acuerdo</button><button class="btn small" data-service="${c.id}" data-state="${p.serviceState==='read_only'?'active':'read_only'}">${p.serviceState==='read_only'?'Restablecer nuevas cargas':'Suspender nuevas cargas'}</button></div>`:''}</div>`}).join('')||'<p>Sin acuerdos asignados. El acceso actual continúa habilitado.</p>'}<h3>Liquidaciones mensuales</h3>${finance.invoices.map(invoiceHTML).join('')||'<p>Sin liquidaciones. Se generan al finalizar la prueba de los acuerdos activos, cuando se habilitan los cobros.</p>'}<h3>Avisos de pago</h3>${finance.messages.map(m=>`<div class="hc284Box">${esc(m.body)}<div><small>${date(m.created_at)} · ${esc(m.actor)}${m.username?' · @'+esc(m.username):''}</small></div></div>`).join('')||'<p>Sin avisos.</p>'}<p class="hc284Status" data-hc284-status role="status"></p>`;
+          +function renderFinance(root){const config=finance.settings;root.querySelector('.hc284Card').innerHTML=`<div class="hc284Actions" style="justify-content:space-between"><h2>${finance.global?'Hospitalito · Facturación y licencias':'Mi licencia y pagos'}</h2><button class="btn" data-hc284-close>Cerrar</button></div><p>${config.collectionEnabled?'Cobros habilitados según los acuerdos activos.':'Cobros desactivados. Configurá precios y cuentas antes de habilitarlos.'}</p><p><small>Las liquidaciones son internas. El contador deberá definir la emisión de comprobantes fiscales.</small></p><div class="hc284Actions"><button class="btn" id="hc284FinanceRefresh">Actualizar</button>${finance.global?'<button class="btn primary" id="hc284NewContract">Nuevo acuerdo</button><button class="btn" id="hc284NewAccount">Agregar cuenta de cobro</button><button class="btn" id="hc284BillingMessage">Enviar aviso de pago</button>':''}</div>${finance.global?`<div class="hc284Box"><h3>Configuración general</h3><div class="hc284Grid">${field('Prueba inicial (días) · editable por acuerdo','hc284TrialDefault',config.defaultTrialDays,'number')}${checkbox('Habilitar cobros de los acuerdos activos','hc284CollectionEnabled',config.collectionEnabled)}</div><button class="btn" id="hc284SaveBillingSettings">Guardar configuración</button></div><h3>Cuentas receptoras</h3>${finance.accounts.map(a=>`<div class="hc284Box"><b>${esc(a.payload.label)}</b> · ${esc(a.payload.beneficiary)} · ${a.payload.active?'Habilitada':'Desactivada'}<div>${a.payload.provider==='mercadopago'?'Mercado Pago · '+(a.ready?'conexión configurada':'conexión pendiente'):esc(a.payload.alias||a.payload.cbu||'Datos pendientes')}</div><small>ID para configurar Mercado Pago en el servidor: ${a.id}</small><div><button class="btn small" data-account="${a.id}">Editar cuenta</button></div></div>`).join('')||'<p>Aún no configuraste cuentas.</p>'}`:''}<h3>Acuerdos y prueba gratuita</h3>${finance.contracts.map(c=>{const p=c.payload;return `<div class="hc284Box"><b>${esc(p.title)}</b> · ${esc(p.customer?.name||institutionName(c.institution_id))} · ${c.username?'@'+esc(c.username):c.institution_id?'Paga la institución':'Particular'}<div>${money(p.amountCents)} / mes · prueba ${date(p.trialStart)} al ${date(p.trialEnd)} (${p.trialDays} días iniciales)</div><div>${p.enabled?'Acuerdo activo':'Borrador · sin cobros'} · ${['overdue','suspended'].includes(c.state)||p.serviceState==='read_only'?'Servicio suspendido':'Servicio habilitado'}${p.autoRestrict?' · consulta por falta de pago tras '+p.graceDays+' días de gracia':''}</div>${finance.global&&!p.customer?`<div class="hc284Actions"><button class="btn small" data-contract="${c.id}">Editar acuerdo</button><button class="btn small" data-service="${c.id}" data-state="${p.serviceState==='read_only'?'active':'read_only'}">${p.serviceState==='read_only'?'Restablecer nuevas cargas':'Suspender nuevas cargas'}</button></div>`:''}</div>`}).join('')||'<p>Sin acuerdos asignados. El acceso actual continúa habilitado.</p>'}<h3>Liquidaciones mensuales</h3>${finance.invoices.map(invoiceHTML).join('')||'<p>Sin liquidaciones. Se generan al finalizar la prueba de los acuerdos activos, cuando se habilitan los cobros.</p>'}<h3>Avisos de pago</h3>${finance.messages.map(m=>`<div class="hc284Box">${esc(m.body)}<div><small>${date(m.created_at)} · ${esc(m.actor)}${m.username?' · @'+esc(m.username):''}</small></div></div>`).join('')||'<p>Sin avisos.</p>'}<p class="hc284Status" data-hc284-status role="status"></p>`;
+          @@ -49861,3 +49912,3 @@ function sendMessage(){const root=modal('hc284Message','Enviar aviso de pago',`<
+          -function reportPayment(id){const root=modal('hc284Payment','Informar transferencia',`${field('Referencia / comprobante','hc284PaymentReference')}<p>Hospitalito verificará el ingreso del dinero antes de marcar el saldo como pagado.</p><button class="btn primary" id="hc284PaymentSave">Informar pago</button>`);q('#hc284PaymentSave').onclick=e=>busy(root,e.target,async()=>{await request('reportPayment',{invoiceId:id,reference:q('#hc284PaymentReference').value});root.remove();await openFinance()})}
+          -function receivePayment(id){const v=finance.invoices.find(x=>x.id===id),paymentId=crypto.randomUUID(),root=modal('hc284Payment','Registrar cobro verificado',`${field('Importe recibido en pesos','hc284PaymentAmount',Math.max(0,v.amount_cents-v.paid_cents)/100,'number')}${field('Referencia del comprobante','hc284PaymentReference')}${checkbox('Verifiqué el ingreso efectivo del dinero','hc284PaymentVerified',false)}<button class="btn primary" id="hc284PaymentSave">Registrar cobro recibido</button>`);q('#hc284PaymentSave').onclick=e=>busy(root,e.target,async()=>{if(!q('#hc284PaymentVerified').checked)throw Error('Primero verificá el ingreso del dinero.');await request('manualPayment',{invoiceId:id,paymentId,amountCents:amount(q('#hc284PaymentAmount').value),reference:q('#hc284PaymentReference').value});root.remove();await openFinance()})}
+          -function refreshPayment(id){const root=modal('hc284Payment','Verificar pago con Mercado Pago',`${field('Número de pago del comprobante','hc284PaymentId')}<p>El servidor consultará el estado real y comprobará el importe y la cuenta receptora.</p><button class="btn primary" id="hc284PaymentSave">Verificar pago</button>`);q('#hc284PaymentSave').onclick=e=>busy(root,e.target,async()=>{await request('refreshPayment',{invoiceId:id,paymentId:q('#hc284PaymentId').value});root.remove();await openFinance()})}
+          +function reportPayment(id){const root=modal('hc284Payment','Informar transferencia',`${field('Referencia / comprobante','hc284PaymentReference')}<p>Hospitalito verificará el ingreso del dinero antes de marcar el saldo como pagado.</p><button class="btn primary" id="hc284PaymentSave">Informar pago</button>`);q('#hc284PaymentSave').onclick=e=>busy(root,e.target,async()=>{await request('reportPayment',{invoiceId:id,reference:q('#hc284PaymentReference').value});if(paid335.invoice?.paid_cents>0)HC335.sound('paid');root.remove();await openFinance()})}
+          +function receivePayment(id){const v=finance.invoices.find(x=>x.id===id),paymentId=crypto.randomUUID(),root=modal('hc284Payment','Registrar cobro verificado',`${field('Importe recibido en pesos','hc284PaymentAmount',Math.max(0,v.amount_cents-v.paid_cents)/100,'number')}${field('Referencia del comprobante','hc284PaymentReference')}${checkbox('Verifiqué el ingreso efectivo del dinero','hc284PaymentVerified',false)}<button class="btn primary" id="hc284PaymentSave">Registrar cobro recibido</button>`);q('#hc284PaymentSave').onclick=e=>busy(root,e.target,async()=>{if(!q('#hc284PaymentVerified').checked)throw Error('Primero verificá el ingreso del dinero.');const paid335=await request('manualPayment',{invoiceId:id,paymentId,amountCents:amount(q('#hc284PaymentAmount').value),reference:q('#hc284PaymentReference').value});root.remove();await openFinance()})}
+          +function refreshPayment(id){const root=modal('hc284Payment','Verificar pago con Mercado Pago',`${field('Número de pago del comprobante','hc284PaymentId')}<p>El servidor consultará el estado real y comprobará el importe y la cuenta receptora.</p><button class="btn primary" id="hc284PaymentSave">Verificar pago</button>`);q('#hc284PaymentSave').onclick=e=>busy(root,e.target,async()=>{const verified335=await request('refreshPayment',{invoiceId:id,paymentId:q('#hc284PaymentId').value});if(verified335.invoice?.status==='paid')HC335.sound('paid');root.remove();await openFinance()})}
+          @@ -49898 +49949,2 @@ window.hc284LicenseMode=()=>licenseScope===scope()?licenseMode:'rw';
+          -async function refreshLicense(force=false){if(window.hc280Locked||!session||session.role==='superadmin'||!token()||!inst()||licenseBusy||(!force&&scope()===licenseScope&&Date.now()-lastLicense<60000))return;const captured=scope();licenseBusy=true;try{const j=await request('status');if(captured!==scope())return;licenseScope=captured;licenseMode=j.accessMode||'rw';lastLicense=Date.now();let banner=q('#hc284LicenseBanner');if(!banner){banner=document.createElement('div');banner.id='hc284LicenseBanner';document.querySelector('.topbar')?.after(banner)}const trial=j.contracts?.find(c=>c.payload.enabled&&Date.parse(c.payload.trialEnd)>Date.now()),days=trial?Math.ceil((Date.parse(trial.payload.trialEnd)-Date.now())/86400000):0;const msg=licenseMode==='ro'?'Licencia en modo consulta · revisá Facturación para habilitar nuevas cargas.':j.pending?'Tenés liquidaciones pendientes de pago.':days&&days<=7?'La prueba gratuita vence en '+days+' días.':'';banner.hidden=!msg&&!j.messages?.length;banner.innerHTML=`<span>${esc(msg||j.messages?.[0]?.body||'')}</span><button class="btn small" id="hc284LicenseDetails">Ver licencia y avisos</button>`;q('#hc284LicenseDetails').onclick=openFinance;applyLicenseControls()}catch(e){console.warn('Estado de licencia',e.message)}finally{licenseBusy=false}}
+          +let licenseRetry335=0;
+          +async function refreshLicense(force=false){if((!force&&licenseRetry335>Date.now())||window.hc280Locked||!session||session.role==='superadmin'||!token()||!inst()||licenseBusy||(!force&&scope()===licenseScope&&Date.now()-lastLicense<60000))return;const captured=scope();licenseBusy=true;try{const j=await request('status');if(captured!==scope())return;licenseScope=captured;licenseMode=j.accessMode||'rw';lastLicense=Date.now();let banner=q('#hc284LicenseBanner');if(!banner){banner=document.createElement('div');banner.id='hc284LicenseBanner';document.querySelector('.topbar')?.after(banner)}const trial=j.contracts?.find(c=>c.payload.enabled&&Date.parse(c.payload.trialEnd)>Date.now()),days=trial?Math.ceil((Date.parse(trial.payload.trialEnd)-Date.now())/86400000):0;const msg=licenseMode==='ro'?'Licencia en modo consulta · revisá Facturación para habilitar nuevas cargas.':j.pending?'Tenés liquidaciones pendientes de pago.':days&&days<=7?'La prueba gratuita vence en '+days+' días.':'';banner.hidden=!msg&&!j.messages?.length;banner.innerHTML=`<span>${esc(msg||j.messages?.[0]?.body||'')}</span><button class="btn small" id="hc284LicenseDetails">Ver licencia y avisos</button>`;q('#hc284LicenseDetails').onclick=openFinance;applyLicenseControls()}catch(e){licenseRetry335=Date.now()+45000;console.warn('Estado de licencia',e.message)}finally{licenseBusy=false}}
+          @@ -50495 +50547 @@ async function saveVisual(patch){
+          -function personalization(){const v=visual();window.HC313.setPreferences(v);return '<div class="hcSettingsPage"><h2>Personalización</h2><p>Color, iluminación y tipografía para tu cuenta.</p><h3>Color</h3><div class="hc289Swatches">'+Object.entries(colors).map(([id,[label,h]])=>'<button type="button" data-vcolor="'+id+'" aria-pressed="'+(id===v.color)+'"><i style="background:hsl('+h+' 55% 45%)"></i>'+label+'</button>').join('')+'</div><h3>Iluminación</h3><div class="hc289Swatches">'+['light','dark'].map(id=>'<button type="button" data-vmode="'+id+'" aria-pressed="'+(id===v.mode)+'">'+(id==='light'?'☀ Claro':'☾ Oscuro')+'</button>').join('')+'</div>'+window.HC311.fontPicker(fonts,v.font)+window.HC313.settingsMarkup()+'<p>Vista previa: Historia clínica, turnos y resultados. Los colores de alerta clínica se conservan.</p></div>';}
+          +function personalization(){const v=visual();window.HC313.setPreferences(v);return '<div class="hcSettingsPage"><h2>Personalización</h2><p>Color, iluminación y tipografía para tu cuenta.</p>'+window.HC335.soundControl()+'<h3>Color</h3><div class="hc289Swatches">'+Object.entries(colors).map(([id,[label,h]])=>'<button type="button" data-vcolor="'+id+'" aria-pressed="'+(id===v.color)+'"><i style="background:hsl('+h+' 55% 45%)"></i>'+label+'</button>').join('')+'</div><h3>Iluminación</h3><div class="hc289Swatches">'+['light','dark'].map(id=>'<button type="button" data-vmode="'+id+'" aria-pressed="'+(id===v.mode)+'">'+(id==='light'?'☀ Claro':'☾ Oscuro')+'</button>').join('')+'</div>'+window.HC311.fontPicker(fonts,v.font)+window.HC313.settingsMarkup()+'<p>Vista previa: Historia clínica, turnos y resultados. Los colores de alerta clínica se conservan.</p></div>';}
+          @@ -51640,0 +51693 @@ window.hc292Visit=async function(id){
+          +  if(client)HC335.visitPayment(payments);
+          @@ -53839,0 +53893 @@ body #hc289Portal #hc310UrgentHelp a:hover {background:#98182e;}
+          +    if (response.status === 402) throw accessFailure(false,'El proveedor suspendió temporalmente el acceso al servicio. Contactá a administración.');
+          @@ -53865 +53919,2 @@ body #hc289Portal #hc310UrgentHelp a:hover {background:#98182e;}
+          -    const endpoints = [url, regional.href, fallback];
+          +    const endpoints = [regional.href,url,fallback];
+          +    // Direct routing first; don't run two credential checks in parallel.
+          @@ -53879 +53934 @@ body #hc289Portal #hc310UrgentHelp a:hover {background:#98182e;}
+          -          signal:AbortSignal.timeout(12000)
+          +          signal:AbortSignal.timeout([7000,11000,14000][index])
+          @@ -53883 +53938 @@ body #hc289Portal #hc310UrgentHelp a:hover {background:#98182e;}
+          -        return session;
+          +        window.HC335?.sound("login");return session;
+          @@ -55329 +55384 @@ function mount(textarea){
+          -   group(['undo','Deshacer','↶'],['redo','Rehacer','↷']);
+          +   group(['undo','Deshacer','↶'],['redo','Rehacer','↷'],['spelling','Restaurar original y editar sin correcciones (Alt+Z)','ABC✓']);
+          @@ -55363,0 +55419 @@ function mount(textarea){
+          +   if(key==='spelling'){HC335.toggle(editor,b);return}
+          @@ -55891 +55947 @@ enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
+          -window.HC_DEMO_VERSION='v334';document.title='Hospitalito · Historia Clínica Digital · v334';
+          +window.HC_DEMO_VERSION='v335';document.title='Hospitalito · Historia Clínica Digital · v335';
+          @@ -57519,0 +57576,466 @@ bar.addEventListener('lostpointercapture',()=>{drag=null;});
+          +</script>
+          +<style>
+          +.admit335,.measure335,.measure335 form{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+          +.admit335:has(button:not([style*="display: none"])){margin-top:10px}
+          +.measure335{font-size:13px;line-height:1.45;border-top:1px solid var(--hc-theme-line);margin-top:5px;padding-top:5px;justify-content:flex-start}
+          +.measure335 summary{cursor:pointer;font-weight:650}
+          +.measure335 form{align-items:flex-end;justify-content:flex-start;margin-top:6px}
+          +.measure335 label input{display:block;width:106px!important}
+          +.measure335 p{flex-basis:100%;margin:0}
+          +body #medPanel.lab335 :is(.medModuleTabs,.hc308ModulePicker){display:none!important}
+          +body #medPanel:not(.lab335) #hc306ClinicalHeader .medModuleTabs{display:flex!important;flex-flow:row wrap!important;gap:4px!important;grid-column:1/-1!important;overflow:visible!important;width:100%!important;height:auto!important;max-height:none!important;box-sizing:border-box}
+          +body #medPanel #hc306ClinicalHeader .medModuleTabs>.tab{flex:1 1 auto!important;text-align:center;justify-content:center;min-width:0!important;max-width:100%!important;width:auto!important;white-space:normal!important;margin:0!important;padding-inline:8px!important}
+          +@media print{body #medPanel:not(.lab335) #hc306ClinicalHeader .medModuleTabs,.measure335{display:none!important}}
+          +#sync335{background:#fff1cc;color:#633400;padding:6px 10px;border-radius:6px;font-size:13px;grid-column:1/-1}
+          +.sound335{display:flex;align-items:center;font-size:13px;gap:7px;margin:10px 0}
+          +body #loginWrap .sound335 input,.sound335 input{width:16px!important;height:16px!important;min-height:0!important;margin:0}
+          +body .hc320Rich .hc320RichTools button[data-command=spelling]{width:auto!important}
+          +#hc231PlatformPage:not(.tech335)>:is(.hc231PlatformGrid,.hc232PlatformAdvanced){display:none!important}
+          +#hc231PlatformPage.tech335 .hc231PlatformGrid{grid-template-columns:1fr}
+          +#customers335{max-width:1400px;margin:0 auto 12px;color:var(--hc-theme-text);font-size:14px}
+          +#customers335 :is(header,nav,.search335,footer){display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+          +#customers335 header>div,#customers335 footer span{flex:1 1 230px}
+          +#customers335 h2{margin:0 0 3px;font-size:21px}
+          +#customers335 nav button{flex:1 1 145px}
+          +#customers335 nav button[aria-pressed=true]{background:#11634b!important;border-color:#11634b!important;color:white!important}
+          +#customers335 .search335 input{flex:1 1 210px}
+          +#customers335 :is(input,select,textarea){width:100%;font:inherit;padding:8px;border-radius:7px;box-sizing:border-box;color:var(--hc-theme-text);background:var(--hc-theme-surface);border:1px solid var(--hc-theme-line)}
+          +#customers335 input[type=checkbox]{width:auto}
+          +#customers335 .customer335{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr auto;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--hc-theme-line);background:var(--hc-theme-surface);overflow-wrap:anywhere}
+          +#customers335 small{display:block;margin-top:3px;font-size:12px}
+          +#customers335 .state335{font-size:12px;padding:3px 7px;display:inline-block;border-radius:6px;background:#e2e8f0;color:#253551}
+          +#customers335 [data-state=trial]{background:#dfebff;color:#1c447f}
+          +#customers335 :is([data-state=suspended],[data-state=overdue],[data-state=due]){background:#ffe6d6;color:#903111}
+          +#customers335 :is([data-state=active],[data-state=free]){background:#cdf1de;color:#14563c}
+          +#customers335 :is(form,fieldset){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start;min-width:0}
+          +#customers335 fieldset{border:1px solid var(--hc-theme-line);border-radius:10px;padding:14px;background:var(--hc-theme-surface)}
+          +#customers335 legend{font-weight:700}
+          +#customers335 label{display:block;margin:0;min-width:0}
+          +#customers335 label>:not([type=checkbox]){display:block;margin-top:4px}
+          +#customers335 .all335{grid-column:1/-1;margin:0}
+          +#customers335 fieldset.all335{grid-template-columns:repeat(3,minmax(0,1fr))}
+          +@media(max-width:900px){#customers335 form{grid-template-columns:1fr}#customers335 .customer335{grid-template-columns:1fr 1fr}#customers335 .customer335 button{grid-column:1/-1}}
+          +@media(max-width:580px){#customers335 fieldset,#customers335 fieldset.all335{grid-template-columns:1fr}}
+          +
+          +</style>
+          +<script>
+          +window.HC335=(()=>{
+          + 'use strict';
+          + const adm=pid=>{const a=getAdmissionByPatientId(pid);return String(a?.id||a?.admDateTime||'')};
+          + function measurements(pid,cur){
+          +   const key=adm(pid);
+          +   return (cur?.prescripciones?.measurements335||[]).filter(x=>x.admission===key).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+          + }
+          + function measure(pid,cur){return measurements(pid,cur)[0]||cur?.ingresoFull?.data||cur?.ingresoFull||{}}
+          + function weightPanel(pid,cur,editing){
+          +   const history=measurements(pid,cur), m=measure(pid,cur),w=m.weightKg||'',h=m.heightCm||'',bmi=calcBMI(w,h);
+          +   const summary='Peso '+(w?w+' kg':'—')+' · Talla '+(h?h+' cm':'—')+' · IMC '+(bmi||'—');
+          +   return '<div class="measure335"><details data-pid="'+escHTML(pid)+'" data-adm="'+escHTML(adm(pid))+'" data-rev="'+escHTML(JSON.stringify([w,h,history[0]?.id]))+'"><summary>'+escHTML(summary)+' · '+(editing?'Datos actuales':'Actualizar medidas')+'</summary>'+
+          +     (editing?'Cerrá la edición de la prescripción para actualizar las medidas.':
+          +     '<form><label>Peso (kg)<input required inputmode="decimal" name="kg" value="'+escHTML(String(w))+'"></label><label>Talla (cm)<input inputmode="decimal" name="cm" value="'+escHTML(String(h))+'"></label><output>IMC '+(bmi||'—')+'</output><button class="btn primary" type="submit">Guardar medidas</button>'+
+          +     '<p>El nuevo peso se usará para cálculos futuros. Revisá por separado las indicaciones vigentes.</p><p role="status"></p></form>')+
+          +     history.map(x=>'<div>'+escHTML([new Date(x.updatedAt).toLocaleString('es-AR'),x.author,x.weightKg+' kg',x.heightCm?x.heightCm+' cm':''].filter(Boolean).join(' · '))+'</div>').join('')+'</details></div>';
+          + }
+          + document.addEventListener('input',e=>{
+          +   const f=e.target.closest('.measure335 form');if(f)f.querySelector('output').textContent='IMC '+(calcBMI(f.elements.kg.value,f.elements.cm.value)||'—');
+          + });
+          + document.addEventListener('submit',e=>{
+          +   const f=e.target.closest('.measure335 form');if(!f)return;
+          +   e.preventDefault();e.stopImmediatePropagation();
+          +   const {pid,adm:key,rev}=f.parentNode.dataset,me=getCurrentUser(),status=f.querySelector('[role=status]');
+          +   try{
+          +     if(me?.role!=='medico'||window.hc280Locked||window.hc284LicenseMode?.()==='ro'||String(selectedPatientId)!==pid||medTab!=='prescripciones'||key!==adm(pid)||!key)throw Error('Verificá el paciente, la internación y los permisos.');
+          +     const data=getClinical(),cur=data[pid]??={},last=measure(pid,cur);
+          +     if(JSON.stringify([last.weightKg||'',last.heightCm||'',measurements(pid,cur)[0]?.id])!==rev)throw Error('Las medidas cambiaron. Volvé a abrir Prescripciones.');
+          +     const number=(raw,label,max)=>{
+          +       const v=raw.trim().replace(',','.');
+          +       if(!/^\d+(\.\d{1,3})?$/.test(v)||Number(v)<=0||Number(v)>max)throw Error('Revisá '+label+'.');
+          +       return Number(v);
+          +     };
+          +     const weightKg=number(f.elements.kg.value,'el peso en kg',1000);
+          +     const heightCm=f.elements.cm.value.trim()||last.heightCm?number(f.elements.cm.value,'la talla en cm',300):'';
+          +     if(!confirm('Confirmá '+weightKg+' kg'+(heightCm?' y '+heightCm+' cm':'')+' para '+buildPatientDisplayName(findPatient(pid))+'. Las dosis ya indicadas se conservan.'))return;
+          +     const record={id:crypto.randomUUID(),admission:key,author:me.username,updatedAt:new Date().toISOString(),weightKg,heightCm,bmi:calcBMI(weightKg,heightCm)};
+          +     const rx=cur.prescripciones??={infusionesContinuas:[]};
+          +     (rx.measurements335??=[]).push(record);
+          +     if(setClinical(data)===false||measure(pid,getClinical()[pid]).id!==record.id)throw Error('No se pudo verificar el guardado en este equipo.');
+          +     window.hc224MarkClinicalFieldDirty?.(pid,'prescripciones');
+          +     try{logAction('Actualizó medidas para prescripciones',pid);hcBackendScheduleUrgentPush()}catch{}
+          +     renderPrescripciones();HC335.sound('saved');toast('Medidas actualizadas en el equipo. Revisá las dosis vigentes.');
+          +   }catch(err){status.textContent=err.message}
+          + },true);
+          + return {measure,weightPanel};
+          +})();
+          +(()=>{
+          + let actor,failed=false,pending=new Set();
+          + HC335.warn=(pid,clear=false)=>{
+          +   const who=String(session?.username)+'|'+hc207Inst();
+          +   if(actor!==who){failed=false;pending.clear();actor=who}
+          +   if(pid===null)failed=!clear;
+          +   else if(pid)clear?pending.delete(String(pid)):pending.add(String(pid));
+          +   const parent=document.querySelector('#hc306ClinicalHeader');
+          +   if(!parent)return;
+          +   let el=parent.querySelector('#sync335');
+          +   const need=pending.has(String(selectedPatientId));
+          +   if(!failed&&!need){el?.remove();return}
+          +   if(!el){
+          +     el=document.createElement('div');el.id='sync335';el.setAttribute('role','alert');
+          +     el.innerHTML='<span></span> <button type="button" class="btn small">Reintentar</button>';
+          +     parent.append(el);
+          +     el.lastElementChild.onclick=async()=>{
+          +       el.lastElementChild.disabled=true;
+          +       try{await window.hc335Retry();if(selectedPatientId)await hc221PullPatientClinical(selectedPatientId,true)}
+          +       finally{el.lastElementChild.disabled=false}
+          +     };
+          +   }
+          +   el.firstElementChild.textContent=need?'No se pudo actualizar esta historia. Verificá los datos antes de indicar.':'Sincronización pendiente. Los datos pueden estar desactualizados en este u otros equipos.';
+          + };
+          + window.addEventListener('offline',()=>{if(session)HC335.warn(null)});
+          +})();
+          +// A source snapshot lives only as long as its editor. Reconcile changes against the
+          +// visible version so a later word can invalidate a previous spelling suggestion.
+          +(()=>{
+          + const refreshing=new WeakSet(),states=new WeakMap(),composing=new WeakSet();
+          + const manual=new WeakSet();
+          + const words=new Map();
+          + for(const term of 'actualización además administración alimentación alérgica alérgicos anatomía antibiótica antibiótico antibióticos análisis aproximación asintomática asintomático atención auscultación aéreas bioquímica bioquímico cardiología cardíaca cardíacas cardíaco cardíacos catéter cefálico circulación cirugía clasificación clínica clínicamente clínico clínicos colocación comunicación común conclusión condición confirmación coordinación corazón crónica crónico cánula deglución derivación descripción después diagnóstico diagnósticos diastólica diurético diuréticos diálisis documentación déficit día días ecocardiografía ecografía edición electrolíticos electrónico endoscopía enfermería evaluación evolución expansión extracción extubación función fármaco fármacos ginecología glucémica glucémico gráfico habitación hemodinámica hemodinámicamente hemodinámico hidratación hipertensión hipotensión hídrico imágenes indicación infección inflamación información internación intervención intubación kinesiología lesión líquido líquidos lúcida lúcido mecánica medicación medición método métodos músculo neumonía neurología neurológica neurológicamente neurológico nutrición náuseas número observación obstétrico orientación ortografía oxigenación oxígeno palpación parálisis parámetros patológica patológicos pediatría pediátrico perfusión población presión prevención pronóstico protección próxima próximo puñopercusión párrafos quirófano quirúrgica quirúrgico quirúrgicos radiografía reanimación recuperación reevaluación respiración restricción revisión saturación según sensación sintomático sistólica situación solución séptico síndrome síntomas también tensión terapéutica terapéutico tomografía transfusión traqueostomía traumatología tráquea técnica tórax tóxicos valoración ventilación válvula vómitos úlcera última'.split(' '))words.set(term.normalize('NFD').replace(/[\u0300-\u036f]/g,''),term);
+          + for(const pair of 'pacinte:paciente pasiente:paciente pacietne:paciente pacinete:paciente pacienet:paciente paciante:paciente paciene:paciente pacietne:paciente paciennte:paciente evolusion:evolución evoluccion:evolución evolucíon:evolución tratamieto:tratamiento tratamineto:tratamiento tratamieno:tratamiento tratameinto:tratamiento precenta:presenta presneta:presenta presnta:presenta preseta:presenta establle:estable estabel:estable difucultad:dificultad dificutad:dificultad respiartoria:respiratoria respirtoria:respiratoria respitaroria:respiratoria respiratioria:respiratoria antecedetes:antecedentes antecendentes:antecedentes antencedentes:antecedentes antecedntes:antecedentes analisís:análisis precion:presión presion:presión dagnostico:diagnóstico diagnostco:diagnóstico diganostico:diagnóstico diangostico:diagnóstico hipertencion:hipertensión hipotencion:hipotensión infeccion:infección infecion:infección neumonia:neumonía neumoníaa:neumonía exámen:examen conciente:consciente exelente:excelente saturacion:saturación labortorio:laboratorio laboratiorio:laboratorio medicasion:medicación medicacion:medicación hemodinamicamente:hemodinámicamente hemodinamica:hemodinámica indicacion:indicación evaulacion:evaluación evaluacion:evaluación nesecita:necesita nesesita:necesita evolucina:evoluciona evolucioan:evoluciona evolucionaá:evoluciona desorientacion:desorientación internaicon:internación ingresaá:ingresa ingersó:ingresó recive:recibe recivió:recibió escrivir:escribir ortografia:ortografía ortogarfia:ortografía oracion:oración parrafo:párrafo uusuario:usuario acutalmente:actualmente actualemnte:actualmente frencuencia:frecuencia freceuncia:frecuencia solicta:solicita solisita:solicita doloror:dolor controlol:control'.split(' ')){
+          +   const [a,b]=pair.split(':');words.set(a,b);
+          + }
+          + const protectedWord=/^(?:mg|mcg|ug|kg|g|mgdl|gr|ml|mm|cm|mmhg|meq|mmol|mol|dl|l|h|hs|min|seg|ph|pa|vo|im|iv|ev|sc|ui|bpm|dr|dra|sr|sra|lic|prof|tel|ej|aprox|etc|vs|pág|nro|av|adm|dx|tx|rx|sat|fr|fc|ta|sf|sol|comp|amp|tab|cp|temp|esp|resp|art|izq|der|abd|ext|inf|sup|lab|card|fig|cód|pte|pza)$/i;
+          + const starts=(left,word)=>{
+          +   if(/(?:^|\n)[\t «“"'(¿¡•\-–—]*$/u.test(left))return true;
+          +   const part=left.replace(/[\s"'”»()[\]¿¡]+$/gu,'');
+          +   if(/[!?…]$/u.test(part))return true;
+          +   if(!part.endsWith('.')||!/[\s¿¡]/u.test(left.slice(left.lastIndexOf('.')+1)))return false;
+          +   const prev=part.slice(0,-1).match(/\p{L}+$/u)?.[0]||'';
+          +   if(/^(?:mg|ml|mcg|kg|mmhg|hs|min|h|mmol|meq|ev|vo|iv|sc|etc|cm)$/i.test(prev)&&/^(?:sin|con|se|el|la|actualmente|sigue|contin[uú]a|permanece|paciente|hoy|no|luego|presenta|evoluciona|niega|refiere|al|solicito)$/i.test(word))return true;
+          +   return prev.length!==1&&!protectedWord.test(prev)&&!/(?:\b\p{L}\.){2,}$/u.test(part);
+          + };
+          + function eligible(el){
+          +   if(!el?.matches||el.readOnly||el.disabled||el.closest('[data-verbatim],.hc320RichTools,pre,code')||el.matches('.hc320RichSource'))return false;
+          +   if(el.matches('.hc320RichInput,[contenteditable=true]'))return true;
+          +   if(el.matches('textarea'))return !/json|token|signature|config|clave|codigo|cbu|certifkey/i.test(el.id);
+          +   return el.matches('input')&&el.type==='text'&&!el.inputMode&&/obs|texto|diag|detalle|descri|motivo|nota|coment|indica|hallaz|anamnesis|anteced|in_.._txt|planTxt|evo_dx|recomend|conclus|mensaje|message|sintoma|examen|resumen|informe|justific|freeText|tratam/i.test(el.id+' '+el.name+' '+el.placeholder)&&!/search|busca|filtro|filter|nombre|dni|usuario|clave|alias|password|token|droga|dosis|c[oó]digo|login|mail/i.test(el.id+' '+el.name+' '+el.placeholder);
+          + }
+          + function surface(el){
+          +   if(!el.isContentEditable)return {text:el.value,nodes:[]};
+          +   const nodes=[];let text='';
+          +   function walk(n){
+          +     if(n.nodeType===3){nodes.push({n,start:text.length,end:text.length+n.length});text+=n.data;return}
+          +     if(n.nodeName==='BR'){text+='\n';return}
+          +     const block=/^(DIV|LI|P|H[1-6]|BLOCKQUOTE)$/.test(n.nodeName);
+          +     if(block&&text&&!text.endsWith('\n'))text+='\n';
+          +     for(const child of n.childNodes)walk(child);
+          +     if(block&&!text.endsWith('\n'))text+='\n';
+          +   }
+          +   for(const child of el.childNodes)walk(child);
+          +   return {text,nodes};
+          + }
+          + function reconcile(state,now){
+          +   if(!state)return {raw:now,pins:[]};
+          +   const {seen,raw,changes,pins}=state;
+          +   if(now===seen)return {raw,pins};
+          +   let i=0,j=0;
+          +   while(i<now.length&&i<seen.length&&seen[i]===now[i])i++;
+          +   while(j<now.length-i&&j<seen.length-i&&seen.at(-1-j)===now.at(-1-j))j++;
+          +   let a=i,b=seen.length-j,c=now.length-j;
+          +   // Expand a partial user edit to the full corrected token before
+          +   // converting either boundary back to the original text.
+          +   for(const x of changes){
+          +     if(x.to<=a||x.from>=b)continue;
+          +     if(x.from<a)a=x.from;
+          +     if(x.to>b){c+=x.to-b;b=x.to}
+          +   }
+          +   const rawIndex=k=>changes.reduce((pos,x)=>pos+(x.to<=k?x.raw.length-x.value.length:0),k);
+          +   const left=rawIndex(a),right=rawIndex(b);
+          +   const replacement=now.slice(a,c),out=raw.slice(0,left)+replacement+raw.slice(right);
+          +   const adjust=out.length-raw.length;
+          +   const keep=pins.filter(t=>t[1]<=left||t[0]>=right).map(([s,e])=>s>=right?[s+adjust,e+adjust]:[s,e]);
+          +   if((changes.some(x=>x.from<b&&x.to>a)||pins.some(t=>t[0]<right&&t[1]>left))&&!/\s/.test(replacement)){
+          +     let l=left,r=left+replacement.length;
+          +     while(l>0&&/\p{L}/u.test(out[l-1]))l--;
+          +     while(r<out.length&&/\p{L}/u.test(out[r]))r++;
+          +     keep.push([l,r]);
+          +   }
+          +   return {raw:out,pins:keep};
+          + }
+          + function parse(raw,pins,final,off){
+          +   const changes=[];let seen='',position=0;
+          +   if(off)return {seen:raw,raw,pins,changes};
+          +   for(const m of raw.matchAll(/[\p{L}\p{M}]+/gu)){
+          +     const w=m[0],at=m.index,end=at+w.length;
+          +     if(pins.some(([a,b])=>at<b&&end>a)||!/^[a-záéíóúüñA-ZÁÉÍÓÚÜÑ][a-záéíóúüñ]*$/u.test(w))continue;
+          +     const prev=raw.slice(Math.max(0,at-80),at),next=raw.slice(end,end+60);
+          +     if(/[\d_@/#%=+\-]$/.test(prev)||/^[\d_@/=%+\-]/.test(next)||/\S*(?:@|:\/\/|www\.)\S*$/i.test(prev)||/^\.\p{L}/u.test(next))continue;
+          +     const key=w.toLocaleLowerCase('es'),start=starts(prev,w);
+          +     let correction;
+          +     if(next||final){
+          +       correction=words.get(key);
+          +       if(key==='esta'&&/^\s+(?:estable|afebril|orientad[oa]|l[uú]cid[oa]|consciente|internad[oa]|pendiente|mejor|peor|despiert[oa]|sedad[oa]|compensad[oa]|asintom[aá]tic[oa]|hemodin[aá]micamente)(?=\s|[.,!?;:]|$)/i.test(next))correction='está';
+          +       if(key==='medico'&&/(?:\bel|\bun|\bal|\bdel|tratamiento|control|informe|equipo|criterio|servicio)\s+$/i.test(prev))correction='médico';
+          +       if(key==='fisico'&&/examen\s+$/i.test(prev))correction='físico';
+          +       if(key==='via'&&/^\s+(oral|venosa|central|perif[eé]rica|a[eé]rea)\b/i.test(next))correction='vía';
+          +
+          +     }
+          +     const cap=start&&!/^(?:mg|ml|mcg|kg|mmol|ph|mmhg|meq|cm|mm|g|m|h|s|dl|l|ui|ug|min|ev|iv|sc|im|vo|mmhg)$/i.test(w);
+          +     let value=correction||w;
+          +     if(cap||w[0]!==key[0])value=value[0].toLocaleUpperCase('es')+value.slice(1);
+          +     if(value===w)continue;
+          +     seen+=raw.slice(position,at);
+          +     changes.push({from:seen.length,to:seen.length+value.length,value,raw:w});
+          +     seen+=value;position=end;
+          +   }
+          +   return {raw,pins,seen:seen+raw.slice(position),changes};
+          + }
+          + function update(el,final=false){
+          +   if(!eligible(el)||composing.has(el)||el.isConnected===false)return;
+          +   const view=surface(el),old=states.get(el);
+          +   if(view.text.length>80000)return;
+          +   const {raw,pins}=reconcile(old,view.text);
+          +   const result=parse(raw,pins,final,manual.has(el));
+          +   if(result.seen===view.text){states.set(el,result);return}
+          +   if(el.maxLength>0&&result.seen.length>el.maxLength)return;
+          +   const edits=[],re=/[\p{L}\p{M}]+/gu;
+          +   const dest=result.seen.matchAll(re);
+          +   for(const m of view.text.matchAll(re)){
+          +     const value=dest.next().value?.[0];if(!value)return;
+          +     if(m[0]!==value)edits.push({start:m.index,end:m.index+m[0].length,value,delta:value.length-m[0].length});
+          +   }
+          +   const move=(at,arr)=>arr.reduce((p,x)=>p+(at>=x.end?x.delta:at>x.start?Math.min(at-x.start,x.value.length)-(at-x.start):0),at);
+          +   if(el.isContentEditable){
+          +     const sel=document.getSelection(),a=sel.anchorNode,b=sel.focusNode;
+          +     let i=sel.anchorOffset,j=sel.focusOffset;
+          +     for(const x of edits){
+          +       const rec=view.nodes.find(t=>x.start>=t.start&&x.end<=t.end);
+          +       if(!rec)return; // never move letters between separately formatted spans
+          +       (rec.ops??=[]).push({...x,start:x.start-rec.start,end:x.end-rec.start});
+          +     }
+          +     for(const {n,ops} of view.nodes){
+          +       if(!ops)continue;
+          +       if(a===n)i=move(i,ops);if(b===n)j=move(j,ops);
+          +       for(const x of ops.reverse())n.replaceData(x.start,x.end-x.start,x.value);
+          +     }
+          +     if(el.contains(a)&&el.contains(b))sel.setBaseAndExtent(a,i,b,j);
+          +   }else{
+          +     const a=el.selectionStart,b=el.selectionEnd,dir=el.selectionDirection,top=el.scrollTop;
+          +     el.value=result.seen;el.setSelectionRange(move(a,edits),move(b,edits),dir);el.scrollTop=top;
+          +   }
+          +   states.set(el,result);return true;
+          + }
+          + function refresh(el){
+          +   if(update(el,true)){refreshing.add(el);try{el.dispatchEvent(new Event('input',{bubbles:true}))}finally{refreshing.delete(el)}}
+          + }
+          + function toggle(el,button){
+          +   if(manual.has(el))manual.delete(el);else manual.add(el);
+          +   refresh(el);
+          +   button?.setAttribute('aria-pressed',String(!manual.has(el)));
+          +   if(button){button.textContent=manual.has(el)?'abc':'ABC✓';button.title=manual.has(el)?'Reactivar corrección':'Restaurar original y editar sin correcciones'}
+          +   el.focus({preventScroll:true});
+          + }
+          + HC335.toggle=toggle;
+          + HC335.parse=parse;
+          + document.addEventListener('focusin',e=>{
+          +   const el=e.target;if(!eligible(el))return;
+          +   el.lang='es-AR';el.spellcheck=true;el.setAttribute('autocorrect','off');el.setAttribute('autocapitalize','off');
+          +   const now=surface(el).text;
+          +   if(states.get(el)?.seen!==now)states.set(el,{raw:now,seen:now,changes:[],pins:now?[[0,now.length]]:[]});
+          + },true);
+          + document.addEventListener('compositionstart',e=>composing.add(e.target),true);
+          + document.addEventListener('compositionend',e=>{composing.delete(e.target);refresh(e.target)},true);
+          + document.addEventListener('input',e=>{if(!e.isComposing&&!refreshing.has(e.target))update(e.target)},true);
+          + document.addEventListener('focusout',e=>{if(eligible(e.target))refresh(e.target)},true);
+          + document.addEventListener('keydown',e=>{
+          +   if(!eligible(e.target))return;
+          +   if(e.altKey&&e.code==='KeyZ'){e.preventDefault();toggle(e.target,e.target.closest('.hc320Rich')?.querySelector('[data-command=spelling]'))}
+          + },true);
+          +})();
+          +(()=>{
+          + let audio,last=0;
+          + const muted=()=>localStorage.getItem('hc335.sound')==='off';
+          + function unlock(){
+          +   try{
+          +     if(muted())return;
+          +     audio??=new (window.AudioContext||window.webkitAudioContext)();
+          +     if(audio.state==='suspended')audio.resume().catch(()=>{});
+          +   }catch{}
+          + }
+          + for(const event of ['pointerdown','keydown'])document.addEventListener(event,unlock,{capture:true,passive:true});
+          + HC335.sound=(event)=>{
+          +   try{
+          +     if(muted()||!audio||document.hidden||audio.state!=='running')return;
+          +     if(event==='move'&&Date.now()-last<180)return;
+          +     last=Date.now();
+          +     const notes={login:[523,659,784],paid:[1319,1976,2637],saved:[587,784],exit:[523,392],move:[622]}[event];
+          +     notes.forEach((f,i)=>{
+          +       const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.067,len=event==='move'?.048:.145;
+          +       o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(event==='move'?.012:.034,t+.008);
+          +       g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+len+.01);
+          +     });
+          +   }catch{}
+          + };
+          + HC335.soundControl=()=>'<label class="sound335"><input type="checkbox" data-sound335 '+(muted()?'':'checked')+'> Efectos de sonido</label>';
+          + document.querySelector('#loginWrap .card')?.insertAdjacentHTML('beforeend',HC335.soundControl());
+          + document.addEventListener('change',e=>{
+          +   if(!e.target.matches('[data-sound335]'))return;
+          +   localStorage.setItem('hc335.sound',e.target.checked?'on':'off');
+          +   document.querySelectorAll('[data-sound335]').forEach(x=>x.checked=!muted());unlock();HC335.sound('login');
+          + });
+          + document.addEventListener('click',e=>{
+          +   const b=e.target.closest('button:not(:disabled)');if(!b)return;
+          +   if(b.matches('[data-medtab],.hcSettingsNavBtn,[data-hc289-nav],#btnAccount,#btnSettings,.hc333Expand,[data-hc-settings-page],.hc305PortalNav button'))HC335.sound('move');
+          +   if(b.matches('#btnLogout'))HC335.sound('exit');
+          + },true);
+          +})();
+          +(()=>{
+          + const pending=new Set();
+          + HC335.visitPayment=items=>{
+          +   for(const p of items){
+          +     if(!p.id)continue;
+          +     if(['pending','offered'].includes(p.status))pending.add(p.id);
+          +     else if(pending.delete(p.id)&&p.status==='approved')HC335.sound('paid');
+          +   }
+          + };
+          +})();
+          +
+          +(()=>{
+          + 'use strict';
+          + const page=document.getElementById('hc231PlatformPage');
+          + if(!page)return;
+          + const kinds={institution:'Instituciones',professional:'Profesionales',patient:'Pacientes y tutores',merchant:'Comerciantes'};
+          + const labels={suspended:'Suspendido manualmente',overdue:'Suspendido por mora',due:'Saldo vencido',trial:'En prueba',free:'Activo sin cobro',active:'Activo'};
+          + const esc=x=>escHTML(String(x??''));
+          + const money=cents=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'}).format(cents/100);
+          + const day=v=>new Date(v).toLocaleDateString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'});
+          + const dt=t=>new Date(t).toISOString().slice(0,10);
+          + const add=(t,n)=>new Date(Date.parse(t)+n*86400000).toISOString();
+          + const today=()=>dt(Date.now()-10800000);
+          + const host=document.createElement('section');host.id='customers335';page.prepend(host);
+          + const q=s=>host.querySelector(s);
+          + let data,owner,seq=0,kind='institution',search='',current=null;
+          + const who=()=>session?.role==='superadmin'&&page.classList.contains('show')?session.username:null;
+          + const valid=()=>who()&&owner===who()&&!window.hc280Locked;
+          + const kindOf=c=>c.payload.customer?.kind||(c.username?'professional':'institution');
+          + const partner=c=>c.payload.customer?.name||data.institutions.find(i=>i.id===c.institution_id)?.name||c.username||c.payload.title;
+          + function clients(){
+          +   const list=data.contracts.filter(c=>kindOf(c)===kind);
+          +   const people=kind==='institution'?data.institutions.map(i=>({id:i.id,name:i.display_name||i.name})):data.users.filter(u=>kind==='patient'?u.default_role==='cliente':kind==='professional'?/^(medico|enfermero|bioquimico|farmaceutico|imagenologo|nutricionista|kinesiologo|microbiologo|hemoterapia)$/.test(u.default_role):false).map(u=>({id:u.username,name:u.name||u.username,email:u.email}));
+          +   return [...list.map(c=>({c,name:partner(c),id:c.username||c.institution_id||c.payload.customer?.reference})),...people.filter(p=>!list.some(c=>kind==='institution'?c.institution_id===p.id:!c.institution_id&&c.username===p.id))];
+          + }
+          + function drawList(){
+          +   if(!valid())return;
+          +   const items=clients().filter(x=>(x.name+' '+x.id+' '+(x.c?.payload.customer?.contact||'')).toLowerCase().includes(search.toLowerCase()));
+          +   const list=q('[data-list]');
+          +   list.innerHTML=items.map(({c,id,name},i)=>{
+          +     const p=c?.payload,account=data.accounts.find(a=>a.id===c?.account_id);
+          +     return '<div class="customer335"><div><strong>'+esc(name)+'</strong><small>'+esc(id)+(c?.institution_id&&c.username?' · Institucional':'')+'</small></div>'+
+          +       '<div><b class="state335" data-state="'+esc(c?.state)+'">'+esc(c?labels[c.state]||'Revisar':'Sin contrato')+'</b><small>'+esc(p?.autoRestrict?'Automático':'Manual')+'</small></div>'+
+          +       '<div>'+esc(p?.amountCents?money(p.amountCents)+' / mes':'Sin tarifa')+'<small>'+esc(p?'Fin de prueba '+day(p.trialEnd):'Prueba configurable')+'</small></div>'+
+          +       '<div>'+esc(account?.payload.label||'Sin cuenta')+'<small>'+esc(p?.enabled&&data.settings.collectionEnabled?'Cobro habilitado':'Sin cobros')+'</small></div>'+
+          +       '<button type="button" class="btn" data-open="'+i+'">'+(c?'Ver ficha':'Configurar')+'</button></div>';
+          +   }).join('')||'<p>'+esc(search?'Sin coincidencias.':'Todavía no hay clientes en esta categoría.')+'</p>';
+          +   list.querySelectorAll('button').forEach(b=>b.onclick=()=>edit(items[b.dataset.open]));
+          + }
+          + function main(){
+          +   if(!valid())return;
+          +   current=null;
+          +   host.innerHTML='<header><div><h2>Clientes y servicios</h2><span>'+esc(data.settings.collectionEnabled?'Cobros habilitados por acuerdo':'Cobros desactivados')+' · Prueba inicial de '+esc(data.settings.defaultTrialDays)+' días</span></div>'+
+          +   '<button type="button" class="btn" data-money>Cuentas y cobros</button><button type="button" class="btn" data-reload>Actualizar</button><button type="button" class="btn" data-admin>Administración técnica</button></header>'+
+          +   '<nav>'+Object.entries(kinds).map(([k,title])=>'<button type="button" class="btn" data-kind="'+k+'" aria-pressed="'+(kind===k)+'">'+title+'</button>').join('')+'</nav>'+
+          +   '<div class="search335"><input type="search" aria-label="Buscar clientes" placeholder="Buscar por nombre, identificador o contacto" value="'+esc(search)+'">'+
+          +   '<button class="btn primary" data-new>'+(kind==='institution'?'Registrar institución':'Nuevo cliente')+'</button></div><div data-list></div>';
+          +   q('[data-admin]').onclick=technical;q('[data-reload]').onclick=load;
+          +   q('[data-money]').onclick=()=>{window.hc284OpenFinance();watchFinance()};
+          +   q('[data-new]').onclick=()=>{if(kind==='institution'){technical();document.getElementById('hc231NewInstName')?.focus()}else edit({})};
+          +   q('input').oninput=e=>{search=e.target.value;drawList()};
+          +   host.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind;search='';main()});drawList();
+          + }
+          + function watchFinance(){
+          +   const watch=new MutationObserver(()=>{if(!document.getElementById('hc284Finance')){watch.disconnect();if(valid()&&!current)load()}});
+          +   watch.observe(document.body,{childList:true});
+          + }
+          + function technical(){
+          +   page.classList.add('tech335');
+          +   host.innerHTML='<button type="button" class="btn" data-back>← Clientes y servicios</button>';
+          +   q('button').onclick=load;page.scrollTop=0;
+          + }
+          + function edit(item){
+          +   const {c,name,id,email}=item;
+          +   if(!valid())return;
+          +   if(c?.institution_id&&c.username){window.hc284OpenFinance();watchFinance();return}
+          +   current=item;
+          +   const p=c?.payload||{},x=p.customer||{},trial=p.trialDays??data.settings.defaultTrialDays,start=dt(p.trialStart||today());
+          +   const inst=kind==='institution',blocked=['overdue','suspended'].includes(c?.state);
+          +   const field=(label,key,val='',attrs='')=>'<label>'+label+'<input name="'+key+'" value="'+esc(val)+'" '+attrs+'></label>';
+          +   const text=(label,key,val='',max=6000)=>'<label class="all335">'+label+'<textarea data-verbatim data-hc320-plain name="'+key+'" rows="3" maxlength="'+max+'">'+esc(val)+'</textarea></label>';
+          +   host.innerHTML='<header><button type="button" class="btn" data-back aria-label="Volver a clientes">←</button><div><h2>'+esc(name||'Nuevo cliente')+'</h2>'+kinds[kind]+' · '+esc(labels[c?.state]||'Alta')+'</div></header>'+
+          +   '<form data-verbatim><fieldset><legend>Datos del cliente</legend>'+
+          +   field('Nombre o razón social','name',name,'required maxlength="180"')+
+          +   (inst?field('Institución','site',id,'readonly'):field('Usuario vinculado','user',c?.username||(c?'':id),c?.username||id&&!c?'readonly':'list="users335" maxlength="180"')+'<datalist id="users335">'+data.users.map(u=>'<option value="'+esc(u.username)+'">'+esc(u.name)+'</option>').join('')+'</datalist>')+
+          +   field('Identificador comercial / CUIT','reference',x.reference,'maxlength="100"')+field('Contacto o responsable','contact',x.contact||email,'maxlength="300"')+field('Domicilio','address',x.address,'maxlength="250"')+
+          +   (kind==='merchant'?text('Servicios y productos ofrecidos','offer',x.offer,1500):'')+'</fieldset>'+
+          +   '<fieldset><legend>Contrato y tarifa</legend>'+field('Nombre del acuerdo','title',p.title||'Servicio Hospitalito','required maxlength="200"')+
+          +   field('Tarifa mensual (ARS)','amount',(p.amountCents||0)/100,'type="number" min="0" step="0.01" required')+
+          +   field('Inicio de prueba','start',start,'type="date" required')+field('Días sin cargo','trial',trial,'type="number" min="0" max="3650" required')+
+          +   '<label>Cuenta receptora<select name="account"><option value="">Sin vincular</option>'+data.accounts.map(a=>'<option value="'+esc(a.id)+'" '+(a.id===c?.account_id?'selected':'')+'>'+esc(a.payload.label+' · '+(a.payload.alias||a.payload.beneficiary||a.payload.provider)+(a.payload.active?'':' · inactiva'))+'</option>').join('')+'</select></label>'+
+          +   text('Condiciones o referencia del contrato','notes',p.notes)+'<label class="all335"><input type="checkbox" name="enabled" '+(p.enabled?'checked':'')+'> Habilitar liquidaciones al finalizar la prueba</label><output class="all335"></output></fieldset>'+
+          +   '<fieldset class="all335"><legend>Estado del servicio</legend><label>Servicio<select name="state"><option value="active">Activo</option><option value="read_only" '+(p.serviceState==='read_only'?'selected':'')+'>Suspender manualmente</option></select></label>'+
+          +   '<label>Falta de pago<select name="mode"><option value="manual">Control manual</option><option value="auto" '+(p.autoRestrict?'selected':'')+'>Suspender y reactivar automáticamente</option></select></label>'+
+          +   field('Días de gracia','grace',p.graceDays??7,'type="number" min="0" max="365" required')+
+          +   '<p class="all335">'+(inst?'En suspensión, la historia queda en modo consulta.':kind==='merchant'?'La ficha registra la habilitación comercial y la oferta.':'La suspensión afecta a nuevas reservas del usuario vinculado. Se conservan los turnos y el acceso a los informes.')+
+          +   ' La suspensión automática se levanta cuando se cancela el saldo vencido. La suspensión manual se mantiene hasta que la cambies.</p></fieldset>'+
+          +   '<footer class="all335"><span role="status"></span>'+(c?'<button type="button" class="btn" data-switch>'+(blocked?'Reactivar':'Suspender')+'</button>':'')+'<button type="submit" class="btn primary">Guardar ficha</button></footer></form>';
+          +   page.scrollTop=0;
+          +   const form=q('form'),f=form.elements,status=q('[role=status]');
+          +   let dirty=false,saving=false;
+          +   q('[data-back]').onclick=()=>{if(!saving&&(!dirty||confirm('¿Descartar los cambios de esta ficha?')))main()};
+          +   const refresh=()=>{
+          +     const end=f.start.value&&Number(f.trial.value)<=3650&&Number(f.trial.value)>=0?day(add(f.start.value+'T03:00:00Z',Number(f.trial.value))):'—';
+          +     q('output').textContent='Fin de prueba '+end+(!data.settings.collectionEnabled?' · Cobro general desactivado':f.enabled.checked?' · Luego se generarán liquidaciones mensuales':' · Cobro individual desactivado');
+          +   };
+          +   form.oninput=()=>{dirty=true;refresh()};refresh();
+          +   if(c)q('[data-switch]').onclick=()=>{
+          +     f.state.value=blocked?'active':'read_only';if(c.state==='overdue')f.mode.value='manual';dirty=true;
+          +     status.textContent=(c.state==='overdue'?'Se pasará a control manual. ':'')+'Confirmá con Guardar ficha.';
+          +   };
+          +   form.onsubmit=async e=>{
+          +     e.preventDefault();if(saving||!valid())return;
+          +     const amount=Number(f.amount.value),user=f.user?.value.trim()||'',startDate=f.start.value===start&&p.trialStart?p.trialStart:f.start.value+'T03:00:00Z';
+          +     const payload={trialDays:Number(f.trial.value),trialStart:startDate,amountCents:Math.round(amount*100),title:f.title.value,notes:f.notes.value,enabled:f.enabled.checked,autoRestrict:f.mode.value==='auto',graceDays:Number(f.grace.value),serviceState:f.state.value};
+          +     if(!inst&&!user&&!f.reference.value.trim()){status.textContent='Completá el identificador o vinculá un usuario.';return}
+          +     if(payload.enabled&&(!amount||!f.account.value||!f.notes.value.trim())){status.textContent='Faltan la tarifa, la cuenta o las condiciones del acuerdo.';return}
+          +     const summary=[f.name.value,payload.serviceState==='active'?'Servicio habilitado':'Suspensión manual',payload.autoRestrict?'Control automático por mora':'Control manual',payload.enabled?money(payload.amountCents)+' / mes desde '+day(add(startDate,payload.trialDays*1)):'Sin cobro'].join(' · ');
+          +     if(!confirm(summary+(payload.enabled&&Date.parse(add(startDate,payload.trialDays))<Date.now()?'\nSe incluirán períodos vencidos desde el fin de la prueba.':'')+'\n¿Guardar estos cambios?'))return;
+          +     const body={id:c?.id,revision:c?.revision,institutionId:inst?id:null,username:user,accountId:f.account.value,customer:{kind,name:f.name.value,reference:f.reference.value,contact:f.contact.value,address:f.address.value,offer:f.offer?.value||''},payload};
+          +     saving=true;form.inert=true;status.textContent='Guardando…';
+          +     try{
+          +       await window.hc284FinanceRequest('saveClient',body);
+          +       if(valid()&&current===item){HC335.sound('saved');await load()}
+          +     }catch(err){status.textContent=err.message+' Revisá la lista antes de reintentar.'}
+          +     finally{saving=false;form.inert=false}
+          +   };
+          + }
+          + async function load(){
+          +   const ticket=++seq;owner=who();current=null;if(!valid())return;
+          +   page.classList.remove('tech335');
+          +   host.innerHTML='<p role="status">Actualizando clientes…</p><button type="button" class="btn">Administración técnica</button>';
+          +   q('button').onclick=()=>{seq++;technical()};
+          +   try{
+          +     const result=await window.hc284FinanceRequest('overview');
+          +     if(ticket!==seq||!valid())return;
+          +     if(!result.global||!result.settings)throw Error('No se pudo verificar el permiso de administración.');
+          +     data=result;main();
+          +   }catch(err){
+          +     if(ticket!==seq||!valid())return;
+          +     q('p').textContent='No se pudo cargar la lista. '+err.message;
+          +     const b=document.createElement('button');b.className='btn';b.textContent='Reintentar';host.append(b);b.onclick=load;
+          +   }
+          + }
+          + function sync(){
+          +   const id=who();page.setAttribute('aria-hidden',String(!id));
+          +   if(!id){owner=data=current=null;search='';seq++;host.replaceChildren()}
+          +   else if(id!==owner)load();
+          + }
+          + new MutationObserver(sync).observe(page,{attributes:true,attributeFilter:['class']});sync();
+          +})();
+          +
+          diff --git a/supabase/functions/hospitalito-finance/index.ts b/supabase/functions/hospitalito-finance/index.ts
+          index e9ee389..d4b8340 100644
+          --- a/supabase/functions/hospitalito-finance/index.ts
+          +++ b/supabase/functions/hospitalito-finance/index.ts
+          @@ -29,2 +29,2 @@ async function settings(c:any){return check(await c.from('hc_billing_settings').
+          -async function contractScope(c:any,a:any){let q=c.from('hc_billing_contracts').select('*').order('id');if(!a.global){q=q.eq('institution_id',a.institutionId);if(!manager(a))q=q.or(`username.is.null,username.eq.${a.username}`)}return rows(q)}
+          -async function invoice(c:any,a:any,id:any){const v=check(await c.from('hc_billing_invoices').select('*').eq('id',str(id)).maybeSingle());if(!v)throw Error('Liquidación no encontrada.');institution(a,v.institution_id);if(!manager(a)&&v.username&&v.username!==a.username)throw Error('La liquidación pertenece a otro usuario.');return v}
+          +async function contractScope(c:any,a:any){let q=c.from('hc_billing_contracts').select('*').order('id');if(!a.global){q=q.eq('institution_id',a.institutionId);if(!manager(a))q=q.or(`username.is.null,username.eq.${a.username}`)}const list=await rows(q);if(!a.global)for(const item of list){delete item.payload.customer}return list}
+          +async function invoice(c:any,a:any,id:any){const v=check(await c.from('hc_billing_invoices').select('*').eq('id',str(id)).maybeSingle());if(!v)throw Error('Liquidación no encontrada.');if(!v.institution_id)platform(a);else institution(a,v.institution_id);if(!manager(a)&&v.username&&v.username!==a.username)throw Error('La liquidación pertenece a otro usuario.');return v}
+          @@ -52,0 +53,31 @@ Deno.serve(async(req:Request)=>{
+          +  if(act==='saveClient'){
+          +   platform(a);
+          +   const x=b.customer||{},kind=str(x.kind,40),name=str(x.name,180),reference=str(x.reference,100);
+          +   if(!['institution','professional','patient','merchant'].includes(kind)||!name)throw Error('Revisá el tipo y el nombre del cliente.');
+          +   const i=kind==='institution'?str(b.institutionId):null,username=kind==='institution'?null:str(b.username,180)||null;
+          +   if(kind==='institution'&&(!i||!check(await c.from('hc_auth_institutions').select('id').eq('id',i).maybeSingle())))throw Error('Seleccioná una institución registrada.');
+          +   if(!i&&!username&&!reference)throw Error('Completá el identificador comercial o vinculá un usuario.');
+          +   if(username){
+          +     const u=check(await c.from('hc_auth_users').select('username,default_role,is_global_admin').eq('username',username).maybeSingle());
+          +     if(!u||u.is_global_admin||(kind==='patient'&&u.default_role!=='cliente')||(kind==='professional'&&!['medico','enfermero','bioquimico','farmaceutico','imagenologo','nutricionista','kinesiologo','microbiologo','hemoterapia'].includes(u.default_role)))throw Error('Revisá el usuario y su rol.');
+          +   }
+          +   const prev=b.id?check(await c.from('hc_billing_contracts').select('*').eq('id',str(b.id)).single()):null;
+          +   if(prev&&(prev.institution_id!==i||prev.username&&prev.username!==username||prev.payload.customer&&prev.payload.customer.kind!==kind))throw Error('No se puede transferir un contrato a otro cliente.');
+          +   const customer={kind,name,reference,contact:str(x.contact,300),address:str(x.address,250),offer:str(x.offer,1500)};
+          +   const p=b.payload||{},account_id=str(b.accountId)||null;
+          +   const trialDays=integer(p.trialDays,0,3650),trialStart=validDate(p.trialStart),trialEnd=new Date(Date.parse(trialStart)+trialDays*86400000).toISOString();
+          +   const payload={customer,trialDays,trialStart,trialEnd,enabled:p.enabled===true,autoRestrict:p.autoRestrict===true,amountCents:cents(p.amountCents),
+          +     title:str(p.title,200)||'Servicio Hospitalito',notes:str(p.notes,6000),graceDays:integer(p.graceDays,0,365),serviceState:p.serviceState==='read_only'?'read_only':'active'};
+          +   if(payload.enabled&&(!account_id||!payload.amountCents||!payload.notes))throw Error('Para habilitar el cobro completá el contrato, la tarifa y la cuenta.');
+          +   if(account_id){
+          +     const account=check(await c.from('hc_billing_accounts').select('payload').eq('id',account_id).single()).payload;
+          +     if(payload.enabled&&(!account.active||(account.provider==='mercadopago'?!merchant(account_id):!account.alias&&!account.cbu)))throw Error('Verificá la cuenta receptora antes de habilitar el cobro.');
+          +   }
+          +   if(prev&&(trialEnd!==prev.payload.trialEnd||prev.username!==username)&&check(await c.from('hc_billing_invoices').select('id').eq('contract_id',prev.id).limit(1)).length)throw Error('No se puede cambiar el titular o la prueba con liquidaciones emitidas.');
+          +   const row={institution_id:i,username,account_id,payload,updated_by:a.username};
+          +   const q=c.from('hc_billing_contracts');
+          +   const result=await (prev?q.update(row).eq('id',prev.id).eq('revision',integer(b.revision,1,1e12)):q.insert(row)).select('id,revision');
+          +   if(result.error?.code==='23505')throw Error('El cliente ya tiene una ficha. Actualizá la lista.');
+          +   const saved=check(result);if(!saved.length)throw Error('La ficha cambió, volvé a abrirla.');
+          +   return reply({ok:true,saved:saved[0]});
+          +  }
+          @@ -66 +97 @@ Deno.serve(async(req:Request)=>{
+          -   let institutions:any[]=[],users:any[]=[],memberships:any[]=[];if(a.global)[institutions,users,memberships]=await Promise.all([rows(c.from('hc_auth_institutions').select('id,name,display_name,active').order('id')),rows(c.from('hc_auth_users').select('username,profile,active').order('username')),rows(c.from('hc_auth_memberships').select('institution_id,username,role,active').order('username'))]);
+          +   let institutions:any[]=[],users:any[]=[],memberships:any[]=[];if(a.global)[institutions,users,memberships]=await Promise.all([rows(c.from('hc_auth_institutions').select('id,name,display_name,active').order('id')),rows(c.from('hc_auth_users').select('username,name,email,default_role,active').eq('is_global_admin',false).order('username')),rows(c.from('hc_auth_memberships').select('institution_id,username,role,active').order('username'))]);
+          @@ -67,0 +99,4 @@ Deno.serve(async(req:Request)=>{
+          +   if(a.global){
+          +     const states=new Map(check(await c.rpc('hc335_states')).map((v:any)=>[v.id,v.state]));
+          +     for(const contract of contracts)contract.state=states.get(contract.id);
+          +   }
+          @@ -72,0 +108,2 @@ Deno.serve(async(req:Request)=>{
+          +   platform(a);
+          +   if(b.id&&check(await c.from('hc_billing_contracts').select('payload').eq('id',str(b.id)).single()).payload.customer)throw Error('Editá este acuerdo desde Clientes.');
+          diff --git a/supabase/functions/hospitalito-portal/index.ts b/supabase/functions/hospitalito-portal/index.ts
+          index e4f9193..587bd59 100644
+          --- a/supabase/functions/hospitalito-portal/index.ts
+          +++ b/supabase/functions/hospitalito-portal/index.ts
+          @@ -342 +342,3 @@ Deno.serve(async(req:Request)=>{
+          - if(action==='book'){client(a);const p=await provider(c,text(b.providerId)),startLocal=text(b.startLocal,16);if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(startLocal))throw Error('Horario inválido.');p.weekly=await effectiveWeekly(c,p);const day=new Date(startLocal.slice(0,10)+'T12:00Z').getUTCDay(),span=Number(p.weekly?.days?.[day]?.minutes)||30,start=new Date(startLocal+':00-03:00');if(!Number.isFinite(+start))throw Error('Horario inválido.');const booking=ok(await c.from('hc_portal_bookings').insert({provider_id:p.id,username:a.username,starts_at:start.toISOString(),ends_at:new Date(+start+span*60000).toISOString(),reason:text(b.reason,1000),telemedicine:!!b.telemedicine}).select('id,starts_at,ends_at,status').single());await audit(c,a,'book',p.institution_id,booking.id);return response({ok:true,booking});}
+          + if(action==='book'){client(a);const p=await provider(c,text(b.providerId)),startLocal=text(b.startLocal,16);
+          + if(!ok(await c.rpc('hc335_new_booking',{patient_name:a.username,professional_name:p.username,site_id:p.institution_id})))throw Error('El servicio de nuevas reservas está suspendido. Consultá a administración.');
+          + if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(startLocal))throw Error('Horario inválido.');p.weekly=await effectiveWeekly(c,p);const day=new Date(startLocal.slice(0,10)+'T12:00Z').getUTCDay(),span=Number(p.weekly?.days?.[day]?.minutes)||30,start=new Date(startLocal+':00-03:00');if(!Number.isFinite(+start))throw Error('Horario inválido.');const booking=ok(await c.from('hc_portal_bookings').insert({provider_id:p.id,username:a.username,starts_at:start.toISOString(),ends_at:new Date(+start+span*60000).toISOString(),reason:text(b.reason,1000),telemedicine:!!b.telemedicine}).select('id,starts_at,ends_at,status').single());await audit(c,a,'book',p.institution_id,booking.id);return response({ok:true,booking});}
+          diff --git a/supabase/functions/hospitalito-telemed/index.ts b/supabase/functions/hospitalito-telemed/index.ts
+          index 682eefc..e7dfbe7 100644
+          --- a/supabase/functions/hospitalito-telemed/index.ts
+          +++ b/supabase/functions/hospitalito-telemed/index.ts
+          @@ -123,0 +124 @@ Deno.serve(async(req:Request)=>{if(req.method==='OPTIONS')return new Response('o
+          + if(!check(await c.rpc('hc335_new_booking',{patient_name:a.username,professional_name:who,site_id:null})))throw Error('El servicio de nuevas reservas está suspendido. Consultá a administración.');
+          diff --git a/supabase/migrations/20261220211249_hospitalito_clients_v335.sql b/supabase/migrations/20261220211249_hospitalito_clients_v335.sql
+          new file mode 100644
+          index 0000000..1f795ec
+          --- /dev/null
+          +++ b/supabase/migrations/20261220211249_hospitalito_clients_v335.sql
+          @@ -0,0 +1,53 @@
+          +-- An individual or business account does not need a clinical institution.
+          +alter table public.hc_billing_contracts alter column institution_id drop not null;
+          +alter table public.hc_billing_invoices alter column institution_id drop not null;
+          +alter table public.hc_billing_contracts add constraint hc335_owner check (
+          + institution_id is not null or coalesce(payload->'customer'->>'kind','') in ('professional','patient','merchant')
+          + and nullif(trim(payload->'customer'->>'name'),'') is not null
+          + and (username is not null or nullif(trim(payload->'customer'->>'reference'),'') is not null));
+          +create unique index hc335_standalone on public.hc_billing_contracts
+          + ((payload->'customer'->>'kind'), (coalesce(username,lower(payload->'customer'->>'reference'))))
+          + where institution_id is null;
+          +create unique index hc335_institution on public.hc_billing_contracts(institution_id)
+          + where institution_id is not null and username is null and payload ? 'customer';
+          +
+          +-- Compute service from current balances. Paid and void invoices never count.
+          +create or replace function public.hc335_state(c public.hc_billing_contracts, t timestamptz default now())
+          +returns text language plpgsql stable security invoker set search_path=pg_catalog,public as $$
+          +declare p jsonb:=c.payload; start_at timestamptz; grace interval;begin
+          + if p->>'serviceState'='read_only' and (p ? 'customer' or coalesce((p->>'enabled')::boolean,false)) then return 'suspended';end if;
+          + start_at:=(p->>'trialEnd')::timestamptz;
+          + if start_at>t then return 'trial';end if;
+          + if not coalesce((p->>'enabled')::boolean,false) or not coalesce((select (payload->>'collectionEnabled')::boolean from public.hc_billing_settings where key='main'),false) then return 'free';end if;
+          + grace:=make_interval(days=>coalesce((p->>'graceDays')::integer,7));
+          + if exists(select 1 from public.hc_billing_invoices v where v.contract_id=c.id and v.status='pending' and v.paid_cents<v.amount_cents and v.due_at+grace<t)
+          + or (p ? 'customer' and start_at+grace<t and exists (
+          +   select from generate_series(0,239) n where start_at+make_interval(months=>n)+grace<t
+          +   and not exists(select from public.hc_billing_invoices v where v.contract_id=c.id and v.period=n::text)
+          + )) then
+          +   if coalesce((p->>'autoRestrict')::boolean,false) then return 'overdue';end if;
+          +   return 'due';
+          + end if;
+          + return 'active';
+          +end $$;
+          +create or replace function public.hc284_access_mode(p_data_id text,p_username text)
+          +returns text language sql stable security invoker set search_path=pg_catalog,public as $$
+          + select case when exists(
+          + select 1 from public.hc_billing_contracts c join public.hc_auth_institutions i on i.id=c.institution_id
+          + where coalesce(i.data_institution_id,i.id)=p_data_id and (c.username is null or c.username=p_username)
+          + and public.hc335_state(c) in ('suspended','overdue')) then 'ro' else 'rw' end
+          +$$;
+          +create or replace function public.hc335_new_booking(patient_name text,professional_name text,site_id text)
+          +returns boolean language sql stable security invoker set search_path=pg_catalog,public as $$
+          + select not exists(select from public.hc_billing_contracts c where
+          + ((c.institution_id is null and ((c.username=patient_name and c.payload->'customer'->>'kind'='patient')
+          + or (c.username=professional_name and c.payload->'customer'->>'kind'='professional')))
+          + or (c.institution_id=site_id and (c.username is null or c.username=professional_name)))
+          + and public.hc335_state(c) in ('suspended','overdue'))
+          +$$;
+          +create or replace function public.hc335_states() returns table(id uuid,state text)
+          +language sql stable security invoker set search_path=pg_catalog,public as $$
+          + select c.id,public.hc335_state(c) from public.hc_billing_contracts c
+          +$$;
+          +revoke all on function public.hc335_state(public.hc_billing_contracts,timestamptz),public.hc335_states(),public.hc335_new_booking(text,text,text),public.hc284_access_mode(text,text) from public,anon,authenticated;
+          +grant execute on function public.hc335_state(public.hc_billing_contracts,timestamptz),public.hc335_states(),public.hc335_new_booking(text,text,text),public.hc284_access_mode(text,text) to service_role;
+          diff --git a/tests/access-v335.cjs b/tests/access-v335.cjs
+          new file mode 100644
+          index 0000000..1c17f78
+          --- /dev/null
+          +++ b/tests/access-v335.cjs
+          @@ -0,0 +1,20 @@
+          +const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+          +const html=fs.readFileSync('index.html','utf8');
+          +const source=html.slice(html.indexOf('  const unavailable =',html.indexOf('id="hc-v311-ui"')),html.indexOf('  const fonts=window.hc333Families;',html.indexOf('id="hc-v311-ui"')));
+          +const url='https://example.test/hospitalito-login',eu=url+'?forceFunctionRegion=eu-central-1',fallback='https://example.test/hospitalito-auth';
+          +function mock(answers,onLine=true){
+          + const calls=[],window={};
+          + vm.runInNewContext(source+';window.run=signIn',{window,URL,AbortSignal,navigator:{onLine},setTimeout:fn=>fn(),fetch:async u=>{calls.push(u);return answers.shift()()}});
+          + return {calls,run:()=>window.run(eu,fallback,'public-test',{username:'qa',password:'test'})};
+          +}
+          +(async()=>{
+          + const ok=()=>Response.json({ok:true,user:{username:'qa'},token:'test'});
+          + const fail=code=>()=>Response.json({ok:false},{status:code});
+          + const direct=mock([ok]);await direct.run();assert.deepEqual(direct.calls,[url]);
+          + const retry=mock([fail(522),ok]);await retry.run();assert.deepEqual(retry.calls,[url,eu]);
+          + const down=mock([fail(503),fail(522),fail(503)]);await assert.rejects(down.run(),/tiempo/);assert.equal(down.calls.length,3);
+          + for(const code of [401,403,402,429]){const u=mock([fail(code)]);await assert.rejects(u.run());assert.equal(u.calls.length,1)}
+          + const offline=mock([],false);await assert.rejects(offline.run(),/sin conexión/);assert.equal(offline.calls.length,0);
+          + const bad=mock([()=>Response.json({ok:false,error:'Usuario o contraseña incorrectos.'},{status:400})]);await assert.rejects(bad.run(),/incorrectos/);assert.equal(bad.calls.length,1);
+          + console.log('PASS login routing, connectivity, retry limits, credentials and rate limits');
+          +})().catch(err=>{console.error(err);process.exitCode=1});
+          diff --git a/tests/billing-v335.mjs b/tests/billing-v335.mjs
+          new file mode 100644
+          index 0000000..c9123ec
+          --- /dev/null
+          +++ b/tests/billing-v335.mjs
+          @@ -0,0 +1,33 @@
+          +import {PGlite} from '@electric-sql/pglite';
+          +import fs from 'node:fs';
+          +import assert from 'node:assert/strict';
+          +const db=new PGlite();
+          +await db.exec(`create role anon; create role authenticated;create role service_role;
+          +create table hc_auth_institutions(id text primary key,data_institution_id text);
+          +create table hc_auth_users(username text primary key);insert into hc_auth_institutions values('a','a');insert into hc_auth_users values('pro'),('client');`);
+          +const base=fs.readFileSync('supabase/migrations/20261013184115_billing_layout_v284.sql','utf8');
+          +await db.exec(base.slice(0,base.indexOf('create table public.hc_billing_checkouts')));
+          +await db.exec(fs.readFileSync('supabase/migrations/20261220211249_hospitalito_clients_v335.sql','utf8'));
+          +await db.exec(`insert into hc_billing_contracts(institution_id,username,payload,updated_by)
+          +values (null,'pro','{"customer":{"kind":"professional","name":"Test"},"enabled":true,"trialEnd":"2026-01-01","autoRestrict":true,"graceDays":1}', 'qa');
+          +insert into hc_billing_contracts(institution_id,username,payload,updated_by)
+          +values ('a',null,'{"customer":{"kind":"institution","name":"Test"},"serviceState":"read_only","enabled":false}', 'qa')`);
+          +const state=async()=> (await db.query("select hc335_state(c,'2026-01-15') as state from hc_billing_contracts c where username='pro'")).rows[0].state;
+          +assert.equal(await state(),'free');
+          +await db.exec("update hc_billing_settings set payload='{\"collectionEnabled\":true}'");
+          +assert.equal(await state(),'overdue');
+          +await db.exec(`insert into hc_billing_invoices(contract_id,institution_id,username,period,title,amount_cents,paid_cents,due_at,status) select id,null,username,'0','test',50,10,'2026-01-01','pending' from hc_billing_contracts where username='pro'`);
+          +assert.equal(await state(),'overdue');
+          +await db.exec("update hc_billing_invoices set status='paid',paid_cents=50");
+          +assert.equal(await state(),'active');
+          +const one=async sql=>(await db.query(sql)).rows[0];
+          +assert.equal((await one("select hc335_state(c,'2025-12-31') as s from hc_billing_contracts c where username='pro'")).s,'trial');
+          +assert.equal((await one("select hc284_access_mode('a','pro') as s")).s,'ro');
+          +assert.equal((await one("select hc284_access_mode('b','pro') as s")).s,'rw');
+          +assert.equal((await one("select hc335_new_booking('client','someone','a') as s")).s,false);
+          +assert.equal((await one("select hc335_new_booking('client','other',null) as s")).s,true);
+          +await db.exec("update hc_billing_contracts set payload=payload||'{\"serviceState\":\"active\"}' where institution_id='a'");
+          +assert.equal((await one("select hc284_access_mode('a','pro') as s")).s,'rw');
+          +assert.equal((await one("select has_function_privilege('anon','hc335_states()','EXECUTE') as p")).p,false);
+          +console.log('PASS trial, free, suspend, debt, partial payment, reactivation, isolation, grants');
+          +await db.close();
+          diff --git a/tests/clinical-v335.cjs b/tests/clinical-v335.cjs
+          new file mode 100644
+          index 0000000..f376c1c
+          --- /dev/null
+          +++ b/tests/clinical-v335.cjs
+          @@ -0,0 +1,129 @@
+          +const fs = require('node:fs');
+          +const { chromium } = require('playwright');
+          +const path = require('node:path');
+          +const file = process.argv[2] || path.join(__dirname,'../index.html');
+          +const html = fs.readFileSync(file,'utf8');
+          +const url = 'https://hospitalito-audit.test/';
+          +const widths = process.env.HOSPITALITO_QA_WIDTH ? [Number(process.env.HOSPITALITO_QA_WIDTH)] : [1280,390];
+          +(async()=>{
+          +const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE||undefined});
+          +
+          +try {
+          + for(const width of widths){
+          +  const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',isMobile:width<800,hasTouch:width<800});
+          +  const errors=[];page.on("dialog",async d=>{console.log(d.message());await d.accept()});page.on("console",m=>{if(m.type()==="log")console.log(m.text())});page.on("pageerror",error=>errors.push(error.message));
+          +  await page.route('**/*',route=>{
+          +    const req=route.request();if(req.url()===url)return route.fulfill({contentType:'text/html',body:html});
+          +    if(req.url().startsWith(url+"fonts333/"))return route.fulfill({contentType:"font/woff2",path:path.join(__dirname,"..",new URL(req.url()).pathname)});
+          +    let action;try{action=req.postDataJSON()?.action;}catch{}
+          +    const result=action==='publicBranding'?{ok:true,settings:{programName:'Hospitalito'}}:action==='calendar'?{ok:true,days:[]}:action==='directory'?{ok:true,institutions:[],providers:[]}:{ok:true,documents:[],visits:[],appointments:[],reports:[],prescriptions:[],services:[],items:[]};
+          +    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
+          +  });
+          +  await page.goto(url);
+          +  await page.waitForSelector('#loginPass',{timeout:8000});
+          +  await page.evaluate(()=>{
+          +    session={username:'qa',role:'medico',institutionId:'inst',name:'Profesional de prueba'};
+          +    getCurrentUser=()=>({id:'qa',...session,active:true});
+          +    saveJSON(LS.users,[getCurrentUser()]);saveJSON(LS.session,session);
+          +    saveJSON(LS.patients,[{id:'p',dni:'00000001',lastName:'Paciente',firstNames:'Prueba',hc:'QA-1'}]);
+          +    saveJSON(LS.beds,[{id:'UTI-1',area:'UTI',bed:'1',label:'UTI 1'}]);
+          +    saveJSON(LS.registry,[{id:'a',patientId:'p',active:true,bedId:'UTI-1',admDateTime:isoNowLocalFull()}]);
+          +    hcBackendConfigured=()=>false;hc270CheckScope=()=>{};hcBackendScheduleUrgentPush=()=>{};hcBackendMarkLocalSavedSoon=()=>{};
+          +    const now=Date.now(),day=isoNowLocalFull().slice(0,10),inst=localStorage.getItem(LS.backendRegistryId)||'inst';
+          +    localStorage.setItem('hc306.shift.'+inst+'.qa',JSON.stringify({id:'workshift:'+inst+':qa:'+day,kind:'work_shift',user:'qa',institutionDataId:inst,dateLocal:day,startDateTime:new Date(now-3600000).toISOString(),endDateTime:new Date(now+3600000).toISOString(),services:['UTI']}));
+          +    selectedPatientId='p';medTab='ingreso';showAppByRole('medico');renderMed();
+          +  });
+          +  page.setDefaultTimeout(4500);
+          +  const assert=require('node:assert/strict');
+          +  const touch=width<800;
+          +  const activate=b=>touch?b.tap():b.click();
+          +  await page.waitForTimeout(500);
+          +assert.deepEqual(await page.evaluate(()=>[
+          + HC335.parse('control. dr. ruiz evaluó al paciente. pH 7.35. sin fiebre',[],true,false).seen,
+          + HC335.parse('pacinte.\nsegunda oracion. dosis 2.5 mg cada 8 h',[],true,false).seen,
+          + HC335.parse('hola@ejemplo.ar y https://ejemplo.org',[],true,false).seen
+          +]),['Control. Dr. ruiz evaluó al paciente. pH 7.35. Sin fiebre','Paciente.\nSegunda oración. Dosis 2.5 mg cada 8 h','hola@ejemplo.ar y https://ejemplo.org'])
+          +const plan=page.locator('#in_plan + .hc320Rich .hc320RichInput')
+          +await plan.click()
+          +const raw='pacinte esta estable. evolucion favorable. dr. pérez. 2.5 mg. sin fiebre'
+          +const fixed='Paciente está estable. Evolución favorable. Dr. pérez. 2.5 mg. Sin fiebre'
+          +await page.keyboard.type(raw)
+          +assert.equal(await plan.innerText(),fixed)
+          +const toggle=page.locator('#in_plan + .hc320Rich [data-command=spelling]')
+          +await activate(toggle)
+          +assert.equal(await plan.innerText(),raw)
+          +await activate(toggle)
+          +assert.equal(await plan.innerText(),fixed)
+          +const dx=page.locator('#in_diag')
+          +await dx.fill('esta estable')
+          +assert.equal(await dx.inputValue(),'Está estable')
+          +await dx.evaluate(x=>x.setSelectionRange(5,x.value.length))
+          +await page.keyboard.insertText('mañana')
+          +assert.equal(await dx.inputValue(),'Esta mañana')
+          +await dx.evaluate(x=>x.setSelectionRange(0,1))
+          +await page.keyboard.insertText('e')
+          +await page.keyboard.press('End')
+          +await page.keyboard.type('. sin fiebre')
+          +assert.equal(await dx.inputValue(),'esta mañana. Sin fiebre')
+          +await page.locator('#in_weightKg').fill('70')
+          +await page.locator('#in_heightCm').fill('180')
+          +assert(await page.evaluate(()=>document.getElementById('btnGuardarIngreso').getBoundingClientRect().top>document.getElementById('in_plan').getBoundingClientRect().top))
+          +await page.locator('[data-hc278-input=ingreso]').setInputFiles({
+          +  name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aZkAAAAASUVORK5CYII=','base64')});
+          +await page.locator('[data-hc278-pending=ingreso] img').waitFor();
+          +await activate(page.locator('#btnGuardarIngreso:visible'))
+          +assert(await page.evaluate(()=>{const c=getClinical().p;return c.ingresoFull.mediaIds.length===1&&c.clinicalMedia[0].id===c.ingresoFull.mediaIds[0]}))
+          +await page.locator('#ingresoPretty:visible').waitFor()
+          +assert((await page.locator('#ingresoPretty').innerText()).includes(fixed))
+          +await activate(page.locator('#btnEditarIngreso'))
+          +await page.locator('#in_diag').fill('prueba de edicion')
+          +await activate(page.locator('#btnGuardarCambiosIngreso'))
+          +await page.locator('#ingresoPretty:visible').waitFor()
+          +assert.match(await page.locator('#ingresoPretty').innerText(),/prueba de edici/i)
+          +await page.evaluate(()=>{medTab='prescripciones';renderMed()})
+          +assert.equal(await page.locator('.measure335').count(),1)
+          +await activate(page.locator('.measure335 summary'))
+          +await page.locator('.measure335 [name=kg]').fill('81,5')
+          +await activate(page.locator('.measure335 button'))
+          +assert.match(await page.locator('.measure335 summary').innerText(),/81.5 kg.*25.2/)
+          +assert.equal(await page.evaluate(()=>getClinical().p.ingresoFull.data.weightKg),'70')
+          +await page.evaluate(()=>{const panel=document.getElementById('medPres');panel.dataset.prDrug='noradrenalina';panel.dataset.prPanelOpen='1';panel.dataset.prModeDetails='1';renderPrescripciones()})
+          +assert.equal(await page.locator('#prWeightInput').inputValue(),'81.5')
+          +assert(await page.evaluate(()=>['Positiva','Negativa'].every(v=>buildPrettyEvoTemplate({catarsis:v}).includes('CATARSIS\n'+v+'\n\n'))))
+          +assert(await page.evaluate(()=>{
+          + const rows=new Map(),tabs=document.querySelector('.medModuleTabs')
+          + for(const b of tabs.querySelectorAll('button'))if(b.offsetHeight)rows.set(b.offsetTop,b.getBoundingClientRect().right);
+          + return rows.size&&[...rows.values()].every(x=>Math.abs(x-tabs.getBoundingClientRect().right)<7)
+          +}))
+          +await page.evaluate(()=>{session.role='bioquimico';saveJSON(LS.session,session);medTab='historia';renderMed()})
+          +assert.deepEqual(await page.evaluate(()=>[medTab,document.querySelector('.medModuleTabs').offsetHeight,document.querySelector('#medLab').offsetHeight>0]),['laboratorio',0,true])
+          +assert.deepEqual(errors,[])
+          +console.log('PASS',width,'admission, spelling, anthropometry, evolution, laboratory and tabs')
+          +await page.evaluate(()=>{
+          +  window.calls335=[];
+          +  const d={global:true,settings:{defaultTrialDays:30,collectionEnabled:false},users:[{name:'User',username:'user',default_role:'medico'},{name:'QA client',username:'client',default_role:'cliente'}],contracts:[],accounts:[{id:'01',payload:{label:'Alias',active:true}}],institutions:[{id:'z',name:'Sanatorio Prueba'}]};
+          +  window.hc284FinanceRequest=async(a,b)=>{if(a==='saveClient'){calls335.push(b);d.contracts.push({id:'1',payload:{customer:b.customer,...b.payload,trialEnd:new Date().toISOString()},state:'trial'});return {ok:true}}return d};
+          +  session={username:'qa',role:'superadmin',name:'QA'};saveJSON(LS.session,session);
+          +  document.getElementById('hc231PlatformPage').classList.add('show');
+          +})
+          +const host=page.locator('#customers335')
+          +await host.locator('[data-kind=merchant]').waitFor()
+          +for(const k of ['institution','professional','patient','merchant']){
+          + await activate(host.locator('[data-kind='+k+']'))
+          + await activate(host.locator(k==='merchant'?'[data-new]':'[data-open]').first())
+          + if(k==='merchant'){
+          +  await host.locator('[name=name]').fill('Comercio de prueba')
+          +  await host.locator('[name=reference]').fill('CLIENTE01')
+          +  await host.locator('[name=offer]').fill('Productos de prueba')
+          + }
+          + assert.equal(await host.locator('[name=trial]').inputValue(),'30')
+          + await activate(host.locator('button[type=submit]'))
+          + await host.locator('[data-kind]').first().waitFor()
+          +}
+          +assert.deepEqual(await page.evaluate(()=>calls335.map(x=>[x.customer.kind,x.payload.enabled])),['institution','professional','patient','merchant'].map(k=>[k,false]))
+          +assert(await host.evaluate(el=>el.clientWidth>=el.scrollWidth));console.log('PASS',width,'four client groups, disabled billing')
+          +assert.deepEqual(errors,[])
+          +  console.log('errors',errors);await page.close();
+          + }
+          +}finally{await browser.close();}
+          +})().catch(e=>{console.error(e);process.exitCode=1});
+          HOSPITALITO_V335_PATCH
+          cp index.html Hospitalito_v335.html
+          python3 - <<'SOURCES'
+          from pathlib import Path
+          html=Path('index.html').read_text()
+          css,js=html.rsplit('<style>\n.admit335,',1)[1].split('\n</style>\n<script>\n',1)
+          first,second=js.split('\n</script>\n',1)[0].split("\n(()=>{\n 'use strict';\n const page=document.getElementById('hc231PlatformPage');",1)
+          Path('ui/v335.css').write_text('.admit335,'+css)
+          Path('ui/v335.js').write_text(first)
+          Path('ui/clients335.js').write_text("(()=>{\n 'use strict';\n const page=document.getElementById('hc231PlatformPage');"+second)
+          SOURCES
+          test "$(git hash-object README.md)" = 38e34fa3c8fcd4a4df330a12be0a0c94b141b89b
+          test "$(git hash-object index.html)" = 0ec8f65c6ef5660e3af3b5246e6e46e01b974d35
+          test "$(git hash-object supabase/functions/hospitalito-finance/index.ts)" = d4b834064dbb7e3b6e6da9e014360f0fca640fab
+          test "$(git hash-object supabase/functions/hospitalito-portal/index.ts)" = 587bd59e369c099f0d0254f95f17eb2a6fff55a0
+          test "$(git hash-object supabase/functions/hospitalito-telemed/index.ts)" = e7dfbe7cb2cdfc18168e65620dac77abb385b738
+          test "$(git hash-object supabase/migrations/20261220211249_hospitalito_clients_v335.sql)" = 1f795ecd05320c4be395b33c5381a8bdd83fb931
+          test "$(git hash-object tests/access-v335.cjs)" = 1c17f78fa02f451775ca41d131a6409c01e76754
+          test "$(git hash-object tests/billing-v335.mjs)" = c9123ec24b7bca387cfc17b67cf83ad888331502
+          test "$(git hash-object tests/clinical-v335.cjs)" = f376c1c1eb82ae626c2a0e875ed82b0cd4299a2c
+          test "$(git hash-object ui/v335.css)" = c2f18bd4a9167c0ba7de27dc7ba6771638e1d953
+          test "$(git hash-object ui/v335.js)" = 8caef16eb031860756c565d7990fecbef30c542b
+          test "$(git hash-object ui/clients335.js)" = fa777bc6f15e2b51791e8e379a8a0c63690237e9
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+            .filter(row => !/\bsrc\s*=/.test(row[1]));
+          assert.equal(scripts.length, 75);
+          scripts.forEach(row => new vm.Script(row[2]));
+          NODE
+          node --check tests/editor-v333.cjs
+          node tests/dni-v333.cjs
+          node tests/portal-identity.cjs
+          node tests/portal-approval-v334.cjs
+          node --check tests/clinical-v334.cjs
+          test "$(find fonts333 -name '*.woff2' | wc -l)" = 32
+          node tests/doctor-alerts.cjs
+          node tests/access-v335.cjs
+          node tests/finance.cjs
+          node --check tests/clinical-v335.cjs
+          node tests/access-v311.cjs
+          node tests/work-shift-close.cjs
+          node tests/prescription-flow.cjs
+          node tests/clinical-scales.cjs
+          node tests/history.cjs
+          node tests/clinical-sync.cjs
+          node tests/formats-v313.cjs
+      - name: Publish verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'Hospitalito releases'
+          git config user.email 'actions@users.noreply.github.com'
+          git add Hospitalito_v335.html README.md index.html supabase/functions/hospitalito-finance/index.ts supabase/functions/hospitalito-portal/index.ts supabase/functions/hospitalito-telemed/index.ts supabase/migrations/20261220211249_hospitalito_clients_v335.sql tests/access-v335.cjs tests/billing-v335.mjs tests/clinical-v335.cjs ui/v335.css ui/v335.js ui/clients335.js
+          git commit -m 'Hospitalito v335 · Ingreso, medidas, corrección de texto, acceso y clientes'
+          git push origin HEAD:main
