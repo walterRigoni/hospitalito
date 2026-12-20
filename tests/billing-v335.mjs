@@ -1,0 +1,33 @@
+import {PGlite} from '@electric-sql/pglite';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+await db.exec(`create role anon; create role authenticated;create role service_role;
+create table hc_auth_institutions(id text primary key,data_institution_id text);
+create table hc_auth_users(username text primary key);insert into hc_auth_institutions values('a','a');insert into hc_auth_users values('pro'),('client');`);
+const base=fs.readFileSync('supabase/migrations/20261013184115_billing_layout_v284.sql','utf8');
+await db.exec(base.slice(0,base.indexOf('create table public.hc_billing_checkouts')));
+await db.exec(fs.readFileSync('supabase/migrations/20261220211249_hospitalito_clients_v335.sql','utf8'));
+await db.exec(`insert into hc_billing_contracts(institution_id,username,payload,updated_by)
+values (null,'pro','{"customer":{"kind":"professional","name":"Test"},"enabled":true,"trialEnd":"2026-01-01","autoRestrict":true,"graceDays":1}', 'qa');
+insert into hc_billing_contracts(institution_id,username,payload,updated_by)
+values ('a',null,'{"customer":{"kind":"institution","name":"Test"},"serviceState":"read_only","enabled":false}', 'qa')`);
+const state=async()=> (await db.query("select hc335_state(c,'2026-01-15') as state from hc_billing_contracts c where username='pro'")).rows[0].state;
+assert.equal(await state(),'free');
+await db.exec("update hc_billing_settings set payload='{\"collectionEnabled\":true}'");
+assert.equal(await state(),'overdue');
+await db.exec(`insert into hc_billing_invoices(contract_id,institution_id,username,period,title,amount_cents,paid_cents,due_at,status) select id,null,username,'0','test',50,10,'2026-01-01','pending' from hc_billing_contracts where username='pro'`);
+assert.equal(await state(),'overdue');
+await db.exec("update hc_billing_invoices set status='paid',paid_cents=50");
+assert.equal(await state(),'active');
+const one=async sql=>(await db.query(sql)).rows[0];
+assert.equal((await one("select hc335_state(c,'2025-12-31') as s from hc_billing_contracts c where username='pro'")).s,'trial');
+assert.equal((await one("select hc284_access_mode('a','pro') as s")).s,'ro');
+assert.equal((await one("select hc284_access_mode('b','pro') as s")).s,'rw');
+assert.equal((await one("select hc335_new_booking('client','someone','a') as s")).s,false);
+assert.equal((await one("select hc335_new_booking('client','other',null) as s")).s,true);
+await db.exec("update hc_billing_contracts set payload=payload||'{\"serviceState\":\"active\"}' where institution_id='a'");
+assert.equal((await one("select hc284_access_mode('a','pro') as s")).s,'rw');
+assert.equal((await one("select has_function_privilege('anon','hc335_states()','EXECUTE') as p")).p,false);
+console.log('PASS trial, free, suspend, debt, partial payment, reactivation, isolation, grants');
+await db.close();

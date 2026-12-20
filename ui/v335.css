@@ -1,0 +1,41 @@
+.admit335,.measure335,.measure335 form{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.admit335:has(button:not([style*="display: none"])){margin-top:10px}
+.measure335{font-size:13px;line-height:1.45;border-top:1px solid var(--hc-theme-line);margin-top:5px;padding-top:5px;justify-content:flex-start}
+.measure335 summary{cursor:pointer;font-weight:650}
+.measure335 form{align-items:flex-end;justify-content:flex-start;margin-top:6px}
+.measure335 label input{display:block;width:106px!important}
+.measure335 p{flex-basis:100%;margin:0}
+body #medPanel.lab335 :is(.medModuleTabs,.hc308ModulePicker){display:none!important}
+body #medPanel:not(.lab335) #hc306ClinicalHeader .medModuleTabs{display:flex!important;flex-flow:row wrap!important;gap:4px!important;grid-column:1/-1!important;overflow:visible!important;width:100%!important;height:auto!important;max-height:none!important;box-sizing:border-box}
+body #medPanel #hc306ClinicalHeader .medModuleTabs>.tab{flex:1 1 auto!important;text-align:center;justify-content:center;min-width:0!important;max-width:100%!important;width:auto!important;white-space:normal!important;margin:0!important;padding-inline:8px!important}
+@media print{body #medPanel:not(.lab335) #hc306ClinicalHeader .medModuleTabs,.measure335{display:none!important}}
+#sync335{background:#fff1cc;color:#633400;padding:6px 10px;border-radius:6px;font-size:13px;grid-column:1/-1}
+.sound335{display:flex;align-items:center;font-size:13px;gap:7px;margin:10px 0}
+body #loginWrap .sound335 input,.sound335 input{width:16px!important;height:16px!important;min-height:0!important;margin:0}
+body .hc320Rich .hc320RichTools button[data-command=spelling]{width:auto!important}
+#hc231PlatformPage:not(.tech335)>:is(.hc231PlatformGrid,.hc232PlatformAdvanced){display:none!important}
+#hc231PlatformPage.tech335 .hc231PlatformGrid{grid-template-columns:1fr}
+#customers335{max-width:1400px;margin:0 auto 12px;color:var(--hc-theme-text);font-size:14px}
+#customers335 :is(header,nav,.search335,footer){display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#customers335 header>div,#customers335 footer span{flex:1 1 230px}
+#customers335 h2{margin:0 0 3px;font-size:21px}
+#customers335 nav button{flex:1 1 145px}
+#customers335 nav button[aria-pressed=true]{background:#11634b!important;border-color:#11634b!important;color:white!important}
+#customers335 .search335 input{flex:1 1 210px}
+#customers335 :is(input,select,textarea){width:100%;font:inherit;padding:8px;border-radius:7px;box-sizing:border-box;color:var(--hc-theme-text);background:var(--hc-theme-surface);border:1px solid var(--hc-theme-line)}
+#customers335 input[type=checkbox]{width:auto}
+#customers335 .customer335{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr auto;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--hc-theme-line);background:var(--hc-theme-surface);overflow-wrap:anywhere}
+#customers335 small{display:block;margin-top:3px;font-size:12px}
+#customers335 .state335{font-size:12px;padding:3px 7px;display:inline-block;border-radius:6px;background:#e2e8f0;color:#253551}
+#customers335 [data-state=trial]{background:#dfebff;color:#1c447f}
+#customers335 :is([data-state=suspended],[data-state=overdue],[data-state=due]){background:#ffe6d6;color:#903111}
+#customers335 :is([data-state=active],[data-state=free]){background:#cdf1de;color:#14563c}
+#customers335 :is(form,fieldset){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start;min-width:0}
+#customers335 fieldset{border:1px solid var(--hc-theme-line);border-radius:10px;padding:14px;background:var(--hc-theme-surface)}
+#customers335 legend{font-weight:700}
+#customers335 label{display:block;margin:0;min-width:0}
+#customers335 label>:not([type=checkbox]){display:block;margin-top:4px}
+#customers335 .all335{grid-column:1/-1;margin:0}
+#customers335 fieldset.all335{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){#customers335 form{grid-template-columns:1fr}#customers335 .customer335{grid-template-columns:1fr 1fr}#customers335 .customer335 button{grid-column:1/-1}}
+@media(max-width:580px){#customers335 fieldset,#customers335 fieldset.all335{grid-template-columns:1fr}}

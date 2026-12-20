@@ -26,8 +26,8 @@ async function rows(q:any){let all:any[]=[];for(let n=0;n<50;n++){const r=check(
 function monthly(start:string,n:number){const d=new Date(start),day=d.getUTCDate(),y=d.getUTCFullYear(),m=d.getUTCMonth()+n;d.setUTCDate(1);d.setUTCFullYear(y,m,1);const end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,end));return d.toISOString()}
 async function generate(c:any,contracts:any[],settings:any){if(!settings.collectionEnabled)return;const out=[];for(const contract of contracts){const p=contract.payload;if(!p.enabled||!p.amountCents)continue;for(let n=0;n<240;n++){const due=monthly(p.trialEnd,n);if(Date.parse(due)>Date.now())break;out.push({contract_id:contract.id,institution_id:contract.institution_id,username:contract.username,account_id:contract.account_id,period:String(n),title:p.title||'Licencia Hospitalito',amount_cents:p.amountCents,due_at:due});}}if(out.length)check(await c.from('hc_billing_invoices').upsert(out,{onConflict:'contract_id,period',ignoreDuplicates:true}));}
 async function settings(c:any){return check(await c.from('hc_billing_settings').select('payload').eq('key','main').single()).payload}
-async function contractScope(c:any,a:any){let q=c.from('hc_billing_contracts').select('*').order('id');if(!a.global){q=q.eq('institution_id',a.institutionId);if(!manager(a))q=q.or(`username.is.null,username.eq.${a.username}`)}return rows(q)}
-async function invoice(c:any,a:any,id:any){const v=check(await c.from('hc_billing_invoices').select('*').eq('id',str(id)).maybeSingle());if(!v)throw Error('Liquidación no encontrada.');institution(a,v.institution_id);if(!manager(a)&&v.username&&v.username!==a.username)throw Error('La liquidación pertenece a otro usuario.');return v}
+async function contractScope(c:any,a:any){let q=c.from('hc_billing_contracts').select('*').order('id');if(!a.global){q=q.eq('institution_id',a.institutionId);if(!manager(a))q=q.or(`username.is.null,username.eq.${a.username}`)}const list=await rows(q);if(!a.global)for(const item of list){delete item.payload.customer}return list}
+async function invoice(c:any,a:any,id:any){const v=check(await c.from('hc_billing_invoices').select('*').eq('id',str(id)).maybeSingle());if(!v)throw Error('Liquidación no encontrada.');if(!v.institution_id)platform(a);else institution(a,v.institution_id);if(!manager(a)&&v.username&&v.username!==a.username)throw Error('La liquidación pertenece a otro usuario.');return v}
 async function mpFetch(path:string,m:any,method='GET',body?:any){const r=await fetch('https://api.mercadopago.com'+path,{method,headers:{Authorization:'Bearer '+m.accessToken,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});const j=await r.json();if(!r.ok)throw Error('El proveedor no pudo procesar la solicitud. Intentá nuevamente.');return j}
 async function settleMP(c:any,accountId:string,paymentId:string,a?:any,expectedInvoice?:string){
  if(!/^\d+$/.test(paymentId))throw Error('Identificador de pago inválido.');const m=merchant(accountId);if(!m)throw Error('Cuenta de cobro sin configurar en el servidor.');const p=await mpFetch('/v1/payments/'+paymentId,m);
@@ -50,6 +50,37 @@ Deno.serve(async(req:Request)=>{
   const c=db(),url=new URL(req.url);if(url.searchParams.get('webhook')==='1')return await webhook(req,c,url);
   const keys=JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')||'{}');if(!Object.values(keys).includes(req.headers.get('apikey')))throw Error('Aplicación no autorizada.');
   const raw=await req.text();if(raw.length>500000)throw Error('Solicitud demasiado grande.');const b=JSON.parse(raw),a=await actor(c,b),act=str(b.action);
+  if(act==='saveClient'){
+   platform(a);
+   const x=b.customer||{},kind=str(x.kind,40),name=str(x.name,180),reference=str(x.reference,100);
+   if(!['institution','professional','patient','merchant'].includes(kind)||!name)throw Error('Revisá el tipo y el nombre del cliente.');
+   const i=kind==='institution'?str(b.institutionId):null,username=kind==='institution'?null:str(b.username,180)||null;
+   if(kind==='institution'&&(!i||!check(await c.from('hc_auth_institutions').select('id').eq('id',i).maybeSingle())))throw Error('Seleccioná una institución registrada.');
+   if(!i&&!username&&!reference)throw Error('Completá el identificador comercial o vinculá un usuario.');
+   if(username){
+     const u=check(await c.from('hc_auth_users').select('username,default_role,is_global_admin').eq('username',username).maybeSingle());
+     if(!u||u.is_global_admin||(kind==='patient'&&u.default_role!=='cliente')||(kind==='professional'&&!['medico','enfermero','bioquimico','farmaceutico','imagenologo','nutricionista','kinesiologo','microbiologo','hemoterapia'].includes(u.default_role)))throw Error('Revisá el usuario y su rol.');
+   }
+   const prev=b.id?check(await c.from('hc_billing_contracts').select('*').eq('id',str(b.id)).single()):null;
+   if(prev&&(prev.institution_id!==i||prev.username&&prev.username!==username||prev.payload.customer&&prev.payload.customer.kind!==kind))throw Error('No se puede transferir un contrato a otro cliente.');
+   const customer={kind,name,reference,contact:str(x.contact,300),address:str(x.address,250),offer:str(x.offer,1500)};
+   const p=b.payload||{},account_id=str(b.accountId)||null;
+   const trialDays=integer(p.trialDays,0,3650),trialStart=validDate(p.trialStart),trialEnd=new Date(Date.parse(trialStart)+trialDays*86400000).toISOString();
+   const payload={customer,trialDays,trialStart,trialEnd,enabled:p.enabled===true,autoRestrict:p.autoRestrict===true,amountCents:cents(p.amountCents),
+     title:str(p.title,200)||'Servicio Hospitalito',notes:str(p.notes,6000),graceDays:integer(p.graceDays,0,365),serviceState:p.serviceState==='read_only'?'read_only':'active'};
+   if(payload.enabled&&(!account_id||!payload.amountCents||!payload.notes))throw Error('Para habilitar el cobro completá el contrato, la tarifa y la cuenta.');
+   if(account_id){
+     const account=check(await c.from('hc_billing_accounts').select('payload').eq('id',account_id).single()).payload;
+     if(payload.enabled&&(!account.active||(account.provider==='mercadopago'?!merchant(account_id):!account.alias&&!account.cbu)))throw Error('Verificá la cuenta receptora antes de habilitar el cobro.');
+   }
+   if(prev&&(trialEnd!==prev.payload.trialEnd||prev.username!==username)&&check(await c.from('hc_billing_invoices').select('id').eq('contract_id',prev.id).limit(1)).length)throw Error('No se puede cambiar el titular o la prueba con liquidaciones emitidas.');
+   const row={institution_id:i,username,account_id,payload,updated_by:a.username};
+   const q=c.from('hc_billing_contracts');
+   const result=await (prev?q.update(row).eq('id',prev.id).eq('revision',integer(b.revision,1,1e12)):q.insert(row)).select('id,revision');
+   if(result.error?.code==='23505')throw Error('El cliente ya tiene una ficha. Actualizá la lista.');
+   const saved=check(result);if(!saved.length)throw Error('La ficha cambió, volvé a abrirla.');
+   return reply({ok:true,saved:saved[0]});
+  }
   if(act==='status'){
    const config=await settings(c),contracts=await contractScope(c,a);await generate(c,contracts,config);if(a.global)return reply({ok:true,accessMode:'rw',contracts:[],pending:0,messages:[]});
    const dataId=check(await c.from('hc_auth_institutions').select('data_institution_id').eq('id',a.institutionId).single()).data_institution_id||a.institutionId;
@@ -63,13 +94,19 @@ Deno.serve(async(req:Request)=>{
    if(!a.global){invoices=invoices.eq('institution_id',a.institutionId);messages=messages.eq('institution_id',a.institutionId);if(!manager(a)){invoices=invoices.or(`username.is.null,username.eq.${a.username}`);messages=messages.or(`username.is.null,username.eq.${a.username}`)}}
    const accounts=await rows(c.from('hc_billing_accounts').select('*').order('id'));
    const [vs,ms]=await Promise.all([rows(invoices),rows(messages)]);
-   let institutions:any[]=[],users:any[]=[],memberships:any[]=[];if(a.global)[institutions,users,memberships]=await Promise.all([rows(c.from('hc_auth_institutions').select('id,name,display_name,active').order('id')),rows(c.from('hc_auth_users').select('username,profile,active').order('username')),rows(c.from('hc_auth_memberships').select('institution_id,username,role,active').order('username'))]);
+   let institutions:any[]=[],users:any[]=[],memberships:any[]=[];if(a.global)[institutions,users,memberships]=await Promise.all([rows(c.from('hc_auth_institutions').select('id,name,display_name,active').order('id')),rows(c.from('hc_auth_users').select('username,name,email,default_role,active').eq('is_global_admin',false).order('username')),rows(c.from('hc_auth_memberships').select('institution_id,username,role,active').order('username'))]);
    const access=a.global?'rw':check(await c.rpc('hc284_access_mode',{p_data_id:check(await c.from('hc_auth_institutions').select('data_institution_id').eq('id',a.institutionId).single()).data_institution_id||a.institutionId,p_username:a.username}));
+   if(a.global){
+     const states=new Map(check(await c.rpc('hc335_states')).map((v:any)=>[v.id,v.state]));
+     for(const contract of contracts)contract.state=states.get(contract.id);
+   }
    return reply({ok:true,settings:config,contracts,invoices:vs,messages:ms,accounts:accounts.filter(x=>a.global||x.payload.active).map(x=>({...x,ready:!!merchant(x.id)})),institutions,users,memberships,accessMode:access,global:a.global,manager:manager(a)});
   }
   if(act==='saveSettings'){platform(a);const payload={defaultTrialDays:integer(b.defaultTrialDays,0,3650),collectionEnabled:b.collectionEnabled===true};check(await c.from('hc_billing_settings').update({payload,updated_by:a.username,updated_at:new Date().toISOString()}).eq('key','main'));return reply({ok:true})}
   if(act==='saveAccount'){platform(a);const p=b.payload||{},payload={label:str(p.label,150),provider:p.provider==='mercadopago'?'mercadopago':'transfer',beneficiary:str(p.beneficiary,200),alias:str(p.alias,150),cbu:str(p.cbu,40),active:p.active===true};if(!payload.label)throw Error('Completá el nombre de la cuenta.');const r=b.id?await c.from('hc_billing_accounts').update({payload,updated_by:a.username}).eq('id',str(b.id)).eq('revision',integer(b.revision,1,1e12)).select('*'):await c.from('hc_billing_accounts').insert({payload,updated_by:a.username}).select('*');const data=check(r);if(!data.length)throw Error('La cuenta cambió. Actualizá antes de guardar.');return reply({ok:true,account:data[0]})}
   if(act==='saveContract'){
+   platform(a);
+   if(b.id&&check(await c.from('hc_billing_contracts').select('payload').eq('id',str(b.id)).single()).payload.customer)throw Error('Editá este acuerdo desde Clientes.');
    platform(a);const i=institution(a,b.institutionId),p=b.payload||{},username=str(b.username)||null,accountId=str(b.accountId)||null;
    if(!check(await c.from('hc_auth_institutions').select('id').eq('id',i).eq('active',true).maybeSingle()))throw Error('Institución no habilitada.');
    if(username&&!check(await c.from('hc_auth_memberships').select('username').eq('username',username).eq('institution_id',i).eq('active',true).maybeSingle()))throw Error('El usuario no pertenece a esta institución.');

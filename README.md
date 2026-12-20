@@ -1,12 +1,20 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v334**.
+Sistema Digital de Historia Clínica. Versión actual **v335**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v334](Hospitalito_v334.html)
+- [Archivo HTML v335](Hospitalito_v335.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+En v335 el guardado de Ingreso verifica la copia local y muestra el texto. Si falla la recepción de la historia o el envío, revisá el aviso de sincronización y verificá los datos antes de usarlos. Prescripciones permite actualizar peso y talla por internación. Las órdenes existentes no se modifican y deben revisarse individualmente.
+
+El editor guarda la entrada original en memoria durante la edición. ABC✓ o Alt+Z alternan entre el original y la corrección. Las reglas de español son conservadoras. Revisá las notas antes de confirmar. Los efectos se silencian en Personalización o en el acceso.
+
+La cuenta Hospitalito abre Clientes y servicios. Las fichas permiten configurar contrato, tarifa mensual en ARS, cuenta, prueba y días de gracia. El cobro requiere habilitación general e individual. Revisá la fecha de fin de prueba antes de habilitarlo porque se generan liquidaciones desde esa fecha. Las liquidaciones y las cuentas receptoras no autorizan débitos. Una suspensión institucional deja la historia en consulta. Para particulares vinculados afecta nuevas reservas, preservando turnos e informes. Los comercios cuentan con ficha, oferta y estado comercial.
+
+Pruebas de v335 con Node 24 y datos ficticios en tests/access-v335.cjs, tests/clinical-v335.cjs (Playwright) y tests/billing-v335.mjs (@electric-sql/pglite).
 
 v334 corrige el guardado de Nutrición, la vista de servicio, la presentación de dietas en celular, las alertas de Enfermería, la impresión y la agenda profesional. Podés mover la ventana de impresión desde la barra superior y centrarla con doble clic. Cada recetario abre la plataforma oficial. Los accesos adicionales se guardan para el profesional en este dispositivo.
 

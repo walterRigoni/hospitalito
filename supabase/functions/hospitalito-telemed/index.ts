@@ -121,6 +121,7 @@ Deno.serve(async(req:Request)=>{if(req.method==='OPTIONS')return new Response('o
  if(b.acceptPolicy!==true)throw Error('Aceptá el precio y las condiciones de la reserva');
  const prior=check(await c.from('hc_tele_visits').select('*').eq('client',a.username).eq('request_id',str(b.requestId,40)).maybeSingle());if(prior)return reply({ok:true,visit:prior});
  const who=check(await c.from('hc_tele_profiles').select('username').eq('id',str(b.provider,40)).single()).username;
+ if(!check(await c.rpc('hc335_new_booking',{patient_name:a.username,professional_name:who,site_id:null})))throw Error('El servicio de nuevas reservas está suspendido. Consultá a administración.');
  const linked=check(await c.from('hc_tele_sellers').select('username').eq('username',who).maybeSingle());
  const trial=!linked;if(!trial&&b.mode==='office'&&b.bookingProtocol!==304)throw Error('Actualizá Hospitalito para aceptar el anticipo y el saldo presencial en la cuenta de Hospitalito');
  if(trial!==b.expectedTrial)throw Error('Cambió la condición de cobro del profesional. Volvé a consultar el perfil y aceptá el importe actualizado.');
