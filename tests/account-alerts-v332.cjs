@@ -96,7 +96,7 @@ try {
   await page.locator('#hcSettingsModal.show').waitFor();
   assert.equal(await page.locator('#hcSettingsNav [data-hcs-section=members]').count(),1);
   await activate(page.locator('#hcSettingsCloseBtn'));
-  await show(avatar);await activate(avatar);
+  await activate(avatar);await menu.waitFor();await activate(item('account'));
   await page.locator('#hcSettingsContent [data-hc314-profile-page]').waitFor();
   await activate(page.locator('#hcSettingsCloseBtn'));
   if(touch){
@@ -122,7 +122,7 @@ try {
     await activate(item('notifications'));
     await page.locator('#hcSettingsModal.show .hc319Alerts').waitFor();
     await activate(page.locator('#hcSettingsCloseBtn'));
-    await show(profile);await activate(profile);
+    await activate(profile);await menu.waitFor();await activate(item('account'));
     await page.locator('#hcSettingsContent [data-hc314-profile-page]').waitFor();
     await activate(page.locator('#hcSettingsCloseBtn'));
   }

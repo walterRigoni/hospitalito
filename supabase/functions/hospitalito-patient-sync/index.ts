@@ -55,14 +55,16 @@ Deno.serve(async(req:Request)=>{
       .filter((x:string)=>x && x.length<=100)
       .slice(0,80);
     const prefix=encodeURIComponent(patientId)+'::';
-    let q=c.from(TABLE).select(selectCols)
+    let q=c.from('hc336_sync_read').select(selectCols)
       .eq('institution_id',institutionId)
       .eq('bucket','clinical');
     if(fields.length){
       const ids=fields.map((f:string)=>prefix+encodeURIComponent(f));
       q=q.in('record_id',ids);
+      // A cursor is valid only for this exact, still resident patient/field set.
+      if(Number.isSafeInteger(b.after)&&b.after>0)q=q.gt('sync_seq',b.after);
     }else{
-      q=q.like('record_id',prefix+'%');
+      q=q.like('record_id',prefix.replace(/[%_]/g,'\\$&')+'%');
     }
     const {data,error}=await q.order('sort_index',{ascending:true}).limit(200);
     if(error)throw error;

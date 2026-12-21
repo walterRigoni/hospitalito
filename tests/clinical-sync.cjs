@@ -7,7 +7,7 @@ const tables={hc_state:[{institution_id:'fixture',bucket:'clinical',record_id:'p
 let reads=0,release,barrier=new Promise(r=>release=r),collisionCount=0;
 function db(){return {from(name){const q={filters:[],kind:'select',values:null,multiple:false,max:Infinity,
  select(){return this},eq(k,v){this.filters.push(x=>x[k]===v);return this},gt(k,v){this.filters.push(x=>x[k]>v);return this},in(k,v){this.filters.push(x=>v.includes(x[k]));return this},not(k,op,v){const a=v.slice(1,-1).split(',');this.filters.push(x=>!a.includes(x[k]));return this},order(){return this},limit(n){this.max=n;return this},update(v){this.kind='update';this.values=v;return this},insert(v){this.kind='insert';this.values=v;return this},upsert(v){this.kind='upsert';this.values=v;return this},
- async run(one=false){const rows=tables[name]||[],found=rows.filter(x=>this.filters.every(f=>f(x))).slice(0,this.max);let result=clone(found);
+ async run(one=false){const rows=tables[name==='hc336_sync_read'?'hc_state':name]||[],found=rows.filter(x=>this.filters.every(f=>f(x))).slice(0,this.max);let result=clone(found);
  if(this.kind==='select'&&one&&reads<2){reads++;if(reads===2)release();await barrier;}
  if(this.kind==='update'){if(!found.length)collisionCount++;found.forEach(x=>Object.assign(x,this.values,{revision:x.revision+1,sync_seq:x.sync_seq+1}));result=clone(found);}
  if(this.kind==='insert')rows.push({...this.values,revision:1,sync_seq:1});
@@ -27,5 +27,6 @@ const c=vm.createContext({console,crypto:globalThis.crypto,TextEncoder,Uint8Arra
  await Promise.all([vm.runInContext('writeRows(client,"fixture",[review])',c),vm.runInContext('writeRows(client,"fixture",[nurseLater])',c)]);
  await vm.runInContext('writeRows(client,"fixture",[nurse])',c);
  const reviewed=tables.hc_state[0].payload.value.infusionesContinuas.find(item=>item.id==='old');assert.equal(reviewed.vancomycinReviews.length,1);assert.equal(reviewed.administrationRecords.length,2);assert(tables.hc_state[0].payload.value.infusionesContinuas.some(item=>item.id==='amlodipina-test'));
+ const merged=vm.runInContext('mergeObject({heparinAdjustmentHistory:[{at:"t",v:1},{v:1,at:"t"}]},{heparinAdjustmentHistory:[{at:"t",v:1},{at:"t",v:2}]}).heparinAdjustmentHistory',c);assert.deepEqual(merged.map(x=>x.v).join(","),"1,2");
  console.log('PASS concurrent medical+nursing saves, stale replay, CAS retry, isolated reception and vancomycin review preserved beside a new administration');
 })().catch(e=>{console.error(e);process.exit(1)});

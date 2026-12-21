@@ -5,6 +5,10 @@ const unchanged={payload:{value:[{id:'old',text:'Prior evolution'}]},deleted:fal
 const db={from(){return{select(){return this},eq(){return this},async maybeSingle(){return{data:unchanged,error:null}}}}};
 const row=(field,value,deleted=false)=>({bucket:'clinical',record_id:'patient::'+field,payload:{value},deleted});
 (async()=>{
+ await assert.rejects(care.authorizedRows(db,"facility",[row("ingresoFull",{})],"imagenologo"),/Imagenología/);
+ await assert.rejects(care.authorizedRows(db,"facility",[row("evoluciones",[])],"imagenologo"),/Imagenología/);
+ await assert.rejects(care.authorizedRows(db,"facility",[row("imageResults",[])],"observador"),/Solo lectura/);
+ assert.equal((await care.authorizedRows(db,"facility",[row("imageResults",[])],"imagenologo")).length,1);
  for(const [role,own]of [['kinesiologo','kinesiologiaEvolutions'],['hemoterapia','hemotherapyEvolutions'],['nutricionista','nutritionEvolutions']]){
   assert.equal((await care.authorizedRows(db,'facility',[row(own,[{id:'new'}])],role)).length,1);
   await assert.rejects(care.authorizedRows(db,'facility',[row('prescripciones',{})],role),/consultar/);

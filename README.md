@@ -1,16 +1,28 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v335**.
+Sistema Digital de Historia Clínica. Versión actual **v336**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v335](Hospitalito_v335.html)
+- [Archivo HTML v336](Hospitalito_v336.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
 
+## Novedades de v336
+
+El membrete prioriza la identificación del paciente. Al cambiar de área se deselecciona la ficha que queda fuera del censo. En Invasiones se puede especificar «Otro». Evolución admite la PaO₂ arterial estructurada del episodio actual dentro de las 24 horas desde la extracción. Verificá que la FiO₂ corresponda a esa muestra. El ingreso manual sigue disponible. La limpieza de firma y sello requiere revisar los trazos resultantes.
+
+Los cambios de recepción, turno, internación y transferencia incorporan confirmación del servidor. Guardar el borrador de epicrisis conserva la cama. Los informes privados de Imágenes pueden seleccionarse en la epicrisis sin publicar en el portal. El acceso de administración del equipo requiere un administrador autorizado con conexión.
+
+Versión en evaluación. Falta validar la concurrencia en varios puestos reales y los circuitos asistenciales. Ante un aviso de sincronización pendiente, verificá el registro en el otro puesto antes de repetir la acción.
+
+Para pruebas locales con datos ficticios, usar Node 24, Playwright, Chromium y @electric-sql/pglite. Ejecutar `node probar-v336.cjs`. Si se usa un Chromium local, indicar su ruta con `BROWSER_EXECUTABLE`.
+
+## Cambios previos
+
 En v335 el guardado de Ingreso verifica la copia local y muestra el texto. Si falla la recepción de la historia o el envío, revisá el aviso de sincronización y verificá los datos antes de usarlos. Prescripciones permite actualizar peso y talla por internación. Las órdenes existentes no se modifican y deben revisarse individualmente.
 
-El editor guarda la entrada original en memoria durante la edición. ABC✓ o Alt+Z alternan entre el original y la corrección. Las reglas de español son conservadoras. Revisá las notas antes de confirmar. Los efectos se silencian en Personalización o en el acceso.
+El editor guarda la entrada original en memoria durante la edición. ABC✓ o Alt+Z alternan entre el original y la corrección. Las reglas de español son conservadoras. Revisá las notas antes de confirmar. Los efectos se silencian en Configuración → Personalización.
 
 La cuenta Hospitalito abre Clientes y servicios. Las fichas permiten configurar contrato, tarifa mensual en ARS, cuenta, prueba y días de gracia. El cobro requiere habilitación general e individual. Revisá la fecha de fin de prueba antes de habilitarlo porque se generan liquidaciones desde esa fecha. Las liquidaciones y las cuentas receptoras no autorizan débitos. Una suspensión institucional deja la historia en consulta. Para particulares vinculados afecta nuevas reservas, preservando turnos e informes. Los comercios cuentan con ficha, oferta y estado comercial.
 

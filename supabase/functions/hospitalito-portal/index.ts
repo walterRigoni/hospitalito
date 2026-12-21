@@ -130,14 +130,14 @@ async function calendar(c:any,p:any,month:string){
 }
 function publicOrder(r:any){return{id:r.id,institutionId:r.institution_id,kind:r.kind,requestedText:r.requested_text,status:r.status,createdAt:r.created_at,publishedAt:r.published_at,revision:r.revision,text:r.status==='published'?r.report_text:'',files:r.status==='published'?(r.report_files||[]).map((f:any,i:number)=>({index:i,name:f.name,mime:f.mime})):[]};}
 const STUDY_TABLE='hc_institution_study_reports';
-const STUDY_COLUMNS='id,institution_id,patient_id,title,report,attachment,created_at,author_name,created_by,published_at';
+const STUDY_COLUMNS='id,institution_id,patient_id,title,report,attachment,created_at,author_name,created_by,published_at,admission_id';
 const STUDY_WRITERS=['medico','imagenologo'];
 const STUDY_READERS=[...STUDY_WRITERS,'observador'];
 const studyUuid=(value:unknown)=>/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(value||''));
 
 function studySummary(row:any,author='',institutionName=''){
  return {
-   id:row.id,institutionId:row.institution_id,institutionName,
+   id:row.id,institutionId:row.institution_id,institutionName,admissionId:row.admission_id||null,patientId:row.patient_id,
    kind:'image',source:'clinical-study',title:row.title,text:row.report,date:row.created_at,
    authorName:row.author_name,attachmentName:row.attachment?.name||'',
    published:!!row.published_at,canPublish:!!author&&row.created_by===author
@@ -176,9 +176,10 @@ async function clinicalStudyAction(c:any,a:any,inst:string,action:string,b:any){
  const patientId=text(b.patientId,160);
  if(!patientId)throw Error('Seleccioná un paciente.');
  if(action==='clinicalStudyList'){
-   const reports=ok(await c.from(STUDY_TABLE).select(STUDY_COLUMNS).eq('institution_id',inst).eq('patient_id',patientId).order('created_at',{ascending:false}).limit(200));
+   const offset=Number(b.offset||0);if(!Number.isSafeInteger(offset)||offset<0||offset>20000)throw Error('Pagina no valida');
+   const reports=ok(await c.from(STUDY_TABLE).select(STUDY_COLUMNS).eq('institution_id',inst).eq('patient_id',patientId).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+200));
    const author=STUDY_WRITERS.includes(a.role)?a.username:'';
-   return response({ok:true,reports:reports.map((row:any)=>studySummary(row,author))});
+   return response({ok:true,more:reports.length>200,reports:reports.slice(0,200).map((row:any)=>studySummary(row,author))});
  }
  if(action==='clinicalStudyPublish'){
    const id=text(b.id,50);
@@ -194,13 +195,18 @@ async function clinicalStudyAction(c:any,a:any,inst:string,action:string,b:any){
  if(!studyUuid(id)||!title||!report&&!b.attachment)throw Error('Indicá el estudio y agregá un informe o un archivo.');
  const prior=ok(await c.from(STUDY_TABLE).select(STUDY_COLUMNS).eq('id',id).eq('institution_id',inst).eq('patient_id',patientId).eq('created_by',a.username).maybeSingle());
  if(prior)return response({ok:true,report:studySummary(prior,a.username)});
+ const admissionId=text(b.admissionId,160)||null;
+ if(admissionId){
+   const reg=await stateValue(c,site.data_institution_id,'registry');
+   if(!Array.isArray(reg)||!reg.some((r:any)=>r.id===admissionId&&r.patientId===patientId&&r.active!==false))throw Error('La internación cambió. Abrí el episodio correcto.');
+ }
  const patients=await stateValue(c,site.data_institution_id,'patients');
  if(!Array.isArray(patients)||!patients.some((patient:any)=>String(patient.id)===patientId))throw Error('Esperá a que se sincronice la ficha de este paciente.');
  let attachment:any=null,committed=false;
  try{
    if(b.attachment)attachment=await upload(c,b.attachment,'clinical-studies/'+encodeURIComponent(inst)+'/'+id);
    const saved=await c.from(STUDY_TABLE).insert({
-     id,institution_id:inst,patient_id:patientId,title,report,attachment,
+     id,institution_id:inst,patient_id:patientId,title,report,attachment,admission_id:admissionId,
      created_by:a.username,author_name:text(a.user?.name||a.username,160),published_at:b.published===true?new Date().toISOString():null
    }).select(STUDY_COLUMNS).single();
    if(saved.error?.code==='23505'){

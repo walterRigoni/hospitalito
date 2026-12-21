@@ -1,0 +1,9 @@
+.issue336{display:block;white-space:normal;font-size:13px;font-weight:650;line-height:1.35;color:#751209;background:#ffebe7;border-left:3px solid #b62616;padding:5px}
+#note336{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);max-width:min(92vw,560px);width:max-content;background:#112c40;color:white;border:1px solid #8ab8d5;padding:10px 16px;border-radius:8px;font-size:14px;z-index:2147483632;pointer-events:none;white-space:normal}
+body.hcImageReadOnly #medPanel :is(#btnNuevaEvo,#btnNuevoIngreso,#btnEditarIngreso,#btnEditEvo,#btnSaveEvo,#btnSaveEvoFree,#btnGuardarIngreso,[data-resume-evo]){display:none!important}
+body.hcImageReadOnly #pacHdrBar::after{content:"Imagenología · Solo lectura";font-size:12px;font-weight:bold}
+body #institutionChooserList.hc318CareChoices button.institutionChoiceBtn{height:auto!important;min-height:100px!important;flex-flow:column!important;font-size:13px!important}
+body #institutionChooserList.hc318CareChoices .institutionChoiceBtn :is(img,svg){height:44px!important;max-width:95%!important;flex:none}
+body #institutionChooserList.hc318CareChoices button .hc318InstitutionLabel{display:block!important;overflow:visible!important;white-space:normal!important;color:inherit!important;font-size:12px!important}
+body #medPanel #studyList336{display:grid;gap:6px;overflow-wrap:anywhere}
+body #medPanel #transfer336[hidden]{display:none!important}
