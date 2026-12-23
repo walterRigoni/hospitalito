@@ -28,26 +28,6 @@ async function derive(password:string,salt:string,iterations=210000){
   return hex(new Uint8Array(bits));
 }
 function same(a:string,b:string){if(a.length!==b.length)return false;let x=0;for(let i=0;i<a.length;i++)x|=a.charCodeAt(i)^b.charCodeAt(i);return x===0}
-async function newPassword(password:string){const salt=randomHex(16),iterations=210000;return{salt,hash:await derive(password,salt,iterations),iterations}}
-async function findInstitution(c:any,name:string){
-  let r=await c.from('hc_auth_institutions').select('*').eq('id',name).maybeSingle(); if(r.error)throw r.error; if(r.data)return r.data;
-  r=await c.from('hc_auth_institutions').select('*').ilike('name',name).limit(1).maybeSingle(); if(r.error)throw r.error; if(r.data)return r.data;
-  r=await c.from('hc_auth_institutions').select('*').ilike('display_name',name).limit(1).maybeSingle(); if(r.error)throw r.error; return r.data||null;
-}
-async function createSeedSession(c:any,institutionId:string){
-  const token=randomHex(),token_hash=await sha256(token),now=new Date(),expires=new Date(now.getTime()+24*3600000);
-  await c.from('hc_seed_sessions').delete().lt('expires_at',now.toISOString());
-  const {error}=await c.from('hc_seed_sessions').insert({token_hash,institution_id:institutionId,expires_at:expires.toISOString(),last_seen_at:now.toISOString()});
-  if(error)throw error;
-  return{token,expiresAt:expires.toISOString()};
-}
-
-async function rememberDevice(c:any,institutionId:string){
-  const token=randomHex(),token_hash=await sha256(token);
-  const {error}=await c.from('hc_seed_devices').insert({token_hash,institution_id:institutionId});
-  if(error)throw error;
-  return token;
-}
 function institutionReply(institution:any,s:any,deviceToken?:string){
   const dataId=String(institution.data_institution_id||institution.id);
   return {ok:true,seedAdminToken:s.token,expiresAt:s.expiresAt,deviceToken,
@@ -55,66 +35,81 @@ function institutionReply(institution:any,s:any,deviceToken?:string){
     institution:{id:String(institution.id),name:String(institution.name),displayName:String(institution.display_name||''),role:'admin',dataInstitutionId:dataId},
     backend:{id:dataId,authInstitutionId:String(institution.id),name:String(institution.name),dataInstitutionId:dataId}};
 }
-async function deviceAction(c:any,b:any,action:string){
-  if(action==='rememberDevice'){
-    const h=await sha256(String(b.seedAdminToken||''));
-    const {data:s,error}=await c.from('hc_seed_sessions').select('institution_id,expires_at').eq('token_hash',h).maybeSingle();
-    if(error)throw error;
-    if(!s||Date.parse(s.expires_at)<=Date.now())throw Error('Sesión de vinculación inválida o vencida.');
-    const {data:i,error:ie}=await c.from('hc_auth_institutions').select('*').eq('id',s.institution_id).maybeSingle();
-    if(ie)throw ie;if(!i?.active)throw Error('La institución no está habilitada.');
-    return {ok:true,deviceToken:await rememberDevice(c,String(i.id)),institutionId:String(i.id)};
-  }
-  const token=String(b.deviceToken||'');
-  if(!/^[a-f0-9]{64}$/.test(token))throw Error('Vinculación del equipo inválida.');
-  const h=await sha256(token);
-  const {data:d,error}=await c.from('hc_seed_devices').select('institution_id,revoked_at,last_seen_at').eq('token_hash',h).maybeSingle();
-  if(error)throw error;if(!d||d.revoked_at)throw Error('Vinculación del equipo inválida o revocada.');
-  if(action==='revokeDevice'){
-    const {error:e}=await c.from('hc_seed_devices').update({revoked_at:new Date().toISOString()}).eq('token_hash',h);
-    if(e)throw e;return {ok:true};
-  }
-  const {data:i,error:ie}=await c.from('hc_auth_institutions').select('*').eq('id',d.institution_id).maybeSingle();
-  if(ie)throw ie;if(!i?.active)throw Error('La institución no está habilitada.');
-  const s=await createSeedSession(c,String(i.id));
-  if(Date.parse(d.last_seen_at)<Date.now()-60000)await c.from('hc_seed_devices').update({last_seen_at:new Date().toISOString()}).eq('token_hash',h);
-  return institutionReply(i,s);
+const check=(r:any)=>{if(r.error)throw r.error;return r.data};
+const blocked='Verificá la cuenta, la institución y la contraseña. Si el equipo se desvinculó, elegí vincular otra institución.';
+function agent(req:Request){
+ const ua=req.headers.get('user-agent')||'';
+ return (/iPad|Tablet/.test(ua)?'Tableta':/Mobile|Android/.test(ua)?'Móvil':'PC')+' · '+(/Edg/.test(ua)?'Edge':/Chrome/.test(ua)?'Chrome':/Firefox/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'Otro')
 }
-
+const projection='id,name,display_name,data_institution_id,active,setup_password_salt,setup_password_hash,setup_password_iterations';
+async function lookup(c:any,name:string){
+ if(/^[\w-]+$/.test(name)){
+  const row=check(await c.from('hc_auth_institutions').select(projection).eq('id',name).maybeSingle());
+  if(row)return row
+ }
+ const exact=name.replace(/[\\%_]/g,ch=>'\\'+ch);
+ const records=await Promise.all(['name','display_name'].map(async col=>check(await c.from('hc_auth_institutions').select(projection).ilike(col,exact).limit(2))));
+ const hits=new Map<string,any>();for(const row of records.flat())hits.set(row.id,row);
+ return hits.size===1?[...hits.values()][0]:null
+}
 Deno.serve(async(req:Request)=>{
-  if(req.method==='OPTIONS')return new Response('ok',{headers:CORS});
-  if(req.method!=='POST')return reply({ok:false,error:'Método no permitido.'},405);
-  try{
-    requirePublishable(req);
-    const raw=await req.text(); if(raw.length>120000)return reply({ok:false,error:'Solicitud demasiado grande.'},413);
-    const b=JSON.parse(raw||'{}'),action=String(b.action||'resolveBackend');
-    if(['rememberDevice','restoreDevice','revokeDevice'].includes(action))return reply(await deviceAction(db(),b,action));
-    if(action!=='resolveBackend'&&action!=='resolveInstitution')return reply({ok:false,error:'Acción no reconocida.'},400);
-    const name=String(b.name||b.nombre||'').trim(),password=String(b.password||'');
-    if(!name||!password)throw new Error('Completá nombre de institución y contraseña.');
-    const c=db();
-    let institution=await findInstitution(c,name);
-    if(!institution)throw new Error('La institución no está registrada en Supabase. Creala o migrala desde la cuenta Hospitalito.');
-    if(institution.active===false)throw new Error('La institución no está habilitada.');
-    let migratedPassword=false;
-    if(!String(institution.setup_password_hash||'')){
-      throw Error('La institución necesita configurar su contraseña en Supabase desde la cuenta Hospitalito.');
-    }else{
-      const h=await derive(password,String(institution.setup_password_salt||''),Number(institution.setup_password_iterations||210000));
-      if(!same(h,String(institution.setup_password_hash)))throw new Error('Institución o contraseña incorrectas.');
-    }
-    const s=await createSeedSession(c,String(institution.id));
-    const dataId=String(institution.data_institution_id||institution.id);
-    return reply({
-      ok:true,
-      migratedPassword,
-      deviceToken:await rememberDevice(c,String(institution.id)),
-      seedAdminToken:s.token,
-      expiresAt:s.expiresAt,
-      user:{username:'admin',name:'Admin semilla local',role:'admin',localSeed:true},
-      institutions:[{id:String(institution.id),name:String(institution.name),displayName:String(institution.display_name||''),description:String(institution.description||''),role:'admin',dataInstitutionId:dataId,logoData:String(institution.logo_data||'')}],
-      institution:{id:String(institution.id),name:String(institution.name),displayName:String(institution.display_name||''),description:String(institution.description||''),role:'admin',dataInstitutionId:dataId,logoData:String(institution.logo_data||'')},
-      backend:{id:dataId,authInstitutionId:String(institution.id),name:String(institution.name),dataInstitutionId:dataId}
-    });
-  }catch(e){return reply({ok:false,error:String((e as any)?.message||e)},400)}
+ if(req.method==='OPTIONS')return new Response('ok',{headers:CORS});
+ if(req.method!=='POST')return reply({ok:false},405);
+ try{requirePublishable(req)}catch{return reply({ok:false},403)}
+ const no=()=>reply({ok:false,error:blocked},403);
+ const too=()=>reply({ok:false,error:'Demasiados intentos. Esperá cinco minutos.'},429);
+ try{
+  const raw=await req.text();if(raw.length>4096)return no();
+  const b=JSON.parse(raw),op=String(b.action||''),c=db();
+  const valid=(x:unknown)=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+  const source=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
+  const limit=async (k:string,n:number)=>check(await c.rpc('hc337_limit',{p_key:await sha256(k),p_max:n}))===true;
+  if(['history','sessions','revoke','logout'].includes(op)){
+   if(!valid(b.token))return no();
+   const hash=await sha256(b.token);
+   const personal=async(action:string,args:any={})=>check(await c.rpc('hc337_personal',{p_hash:hash,p_op:action,p_args:args}));
+   if(op==='revoke'){
+    if(!await limit('revoke/'+hash,6))return too();
+    const owner=await personal('owner');if(!owner||!b.personal||typeof b.personal!=='string'||b.personal.length>256)return no();
+    const u=check(await c.from('hc_auth_users').select('active,password_salt,password_hash,password_iterations').eq('username',owner.actor).maybeSingle());
+    if(!u?.active||!u.password_hash||!same(await derive(b.personal,u.password_salt,u.password_iterations||210000),u.password_hash))return no();
+   }
+   if(op==='history'&&(!/^\d{4}-\d\d-\d\d$/.test(b.from)||!/^\d{4}-\d\d-\d\d$/.test(b.to)||!/^[\w+\-/]{1,64}$/.test(b.zone)))return no();
+   const response=await personal(op,{from:b.from,to:b.to,unit:b.unit,page:b.page,zone:b.zone,id:b.id});
+   if(!response)return no();
+   if(op==='history'){response.more=response.events.length>20;response.events=response.events.slice(0,20)}
+   return reply({ok:true,...response})
+  }
+  if(op==='revokeDevice'){
+   if(!valid(b.deviceToken))return no();
+   check(await c.from('hc_seed_devices').update({revoked_at:new Date().toISOString()}).eq('token_hash',await sha256(b.deviceToken)));return reply({ok:true})
+  }
+  if(!['resolveBackend','restoreDevice'].includes(op)||!valid(b.personalToken))return no();
+  const restore=op==='restoreDevice',personalHash=await sha256(b.personalToken);
+  if(!await limit('link-ip/'+source,45))return too();
+  const auth=check(await c.from('hc_auth_sessions').select('username,created_at,expires_at').eq('token_hash',personalHash).maybeSingle());
+  if(!auth||Date.parse(auth.expires_at)<=Date.now()||Date.parse(auth.created_at)<Date.now()-300000)return no();
+  if(!await limit('link-user/'+auth.username,15))return too();
+  let site:any=null,prior:string|null=null;
+  if(restore){
+   if(!valid(b.deviceToken))return no();
+   prior=await sha256(b.deviceToken);
+   const device=check(await c.from('hc_seed_devices').select('institution_id,revoked_at').eq('token_hash',prior).maybeSingle());
+   if(!device||device.revoked_at)return no();
+   site=check(await c.from('hc_auth_institutions').select(projection).eq('id',device.institution_id).maybeSingle())
+  }else{
+   const name=String(b.name||'').normalize('NFKC').trim().replace(/\s+/g,' ');
+   if(!name||name.length>160||!b.password||typeof b.password!=='string'||b.password.length>256)return no();
+   if(!await limit('link-name/'+source+'/'+name.toLowerCase(),8))return too();
+   site=await lookup(c,name);
+   if(!await limit('link-site/'+(site?.id||name.toLowerCase()),40))return too();
+   const test=await derive(b.password,site?.setup_password_salt||randomHex(16),Number(site?.setup_password_iterations||210000));
+   if(!site?.active||!site.setup_password_hash||!same(test,site.setup_password_hash))return no()
+  }
+  if(!site?.active)return no();
+  const token=randomHex(),device=restore?null:randomHex();
+  const grant=check(await c.rpc('hc337_link',{p_personal:personalHash,p_site:site.id,p_check:restore?null:site.setup_password_hash,p_prior:prior,p_device:device?await sha256(device):null,p_seed:await sha256(token),p_agent:agent(req)}));
+  if(!grant)return no();
+  return reply({...institutionReply(site,{token,expiresAt:grant.expiresAt},device||undefined),actor:grant.actor})
+ }catch{return reply({ok:false,error:'No se pudo confirmar la operación. Volvé a verificar antes de repetirla.'},503)}
 });

@@ -44,7 +44,7 @@ async function lookup322(c:any,q:string){
 Deno.serve(async(req:Request)=>{
   if(req.method==='OPTIONS')return new Response('ok',{headers:CORS});
   if(req.method!=='POST')return reply({ok:false,error:'Método no permitido.'},405);
-  const started=performance.now();
+  const started=performance.now(),requestId=crypto.randomUUID();
   try{
     requirePublishable(req);
     const raw=await req.text();if(raw.length>64000)return reply({ok:false,error:'Solicitud demasiado grande.'},413);
@@ -52,7 +52,7 @@ Deno.serve(async(req:Request)=>{
     if(String(b.action||'')!=='authenticateUser')return reply({ok:false,error:'Acción no permitida en este endpoint.'},400);
     const q=String(b.username||'').trim(),password=String(b.password||'');
     if(!q||!password)throw new Error('Completá usuario y contraseña.');
-    if(q.toLowerCase()==='admin')throw new Error('El admin semilla es una herramienta local. Ingresá con admin/admin y vinculá este equipo a una institución.');
+    if(q.toLowerCase()==='admin')throw new Error('Para vincular el equipo, abrí Administrar este equipo y usá tu cuenta personal autorizada.');
     const c=db();
     const t0=performance.now();
     const user=await lookup322(c,q);
@@ -60,12 +60,15 @@ Deno.serve(async(req:Request)=>{
     if(!user.password_hash||!user.password_salt)throw new Error('La cuenta todavía no tiene credenciales Supabase migradas.');
     const t1=performance.now();
     const got=await derive(password,String(user.password_salt),Number(user.password_iterations||210000));
-    if(!same(got,String(user.password_hash)))throw new Error('Usuario o contraseña incorrectos.');
+    if(!same(got,String(user.password_hash))){
+      await c.rpc('hc337_personal',{p_hash:'',p_op:'failed',p_args:{actor:user.username}});
+      throw new Error('Usuario o contraseña incorrectos.');
+    }
     const t2=performance.now();
     const token=randomHex(),token_hash=await sha256(token),now=new Date(),expires=new Date(now.getTime()+24*3600000);
     const membershipPromise=user.is_global_admin
-      ? c.from('hc_auth_institutions').select('*').eq('active',true).order('name')
-      : c.from('hc_auth_memberships').select('role,institution_id,hc_auth_institutions(*)').eq('username',user.username).eq('active',true);
+      ? c.from('hc_auth_institutions').select('id,name,data_institution_id,description,display_name,logo_data,active,created_at,updated_at').eq('active',true).order('name')
+      : c.from('hc_auth_memberships').select('role,institution_id,hc_auth_institutions(id,name,data_institution_id,description,display_name,logo_data,active,created_at,updated_at)').eq('username',user.username).eq('active',true);
     const sessionPromise=c.from('hc_auth_sessions').insert({token_hash,username:user.username,expires_at:expires.toISOString(),last_seen_at:now.toISOString()});
     const [membershipsResult,sessionResult]=await Promise.all([membershipPromise,sessionPromise]);
     if(sessionResult.error)throw sessionResult.error;if(membershipsResult.error)throw membershipsResult.error;
@@ -77,8 +80,13 @@ Deno.serve(async(req:Request)=>{
       institutions=(membershipsResult.data||[]).filter((x:any)=>x.hc_auth_institutions?.active!==false).map((x:any)=>({id:String(x.institution_id),name:String(x.hc_auth_institutions?.name||x.institution_id),displayName:String(x.hc_auth_institutions?.display_name||''),description:String(x.hc_auth_institutions?.description||''),role:String(x.role||user.default_role||'medico'),dataInstitutionId:String(x.hc_auth_institutions?.data_institution_id||x.institution_id),active:true,logoData:String(x.hc_auth_institutions?.logo_data||'')}));
       if(!['cliente','medico','enfermero','kinesiologo','nutricionista','bioquimico','microbiologo','imagenologo','hemoterapia','farmaceutico'].includes(user.default_role)&&!institutions.length)throw new Error('La cuenta no tiene instituciones habilitadas.');
     }
+    const ua=req.headers.get('user-agent')||'';
+    const agent=(/iPad|Tablet/.test(ua)?'Tableta':/Mobile|Android/.test(ua)?'Móvil':'PC')+' · '+(/Edg/.test(ua)?'Edge':/Chrome/.test(ua)?'Chrome':/Firefox/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'Otro');
+    const label=Promise.resolve(c.rpc('hc337_personal',{p_hash:token_hash,p_op:'label',p_args:{agent}})).catch(()=>{});
+    (globalThis as any).EdgeRuntime?.waitUntil?.(label);
     const t3=performance.now();
-    return reply({ok:true,token,expiresAt:expires.toISOString(),user:publicUser(user),institutions,migrated:false,loginPath:'fast-v1',timingMs:{lookup:Math.round(t1-t0),password:Math.round(t2-t1),sessionAndMemberships:Math.round(t3-t2),total:Math.round(performance.now()-started)}});
+    console.log(JSON.stringify({requestId,lookup:Math.round(t1-t0),verify:Math.round(t2-t1),session:Math.round(t3-t2),total:Math.round(t3-started)}));
+    return reply({ok:true,token,requestId,expiresAt:expires.toISOString(),user:publicUser(user),institutions,migrated:false,loginPath:'fast-v1',timingMs:{lookup:Math.round(t1-t0),password:Math.round(t2-t1),sessionAndMemberships:Math.round(t3-t2),total:Math.round(performance.now()-started)}});
   }catch(e){return reply({ok:false,error:String((e as any)?.message||e),loginPath:'fast-v1',elapsedMs:Math.round(performance.now()-started)},400)}
 });
 

@@ -1,12 +1,24 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v336**.
+Sistema Digital de Historia Clínica. Versión actual **v337**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v336](Hospitalito_v336.html)
+- [Archivo HTML v337](Hospitalito_v337.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+## Novedades de v337
+
+En el celular, la cuenta Hospitalito reúne los accesos secundarios en **Gestión**. La lista de clientes separa las pruebas identificadas y mantiene sus fichas disponibles en **Ver pruebas**.
+
+Para administrar un equipo, elegí **Administrar este equipo** o escribí `admin` y tocá **Entrar**. Usá tu cuenta personal de administrador o la cuenta Hospitalito. Al vincular por primera vez también se solicitan el nombre o identificador y la clave de la institución. El acceso no usa una contraseña universal. Si cambiás la clave institucional, volvé a vincular los equipos.
+
+**Mi actividad** muestra accesos registrados a partir de esta versión. La comprobación de versiones usa un manifiesto pequeño y evita recargar la página mientras trabajás.
+
+### Despliegue y reversión
+
+Aplicar la migración de acceso v337, publicar las funciones login, auth, care, sync y seed-bind y finalmente el sitio. Para volver, restaurar el sitio y las cinco funciones de la revisión anterior antes de ejecutar `v337/rollback.sql`. Se conserva el historial archivado. La reversión no restituye vínculos revocados. Verificar con cuentas de ensayo antes de usar en un entorno clínico.
 
 ## Novedades de v336
 
