@@ -1,0 +1,27 @@
+/* The label and the timestamp stay legible throughout the pulse. */
+#appMed #medPanel .q338{--accent:#8894a1;display:flex;align-items:center;gap:2px;border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);border-inline-start:3px solid var(--accent);border-radius:7px;margin:0 0 4px;min-width:0;background:color-mix(in srgb,var(--accent) 8%,transparent);overflow-wrap:anywhere;break-inside:avoid}
+#appMed #medPanel .q338.red{--accent:#ef4444;--pill:#ac1c2a}
+#appMed #medPanel .q338.green{--accent:#16ab6c;--pill:#096449}
+#appMed #medPanel .q338 .qOpen{cursor:pointer;min-width:0;flex:1;display:flex;align-items:center;justify-content:space-between;gap:7px;padding:5px 8px!important;margin:0!important;border:none!important;background:transparent!important;font-size:13px!important;line-height:1.22;min-height:36px;box-sizing:border-box}
+#appMed #medPanel .q338 .qOpen:focus-visible,#appMed #medPanel .q338 .qPrint:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+#appMed #medPanel .q338 .qDetails{display:flex;flex-wrap:wrap;min-width:0;gap:2px 9px;align-items:baseline}
+#appMed #medPanel .q338 .qDetails span{white-space:pre-line}
+#appMed #medPanel .q338 small{font-size:11.5px!important;line-height:1.2;color:inherit!important}
+#appMed #medPanel .q338 .qTime{display:grid;justify-items:end;text-align:right;gap:2px;flex:none;max-width:42%}
+#appMed #medPanel .q338 .qTag{position:relative;border-radius:5px;background:var(--pill,#46556a)!important;color:white!important;font-size:11.5px!important;padding:3px 7px;font-weight:750;line-height:1.18}
+#appMed #medPanel .q338 .qTag.due::before{content:'Ahora · '}
+#appMed #medPanel .q338.red .qTag::after,#appMed #medPanel .q338 .qTag.due::after{content:'';position:absolute;inset:-2px;border:2px solid var(--accent);border-radius:7px;box-shadow:0 0 6px var(--accent);animation:qPulse338 1.6s ease-in-out infinite;pointer-events:none}
+@keyframes qPulse338{0%,100%{opacity:1}50%{opacity:0}}
+#appMed #medPanel .q338 .qPrint{margin:0;padding:0;display:grid;place-items:center;background:transparent!important;color:inherit!important;min-height:36px;width:36px;min-width:36px;cursor:pointer;border:0}
+#appMed #medPanel .q338:active{background:color-mix(in srgb,var(--accent) 25%,transparent)}
+#medPanel .imgPendingList:has(.q338){display:block;gap:0}
+@media(max-width:640px){#appMed #medPanel .q338 .qOpen{padding:5px 6px!important;min-height:44px}#appMed #medPanel .q338 .qDetails{display:grid;gap:2px}#appMed #medPanel .q338 .qPrint{min-height:44px}#appMed #medPanel .q338 .qTime{max-width:36%}}
+@media(prefers-reduced-motion:reduce),print{#appMed #medPanel .q338 .qTag::after{animation:none!important}}
+button:active,[role="button"]:active,.censoItem:active{filter:brightness(.86)}
+#appMed #medPanel .qFilters{display:flex;align-items:center;gap:5px;margin-bottom:6px;flex-wrap:wrap}
+#appMed #medPanel .qFilters select{min-width:84px!important;max-width:270px;flex:1;width:auto!important}
+#appMed #medPanel .qFilters button{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto!important;min-width:0!important;padding:4px 7px!important;font-size:12px!important;min-height:38px}
+#appMed #medPanel .qFilters button::before{content:"";background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM16 11h2'/%3E%3C/svg%3E") center / contain no-repeat;width:16px;height:16px}
+#appMed #medPanel .qCatalog summary{padding:8px 0;cursor:pointer;font-weight:650;font-size:13px}
+#appMed #medPanel .imgWorkspaceGrid:has(.qCatalog){align-items:start}
+@media(max-width:760px){#appMed #medPanel .imgWorkspaceGrid:has(.qCatalog)>.imgViewerCard{order:-1;grid-row:1}#appMed #medPanel .imgWorkspaceGrid:has(.qCatalog){display:flex;flex-direction:column;align-items:stretch;gap:5px}}

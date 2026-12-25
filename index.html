@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v337 · Historia Clínica Digital</title>
+<title>Hospitalito v338 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -8233,11 +8233,16 @@ function hcDoctorAfterActivityLogged(entry){
     if(typeof hcDoctorRefreshAlertsUI === "function") hcDoctorRefreshAlertsUI();
   }catch(_){}
 }
-function hcDoctorPatientIdFromCensoItem(item){
+function hc338BedMap(){
+  const m=new Map();
+  for(const a of getRegistry())if(a&&a.active!==false&&!m.has(String(a.bedId||"")))m.set(String(a.bedId||""),a);
+  return m
+}
+function hcDoctorPatientIdFromCensoItem(item,byBed){
   if(!item) return "";
   try{
     if(item.dataset?.bedId){
-      const admission = (typeof getRegistry === "function" ? getRegistry() : [])
+      const admission = byBed ? byBed.get(String(item.dataset.bedId)) : (typeof getRegistry === "function" ? getRegistry() : [])
         .find(a => a && a.active !== false && String(a.bedId || "") === String(item.dataset.bedId));
       if(admission?.patientId) return String(admission.patientId);
     }
@@ -8255,6 +8260,7 @@ function hcDoctorPatientIdFromCensoItem(item){
   return "";
 }
 function hcDoctorDecorateCensoAlerts(){
+  if(window.hc338Rendering)return;
   const me = (typeof getCurrentUser === "function") ? getCurrentUser() : null;
   const items = document.querySelectorAll("#medCenso .censoItem");
   items.forEach(item=>{
@@ -8269,11 +8275,12 @@ function hcDoctorDecorateCensoAlerts(){
     }
   });
   if(me?.role !== "medico") return;
+  const byBed=hc338BedMap(),ctx=window.hc338ReadAlerts?.();
   items.forEach(item=>{
     if(item.classList.contains("empty")) return;
-    const patientId = hcDoctorPatientIdFromCensoItem(item);
+    const patientId = hcDoctorPatientIdFromCensoItem(item,byBed);
     if(!patientId) return;
-    const unread = hcDoctorGetUnreadModules(patientId);
+    const unread = hcDoctorGetUnreadModules(patientId,ctx);
     if(!unread.length) return;
     const nameEl = item.querySelector(".consultorioPacienteNombre") || item.lastElementChild;
     item.classList.add("doctorPatientUnreadItem");
@@ -8444,26 +8451,36 @@ function hc263PackJSON(value){
   if(hc264EncodedCache?.json===json)return hc264EncodedCache.packed;
   const input = new TextEncoder().encode(json);
   if(!input.length) return "HC263LZW:";
-  let dict=new Map(),next=256,w=String.fromCharCode(input[0]),codes=[];
-  const emit=x=>codes.push(x.length===1?x.charCodeAt(0):dict.get(x));
+  let next=256,w=input[0],codes=[];
+  const keys=new Uint32Array(65536),values=new Uint16Array(65536);
   for(let i=1;i<input.length;i++){
-    const c=String.fromCharCode(input[i]),wc=w+c;
-    if(dict.has(wc)){w=wc;continue;}
-    emit(w);
-    if(next<32767)dict.set(wc,next++);
-    else {codes.push(32767);dict=new Map();next=256;}
+    const c=input[i],pair=(w<<8)+c+1;
+    let slot=Math.imul(pair,2654435761)>>>16;
+    while(keys[slot] && keys[slot]!==pair)slot=(slot+1)&65535;
+    if(keys[slot]){w=values[slot];continue}
+    codes.push(w);
+    if(next<32767){keys[slot]=pair;values[slot]=next++}
+    else {codes.push(32767);keys.fill(0);next=256}
     w=c;
   }
-  emit(w);
+  codes.push(w);
   let packed="HC263LZW:";
   for(let i=0;i<codes.length;i+=8192)packed+=String.fromCharCode(...codes.slice(i,i+8192));
   hc264EncodedCache={json,packed};
   hc264DecodedCache={raw:packed,data:JSON.parse(json)};
   return packed;
 }
+// Decoder produces only JSON data. Clone containers, share immutable primitive values.
+function hc338CloneJSON(value){
+  if(!value||typeof value!=="object")return value;
+  if(Array.isArray(value))return value.map(hc338CloneJSON);
+  const out={...value};
+  for(const key of Object.keys(out))if(out[key]&&typeof out[key]==="object")out[key]=hc338CloneJSON(out[key]);
+  return out;
+}
 function hc263UnpackJSON(raw){
   if(!String(raw).startsWith("HC263LZW:")) return JSON.parse(raw);
-  if(hc264DecodedCache?.raw===raw)return hc264Clone(hc264DecodedCache.data);
+  if(hc264DecodedCache?.raw===raw)return hc338CloneJSON(hc264DecodedCache.data);
   const encoded=raw.slice(9);let dict=[],next=256,previous="",parts=[];
   for(let i=0;i<encoded.length;i++){
     const code=encoded.charCodeAt(i);
@@ -8479,7 +8496,7 @@ function hc263UnpackJSON(raw){
   for(let i=0;i<bytes.length;i++)bytes[i]=bytesString.charCodeAt(i);
   const data=JSON.parse(new TextDecoder().decode(bytes));
   hc264DecodedCache={raw,data};
-  return hc264Clone(data);
+  return hc338CloneJSON(data);
 }
 
 function loadJSON(key, fallback){
@@ -12783,9 +12800,11 @@ function renderMedCenso(){
   }
 
   if(showBeds){
+    const people338=new Map();
+    for(const x of getPatients())if(!people338.has(x.id))people338.set(x.id,x);
     const rows = beds.filter(b => filt === "TODO" || svc(b) === filt).map(b => {
       const admission = occByBed.get(b.id);
-      return { bed: b, patient: admission ? findPatient(admission.patientId) : null };
+      return { bed: b, patient: admission ? people338.get(admission.patientId) : null };
     });
     rows.sort((a, b) => Number(!a.patient) - Number(!b.patient)
       || svc(a.bed).localeCompare(svc(b.bed)) || bedNum(a.bed) - bedNum(b.bed));
@@ -16745,7 +16764,7 @@ function getMicroData(pid){
 function microPriorityText(req){
   if(!req) return "—";
   if(req.priority === "urgente") return "Urgente";
-  if(req.priority === "programado") return "Programado";
+  if(req.priority === "programado") return "Programado"+(req.scheduledAt?" · "+dmyhmFromISODateTime(req.scheduledAt):"");
   return "—";
 }
 
@@ -17039,9 +17058,9 @@ const microorganism = [
 function labPriorityText(req){
   if(!req) return "—";
   if(req.priority === "urgente") return "Urgente";
-  if(req.priority === "manana") return "Programado • Turno mañana";
-  if(req.priority === "tarde") return "Programado • Turno tarde";
-  if(req.priority === "noche") return "Programado • Turno noche";
+  if(req.priority === "manana") return "Programado • Turno mañana" + (req.scheduledAt?" · "+dmyhmFromISODateTime(req.scheduledAt):"");
+  if(req.priority === "tarde") return "Programado • Turno tarde" + (req.scheduledAt?" · "+dmyhmFromISODateTime(req.scheduledAt):"");
+  if(req.priority === "noche") return "Programado • Turno noche" + (req.scheduledAt?" · "+dmyhmFromISODateTime(req.scheduledAt):"");
   if(req.priority === "fechaHora") return `Programado • ${dmyhmFromISODateTime(req.scheduledAt || "")}`;
   return "—";
 }
@@ -17490,6 +17509,12 @@ function buildLabResultHTML(res, patientId=""){
   </div>`;
 }
 
+function hc338Locations(){
+  const beds=new Map(),byPatient=new Map();
+  for(const b of getBeds())if(!beds.has(b.id))beds.set(b.id,b);
+  for(const a of getRegistry())if(a.active!==false&&!byPatient.has(a.patientId))byPatient.set(a.patientId,beds.get(a.bedId));
+  return pid=>{const bed=byPatient.get(pid);return {area:bed?.area||"—",cama:bed?.label||"—"}}
+}
 function getPatientBedInfo(pid){
   const adm = getAdmissionByPatientId(pid);
   const bed = adm ? getBeds().find(b=>b.id===adm.bedId) : null;
@@ -17500,7 +17525,70 @@ function getPatientBedInfo(pid){
     cama: bed?.label || "—"
   };
 }
+// Only rendered requests. No background reads and no changes to the underlying orders.
+function hc338When(r){
+  if(['urgente','urgent'].includes(r.priority))return {tone:'red',label:'Urgente'};
+  const shift=({manana:'Mañana',tarde:'Tarde',noche:'Noche',morning:'Mañana',afternoon:'Tarde',night:'Noche'})[r.timing||r.priority]||'';
+  const exact=String(r.scheduledAt||'');
+  const time=/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/.test(exact)?Date.parse(exact):NaN;
+  if(!shift&&!['fechaHora','programado','scheduled'].includes(r.priority)&&!Number.isFinite(time))return {tone:'old',label:'Sin prioridad'};
+  const label=shift?'Turno '+shift.toLowerCase():'Programado';
+  const date=r.scheduledDate?dmyFromDateISO(r.scheduledDate)+' · ':'';
+  return {tone:'green',label,time,when:Number.isFinite(time)?dmyhmFromISODateTime(exact):date+'Sin hora'};
+}
+function hc338Row(service,r,pid,patient='',location=null,inProcess=false){
+  const {tone,label,time,when}=hc338When(r),image=service==='img',micro=service==='micro';
+  const attr=hcEscAttr,e=escHTML;
+  const text=micro?buildMicroRequestItemsHTML(r):[(image?r.studies:r.items||[])?.join(', '),image?r.note:r.freeText].filter(Boolean).join(' · ');
+  const place=location?[location.area,location.cama].filter(Boolean).join(' · '):'';
+  const name=[patient,place].filter(Boolean).join(' · ');
+  const meta=[dmyhmFromISODateTime(r.createdAt||''),r.createdByName].filter(Boolean).join(' · ');
+  const info=image?'data-img-request-id="'+attr(r.id)+'" data-img-patient-id="'+attr(pid)+'"':'data-queue-open="'+service+'"';
+  const print=micro?'<button class="qPrint" type="button" aria-label="Imprimir solicitud" title="Imprimir solicitud" data-queue-print><svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.8" fill="none"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM16 11h2"/></svg></button>':'';
+  return `<div class="q338 ${tone}" data-patient="${attr(pid)}" data-order="${attr(r.id)}">
+    <div class="qOpen ${image?'moduleListItem':''}" ${info} role="button" tabindex="0" title="${image?'Responder solicitud':'Abrir solicitud'}">
+      <div class="qDetails">${name?'<strong>'+e(name)+'</strong>':''}<span>${e(text||'—')}</span><small>${inProcess?'<b>En proceso · </b>':''}${e(meta)}</small></div>
+      <div class="qTime"><span class="qTag" ${Number.isFinite(time)?'data-at="'+time+'"':''}>${e(label)}</span>${when?'<small>'+e(when)+'</small>':''}</div>
+    </div>${print}</div>`;
+}
+(()=>{
+  let timer;
+  function sync(){
+    clearTimeout(timer);
+    if(document.hidden)return;
+    const now=Date.now();
+    let next=Infinity;
+    for(const el of document.querySelectorAll('#medPanel .qTag[data-at]')){
+      const at=Number(el.dataset.at);
+      el.classList.toggle('due',now>=at);
+      if(now<at)next=Math.min(next,at);
+    }
+    if(Number.isFinite(next))timer=setTimeout(sync,Math.min(60000,Math.max(1,next-Date.now())));
+  }
+  let queued=false;
+  window.hc338Schedule=()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;sync()})}};
+  document.addEventListener('visibilitychange',sync);
+  window.addEventListener('pageshow',sync);
+  window.addEventListener('focus',sync);
+  document.addEventListener('keydown',ev=>{
+    const open=ev.target.closest?.('.q338 .qOpen:not([data-img-patient-id]),#medImg .q338 .qOpen');
+    if(!open||!['Enter',' '].includes(ev.key)||ev.repeat)return;
+    if(open.hasAttribute('data-img-patient-id')&&!selectedPatientId)return; // existing image queue keyboard handler
+    ev.preventDefault();open.click();
+  });
+  document.addEventListener('click',ev=>{
+    const item=ev.target.closest?.('#medPanel .q338');
+    if(!item)return;
+    const {patient,order}=item.dataset;
+    if(ev.target.closest('[data-queue-print]'))return printMicroRequest(patient,order);
+    const type=ev.target.closest('[data-queue-open]')?.dataset.queueOpen;
+    if(type==='lab')openLabRequest(patient,order);
+    if(type==='micro')openMicroRequest(patient,order);
+  });
+})();
+
 function renderLAB(){
+  window.hc338Schedule?.();
   const root = $("#medLab");
   if(!root) return;
 
@@ -17522,7 +17610,7 @@ function renderLAB(){
     const { cl, cur } = getLabData(pid);
 
     const pendingRequests = (cur.labRequests || [])
-      .filter(r => !r.completed)
+      .filter(r => !r.completed&&!r.deletedAt)
       .sort((a,b)=> String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
 
     const completedResults = (cur.labResults || [])
@@ -17559,25 +17647,13 @@ function renderLAB(){
   </div>
 `;
 
+    $("#btnLabGeneralBio")?.addEventListener("click", ()=>{selectedPatientId=null;renderMed()});
     const pendingBoxBioPatient = $("#labPendingListBioPatient");
     if(pendingBoxBioPatient){
       if(!pendingRequests.length){
         pendingBoxBioPatient.innerHTML = `<div class="muted" style="font-size:12px;">Sin solicitudes pendientes.</div>`;
       }else{
-        pendingBoxBioPatient.innerHTML = pendingRequests.map(r=>`
-  <div class="labHistoryItem labBioRequestCard" style="cursor:pointer;" onclick="openLabRequest('${pid}','${r.id}')">
-    <div class="labMeta">
-      ${escHTML(dmyhmFromISODateTime(r.createdAt || ""))} •
-      ${escHTML(r.createdByName || "—")}
-      ${
-        r.priority === "urgente"
-          ? `<span class="labBadge urg">Urgente</span>`
-          : `<span class="labBadge prog">${escHTML(labPriorityText(r).replace("Programado • ",""))}</span>`
-      }
-    </div>
-    <pre class="labPretty">${escHTML(buildLabRequestItemsHTML(r))}</pre>
-  </div>
-`).join("");
+        pendingBoxBioPatient.innerHTML = pendingRequests.map(r=>hc338Row('lab',r,pid)).join("");
       }
     }
 
@@ -17590,11 +17666,7 @@ function renderLAB(){
           const canEdit = r.reportedBy === me.username;
          
 
-          $("#btnLabGeneralBio")?.addEventListener("click", ()=>{
-  selectedPatientId = null;
-  renderPatientHeader();
-  renderLAB();
-});
+
           return `
             <div class="labHistoryItem labResultCard">
               <div class="labMeta labReportHeader">
@@ -17647,14 +17719,15 @@ function renderLAB(){
   let pending = [];
   let results = [];
 
+    const location338=hc338Locations();
   patients.forEach(p=>{
     const cur = cl[p.id];
     if(!cur) return;
 
-    const info = getPatientBedInfo(p.id);
+    const info = location338(p.id);
 
     (cur.labRequests || []).forEach(r=>{
-      if(!r.completed){
+      if(!r.completed&&!r.deletedAt){
         pending.push({
           patient: p,
           request: r,
@@ -17678,35 +17751,18 @@ function renderLAB(){
   results.sort((a,b)=> String(b.result.reportedAt || "").localeCompare(String(a.result.reportedAt || "")));
 
   root.innerHTML = `
-   <div class="panelTitle">Laboratorio</div>
-<div class="muted" style="font-size:12px; margin-bottom:8px;">
-  Vista general. Seleccioná un paciente en el censo para ver detalle individual.
-</div>
-
-<div class="row" style="margin-bottom:10px;">
-  <div class="field">
-    <label>Imprimir solicitudes por servicio</label>
-    <select id="labPrintAreaFilter">
+   <div class="qFilters"><select aria-label="Servicio a imprimir" id="labPrintAreaFilter">
       <option value="Todo">Todo</option>
       ${Array.from(new Set(getBeds().map(b => String(b.area || "").trim()).filter(Boolean))).sort().map(a=>`<option value="${escHTML(a)}">${escHTML(a)}</option>`).join("")}
     </select>
-  </div>
-  <div class="field" style="justify-content:end;">
-    <label>&nbsp;</label>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn small" id="btnPrintLabReqGeneral" type="button">Imprimir todas</button>
-      <button class="btn small" id="btnPrintLabReqByArea" type="button">Imprimir por servicio</button>
-    </div>
-  </div>
-</div>
-
-      <div class="labTopTabs">
+ <button type="button" class="btn small" id="btnPrintLabReqByArea" data-hc320-icon="print" aria-label="Imprimir por servicio" title="Imprimir por servicio"><span>Por servicio</span></button>
+ <button type="button" class="btn small" id="btnPrintLabReqGeneral" data-hc320-icon="print" aria-label="Imprimir todas" title="Imprimir todas"><span>Todas</span></button></div>
+ <div class="labTopTabs">
         <button class="labTopTab active" id="btnLabTabReq" type="button">Solicitudes</button>
         <button class="labTopTab" id="btnLabTabRes" type="button">Resultados enviados</button>
       </div>
 
       <div id="labPendingWrap" class="labPane show">
-        <div class="labSectionTitle">Solicitudes</div>
         <div id="labGlobalList"></div>
       </div>
 
@@ -17731,36 +17787,7 @@ if(list){
   if(!pending.length){
     list.innerHTML = `<div class="muted" style="font-size:12px;">Sin solicitudes pendientes.</div>`;
   }else{
-    list.innerHTML = pending.map(x=>{
-      const p = x.patient;
-      const r = x.request;
-      const pacienteNombre = buildPatientDisplayName(p);
-      const resumen = (Array.isArray(r.items) && r.items.length ? r.items.join(", ") : "Texto libre");
-
-      return `
-        <div class="labHistoryItem labBioRequestCard" style="cursor:pointer;" onclick="openLabRequest('${p.id}','${r.id}')">
-          <div class="labMeta">
-            <b>${escHTML(pacienteNombre || "—")}</b> •
-            ${escHTML(x.area || "—")} •
-            ${escHTML(x.cama || "—")} •
-            ${escHTML(dmyhmFromISODateTime(r.createdAt || ""))}
-            ${
-              r.priority === "urgente"
-                ? `<span class="labBadge urg">Urgente</span>`
-                : `<span class="labBadge prog">${escHTML(labPriorityText(r).replace("Programado • ",""))}</span>`
-            }
-          </div>
-
-          <div style="font-size:12px; margin-bottom:6px;">
-            ${escHTML(resumen)}
-          </div>
-
-          <div class="labMeta">
-            Solicitado por: ${escHTML(r.createdByName || "—")}
-          </div>
-        </div>
-      `;
-    }).join("");
+    list.innerHTML = pending.map(x=>hc338Row('lab',x.request,x.patient.id,buildPatientDisplayName(x.patient),x)).join("");
   }
 }
 function renderLabGeneralResultsList(){
@@ -17815,7 +17842,7 @@ function renderLabGeneralResultsList(){
   }).join("");
 }
 
-renderLabGeneralResultsList();
+let resultsReady338=false;
 labGeneralSearch?.addEventListener("input", renderLabGeneralResultsList);
 
   
@@ -17834,12 +17861,14 @@ $("#btnPrintLabReqByArea")?.addEventListener("click", ()=>{
 });
   function setLabBioTab(tab){
     const isReq = tab === "req";
+    if(!isReq&&!resultsReady338){renderLabGeneralResultsList();resultsReady338=true}
     btnLabTabReq?.classList.toggle("active", isReq);
     btnLabTabRes?.classList.toggle("active", !isReq);
     labPendingWrap?.classList.toggle("show", isReq);
     labResultsWrap?.classList.toggle("show", !isReq);
   }
 
+  if(window.__hcV203LabBioTab==='res')setLabBioTab("res");
   btnLabTabReq?.addEventListener("click", ()=> setLabBioTab("req"));
   btnLabTabRes?.addEventListener("click", ()=> setLabBioTab("res"));
 
@@ -17989,7 +18018,7 @@ if(resBox){
 
     if(sel && wrap){
       const syncReqMode = ()=>{
-        wrap.style.display = sel.value === "fechaHora" ? "" : "none";
+        wrap.style.display = sel.value !== "urgente" ? "" : "none";
       };
       sel.addEventListener("change", syncReqMode);
       syncReqMode();
@@ -18002,14 +18031,14 @@ if(resBox){
 
       const freeText = ($("#labReqFree")?.value || "").trim();
       const priority = ($("#labReqPriority")?.value || "urgente").trim();
-      const scheduledAt = priority === "fechaHora" ? ($("#labReqDateTime")?.value || "").trim() : "";
+      const scheduledAt = priority !== "urgente" ? ($("#labReqDateTime")?.value || "").trim() : "";
 
       if(!items.length && !freeText){
         alert("Seleccioná al menos un estudio o escribí texto libre.");
         return;
       }
 
-      if(priority === "fechaHora" && !scheduledAt){
+      if(priority !== "urgente" && !scheduledAt){
         alert("Elegí fecha y hora.");
         return;
       }
@@ -18161,6 +18190,7 @@ document.addEventListener("click", function(e){
 });
 
 function renderMIC(){
+  window.hc338Schedule?.();
   const root = $("#medMicro");
   if(!root) return;
 
@@ -18177,14 +18207,15 @@ function renderMIC(){
     let pending = [];
     let results = [];
 
+    const location338=hc338Locations();
     patients.forEach(p=>{
       const cur = cl[p.id];
       if(!cur) return;
-      const info = getPatientBedInfo(p.id);
+      const info = location338(p.id);
 
       (cur.microRequests || []).forEach(r=>{
   const proc = getMicroRequestProcessInfo(cur, r.id);
-  if(proc.definitive) return; // si ya es definitivo, desaparece de solicitudes
+  if(proc.definitive||r.deletedAt||r.completed) return; // si ya es definitivo, desaparece de solicitudes
 
   pending.push({
     patient: p,
@@ -18210,35 +18241,18 @@ function renderMIC(){
 
     root.innerHTML = `
       <div class="card">
-        <div class="panelTitle">Microbiología</div>
-<div class="muted" style="font-size:12px; margin-bottom:8px;">
-  Vista general. Seleccioná un paciente en el censo para ver detalle individual.
-</div>
-
-<div class="row" style="margin-bottom:10px;">
-  <div class="field">
-    <label>Imprimir solicitudes por servicio</label>
-    <select id="microPrintAreaFilter">
+        <div class="qFilters"><select aria-label="Servicio a imprimir" id="microPrintAreaFilter">
       <option value="Todo">Todo</option>
       ${Array.from(new Set(getBeds().map(b => String(b.area || "").trim()).filter(Boolean))).sort().map(a=>`<option value="${escHTML(a)}">${escHTML(a)}</option>`).join("")}
     </select>
-  </div>
-  <div class="field" style="justify-content:end;">
-    <label>&nbsp;</label>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn small" id="btnPrintMicroReqGeneral" type="button">Imprimir todas</button>
-      <button class="btn small" id="btnPrintMicroReqByArea" type="button">Imprimir por servicio</button>
-    </div>
-  </div>
-</div>
-
-        <div class="labTopTabs">
+ <button type="button" class="btn small" id="btnPrintMicroReqByArea" data-hc320-icon="print" aria-label="Imprimir por servicio" title="Imprimir por servicio"><span>Por servicio</span></button>
+ <button type="button" class="btn small" id="btnPrintMicroReqGeneral" data-hc320-icon="print" aria-label="Imprimir todas" title="Imprimir todas"><span>Todas</span></button></div>
+ <div class="labTopTabs">
           <button class="labTopTab active" id="btnMicroTabReq" type="button">Solicitudes</button>
           <button class="labTopTab" id="btnMicroTabRes" type="button">Resultados enviados</button>
         </div>
 
         <div id="microReqWrap" class="labPane show">
-          <div class="labSectionTitle">Solicitudes</div>
           <div id="microGlobalReqList"></div>
         </div>
 
@@ -18258,32 +18272,7 @@ function renderMIC(){
 
     const reqList = $("#microGlobalReqList");
     if(reqList){
-      reqList.innerHTML = pending.length ? pending.map(x=>`
-        <div class="labHistoryItem" style="cursor:pointer;" onclick="openMicroRequest('${x.patient.id}','${x.request.id}')">
-          <div class="labMeta">
-            <b>${escHTML(buildPatientDisplayName(x.patient) || "—")}</b> •
-            ${escHTML(x.area || "—")} •
-            ${escHTML(x.cama || "—")} •
-            ${escHTML(dmyhmFromISODateTime(x.request.createdAt || ""))}
-            ${
-  x.request.priority === "urgente"
-    ? `<span class="labBadge urg">Urgente</span>`
-    : `<span class="labBadge prog">Programado</span>`
-}
-${
-  x.inProcess
-    ? `<span class="labBadge" style="background:rgba(50,180,100,.18); color:#68d391;">En proceso</span>`
-    : ``
-}
-          </div>
-
-          <pre class="labPretty">${escHTML(buildMicroRequestItemsHTML(x.request))}</pre>
-
-          <div style="margin-top:8px;">
-            <button class="btn small" type="button" onclick="event.stopPropagation(); printMicroRequest('${x.patient.id}','${x.request.id}')">Imprimir solicitud</button>
-          </div>
-        </div>
-      `).join("") : `<div class="muted" style="font-size:12px;">Sin solicitudes.</div>`;
+      reqList.innerHTML = pending.length ? pending.map(x=>hc338Row('micro',x.request,x.patient.id,buildPatientDisplayName(x.patient),x,x.inProcess)).join("") : `<div class="muted" style="font-size:12px;">Sin solicitudes.</div>`;
     }
 
    const resList = $("#microGlobalResList");
@@ -18318,7 +18307,7 @@ function renderMicroGeneralResultsList(){
   `).join("");
 }
 
-renderMicroGeneralResultsList();
+let resultsReady338=false;
 microGeneralSearch?.addEventListener("input", renderMicroGeneralResultsList);
 
     $("#btnMicroTabReq")?.addEventListener("click", ()=>{
@@ -18329,6 +18318,7 @@ microGeneralSearch?.addEventListener("input", renderMicroGeneralResultsList);
     });
 
     $("#btnMicroTabRes")?.addEventListener("click", ()=>{
+      if(!resultsReady338){renderMicroGeneralResultsList();resultsReady338=true}
       $("#btnMicroTabRes")?.classList.add("active");
       $("#btnMicroTabReq")?.classList.remove("active");
       $("#microResWrap")?.classList.add("show");
@@ -18361,7 +18351,7 @@ $("#btnPrintMicroReqByArea")?.addEventListener("click", ()=>{
   const requests = (cur.microRequests || [])
   .filter(r => {
     const proc = getMicroRequestProcessInfo(cur, r.id);
-    return !proc.definitive; // las definitivas ya no aparecen en solicitudes
+    return !proc.definitive&&!r.deletedAt&&!r.completed; // las definitivas ya no aparecen en solicitudes
   })
   .slice()
   .sort((a,b)=> String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
@@ -18406,29 +18396,7 @@ $("#btnPrintMicroReqByArea")?.addEventListener("click", ()=>{
 
     const reqList = $("#microPatientReqList");
     if(reqList){
-      reqList.innerHTML = requests.length ? requests.map(r=>{const proc=getMicroRequestProcessInfo(cur,r.id);return `
-        <div class="labHistoryItem" style="cursor:pointer;" onclick="openMicroRequest('${pid}','${r.id}')">
-          <div class="labMeta">
-            ${escHTML(dmyhmFromISODateTime(r.createdAt || ""))} • ${escHTML(r.createdByName || "—")}
-            ${
-  r.priority === "urgente"
-    ? `<span class="labBadge urg">Urgente</span>`
-    : `<span class="labBadge prog">Programado</span>`
-}
-${
-  proc.inProcess
-    ? `<span class="labBadge" style="background:rgba(50,180,100,.18); color:#68d391;">En proceso</span>`
-    : ``
-}
-          </div>
-
-          <pre class="labPretty">${escHTML(buildMicroRequestItemsHTML(r))}</pre>
-
-          <div style="margin-top:8px;">
-            <button class="btn small" type="button" onclick="event.stopPropagation(); printMicroRequest('${pid}','${r.id}')">Imprimir solicitud</button>
-          </div>
-        </div>
-      `;}).join("") : `<div class="muted" style="font-size:12px;">Sin solicitudes cargadas.</div>`;
+      reqList.innerHTML = requests.length ? requests.map(r=>hc338Row('micro',r,pid,'',null,getMicroRequestProcessInfo(cur,r.id).inProcess)).join("") : `<div class="muted" style="font-size:12px;">Sin solicitudes cargadas.</div>`;
     }
 
     const resList = $("#microPatientResList");
@@ -18479,10 +18447,10 @@ ${
         <div class="row" style="margin-top:10px;">
           <div class="field">
             <label>Prioridad</label>
-            <select id="microPriority">
+            <select id="microPriority" aria-controls="microWhen">
               <option value="programado">Programado</option>
               <option value="urgente">Urgente</option>
-            </select>
+            </select><div class="field" id="microWhen"><label for="microAt">Fecha y hora programada</label><input id="microAt" type="datetime-local"></div>
           </div>
         </div>
 
@@ -18574,6 +18542,7 @@ if(pendingBox){
     `).join("") : `<div class="muted" style="font-size:12px;">Sin resultados microbiológicos.</div>`;
   }
 
+  $("#microPriority")?.addEventListener("change",()=>{$("#microWhen").style.display=$("#microPriority").value==="urgente"?"none":""});
   $("#btnSaveMicroReq")?.addEventListener("click", ()=>{
   const items = Array.from(document.querySelectorAll("[data-micro-req]:checked")).map(chk=>{
     const name = chk.getAttribute("data-micro-req") || "";
@@ -18584,6 +18553,8 @@ if(pendingBox){
 
   const freeText = ($("#microFreeText")?.value || "").trim();
   const priority = ($("#microPriority")?.value || "programado").trim();
+  const scheduledAt=priority==="programado"?$("#microAt").value:"";
+  if(priority==="programado"&&!scheduledAt)return alert("Indicá fecha y hora para la muestra.");
 
   if(!items.length){
     alert("Seleccioná al menos una muestra.");
@@ -18595,7 +18566,7 @@ if(pendingBox){
   // una solicitud por cada muestra, llevando el texto libre dentro de cada una
   items.forEach(item=>{
     cur.microRequests.push({
-      id: uid("microreq"),
+      id: uid("microreq"),scheduledAt,
       items: [item],
       freeText: freeText,
       priority,
@@ -18983,6 +18954,7 @@ function hcCopyPatientDni(dni){
   return copied;
 }
 function renderIMG(){
+  window.hc338Schedule?.();
   const root = $("#medImg"); if(!root) return;
   const me = getCurrentUser();
   const isMedico = me?.role === "medico";
@@ -18994,14 +18966,15 @@ function renderIMG(){
     if(isImagenologo){
       const cl = getClinical();
       const rows = [];
+    const location338=hc338Locations();
       getPatients().forEach(p => {
         const cur = cl[p.id] || {};
-        (cur.imageRequests || []).filter(r => !r.completed && !r.deletedAt).forEach(r => rows.push({p, r, info:getPatientBedInfo(p.id)}));
+        (cur.imageRequests || []).filter(r => !r.completed && !r.deletedAt).forEach(r => rows.push({p, r, info:location338(p.id)}));
       });
       rows.sort((a,b)=> String(b.r.createdAt||"").localeCompare(String(a.r.createdAt||"")));
       root.innerHTML = `<div class="imgWorkspaceGrid">
-        <div class="card moduleTinyCard imgRequestCard"><div class="panelTitle">Bandeja general de Imagenología</div><div class="moduleMeta">${rows.length} solicitud${rows.length===1?"":"es"} pendiente${rows.length===1?"":"s"}. Para ver la historia, seleccione al paciente en el censo.</div><div class="panelTitle" style="margin-top:12px;">Catálogo de estudios</div><div class="field"><label>Agregar estudio</label><input id="imgNewStudy" placeholder="Ej: Angio-TAC de tórax" /></div><div style="margin-top:6px;"><button class="btn primary" id="btnAddImgStudy" type="button">Agregar al catálogo</button></div><div class="moduleMeta" style="margin-top:7px;">${escHTML(catalog.join(", "))}</div></div>
-        <div class="card moduleTinyCard imgViewerCard"><div class="labSectionTitle">Solicitudes pendientes</div><div class="imgPendingList">${rows.length ? rows.map(x=>`<div class="moduleListItem imgRequestCard ${hcImageTimingClass(x.r)}" data-img-request-id="${hcEscAttr(x.r.id)}" data-img-patient-id="${hcEscAttr(x.p.id)}" role="button" tabindex="0"><b>${escHTML(buildPatientDisplayName(x.p))}</b> • ${escHTML(x.info.area||"—")} ${escHTML(x.info.cama||"—")}<br><span class="imgPriorityBadge ${hcImageTimingClass(x.r)}">${escHTML(hcImageTimingLabel(x.r))}</span><br>${escHTML((x.r.studies||[]).join(", "))}<div class="moduleMeta">${escHTML(dmyhmFromISODateTime(x.r.createdAt||""))} • Solicitó: ${escHTML(x.r.createdByName||"—")}</div><b>Responder solicitud →</b></div>`).join("") : `<div class="muted" style="font-size:12px;">Sin solicitudes pendientes.</div>`}</div></div>
+        <div class="card moduleTinyCard imgRequestCard"><div class="panelTitle">Bandeja general de Imagenología</div><div class="moduleMeta">${rows.length} solicitud${rows.length===1?"":"es"} pendiente${rows.length===1?"":"s"}. Para ver la historia, seleccione al paciente en el censo.</div><details class="qCatalog"><summary>Catálogo de estudios</summary><div class="field"><label>Agregar estudio</label><input id="imgNewStudy" placeholder="Ej: Angio-TAC de tórax" /></div><div style="margin-top:6px;"><button class="btn primary" id="btnAddImgStudy" type="button">Agregar al catálogo</button></div><div class="moduleMeta" style="margin-top:7px;">${escHTML(catalog.join(", "))}</div></details></div>
+        <div class="card moduleTinyCard imgViewerCard"><div class="labSectionTitle">Solicitudes pendientes</div><div class="imgPendingList">${rows.length ? rows.map(x=>hc338Row('img',x.r,x.p.id,buildPatientDisplayName(x.p),x.info)).join("") : `<div class="muted" style="font-size:12px;">Sin solicitudes pendientes.</div>`}</div></div>
       </div>`;
       $("#btnAddImgStudy")?.addEventListener("click", ()=>{ const v = ($("#imgNewStudy")?.value || "").trim(); if(!v) return alert("Escribí el nombre del estudio."); hcSetStudyCatalog([...catalog, v]); hcBackendMarkLocalSavedSoon(); hcBackendScheduleUrgentPush(); renderIMG(); });
       root.querySelectorAll("[data-img-request-id]").forEach(card=>{
@@ -19033,7 +19006,7 @@ function renderIMG(){
     <div class="card moduleTinyCard imgRequestCard">
       <div class="labSectionTitle">Solicitar estudio</div>
       ${isMedico ? `<div class="field"><label>Estudios disponibles</label><div class="imgStudyOptions">${catalog.map(x=>`<label class="imgStudyChoice"><input type="checkbox" data-img-study value="${hcEscAttr(x)}" ${draft.studies.includes(x) ? "checked" : ""}><span>${escHTML(x)}</span></label>`).join("")}</div></div><div class="field" style="margin-top:6px;"><label>Motivo / observaciones</label><textarea id="imgReqNote" placeholder="Motivo clínico, región, contraste, urgencia...">${escHTML(draft.note)}</textarea></div><div class="imgTimingControls"><div class="field"><label>Prioridad y programación</label><select id="imgReqTiming"><option value="" ${!draft.timing?"selected":""}>Elegir prioridad y horario…</option><option value="urgent" ${draft.timing==="urgent"?"selected":""}>Urgente</option><option value="morning" ${draft.timing==="morning"?"selected":""}>Turno mañana</option><option value="afternoon" ${draft.timing==="afternoon"?"selected":""}>Turno tarde</option><option value="night" ${draft.timing==="night"?"selected":""}>Turno noche</option><option value="custom" ${draft.timing==="custom"?"selected":""}>Fecha y hora específica</option></select></div><div class="field" id="imgReqDateField"><label>Fecha del turno</label><input id="imgReqScheduledDate" type="date" value="${escHTML(draft.scheduledDate)}"></div><div class="field" id="imgReqDateTimeField"><label>Fecha y hora programada</label><input id="imgReqScheduledAt" type="datetime-local" value="${escHTML(draft.scheduledAt)}"></div></div><div style="margin-top:6px;"><button class="btn primary" id="btnSaveImgReq" type="button">Guardar solicitud</button></div>` : `<div class="muted" style="font-size:11px;">Las solicitudes las realiza el médico.</div>`}
-      <div style="margin-top:9px;"><div class="labSectionTitle">Pendientes</div><div class="imgPendingList">${pending.length ? pending.map(r=>`<div class="moduleListItem imgRequestCard ${hcImageTimingClass(r)}" data-img-request-id="${hcEscAttr(r.id)}"><b>${escHTML((r.studies||[]).join(", "))}</b><br><span class="imgPriorityBadge ${hcImageTimingClass(r)}">${escHTML(hcImageTimingLabel(r))}</span><div class="moduleMeta">${escHTML(dmyhmFromISODateTime(r.createdAt||""))} • ${escHTML(r.createdByName||"—")}</div>${r.note ? `<div style="margin-top:4px;font-size:11px;white-space:pre-wrap;">${escHTML(r.note)}</div>` : ``}</div>`).join("") : `<div class="muted" style="font-size:11px;">Sin solicitudes pendientes.</div>`}</div></div>
+      <div style="margin-top:9px;"><div class="labSectionTitle">Pendientes</div><div class="imgPendingList">${pending.length ? pending.map(r=>hc338Row('img',r,pid)).join("") : `<div class="muted" style="font-size:11px;">Sin solicitudes pendientes.</div>`}</div></div>
     </div>
     <div class="card moduleTinyCard imgViewerCard">
       <div class="labSectionTitle">Imágenes e informes</div>
@@ -19051,8 +19024,8 @@ function renderIMG(){
   $("#imgReqNote")?.addEventListener("input",()=>{ draft.note=$("#imgReqNote")?.value || ""; });
   const timingUI=()=>{
     const timing=$("#imgReqTiming")?.value || "";
-    if($("#imgReqDateField")) $("#imgReqDateField").style.display=["morning","afternoon","night"].includes(timing)?"":"none";
-    if($("#imgReqDateTimeField")) $("#imgReqDateTimeField").style.display=timing==="custom"?"":"none";
+    if($("#imgReqDateField")) $("#imgReqDateField").style.display="none";
+    if($("#imgReqDateTimeField")) $("#imgReqDateTimeField").style.display=timing&&timing!=="urgent"?"":"none";
     draft.timing=timing;
   };
   $("#imgReqTiming")?.addEventListener("change",timingUI);
@@ -19094,9 +19067,9 @@ function renderIMG(){
     if(!studies.length) return alert("Elegí al menos un estudio.");
     const timing=$("#imgReqTiming")?.value||"";
     if(!timing) return alert("Elegí la prioridad y el horario del estudio.");
-    const scheduledDate=["morning","afternoon","night"].includes(timing)?($("#imgReqScheduledDate")?.value||""):"";
-    const scheduledAt=timing==="custom"?($("#imgReqScheduledAt")?.value||""):"";
-    if(timing!=="urgent" && !scheduledDate && !scheduledAt) return alert("Elegí la fecha para el estudio programado.");
+    const scheduledAt=timing==="urgent"?"":($("#imgReqScheduledAt")?.value||"");
+    const scheduledDate=scheduledAt.slice(0,10);
+    if(timing!=="urgent"&&!scheduledAt)return alert("Elegí fecha y hora para el estudio programado.");
     const req = { id:uid("imgreq"), studies, note:($("#imgReqNote")?.value||"").trim(), priority:timing==="urgent"?"urgent":"scheduled", timing, scheduledDate, scheduledAt, createdAt:isoNowLocalFull(), createdBy:me.username, createdByName:me.name, completed:false };
     cur.imageRequests.push(req); cl[pid]=cur; setClinical(cl); hcBackendMarkLocalSavedSoon(); hcBackendScheduleUrgentPush(); logAction(`solicitó imágenes para ${buildPatientDisplayName(p)}`, pid); draft.studies=[]; draft.note=""; draft.timing=""; draft.scheduledAt=""; root.dataset.imgDraftPatient=""; renderIMG();
   });
@@ -25863,8 +25836,9 @@ function patientHasPendingNurseAlert(patientId){
     const servicePlanDate = hcCurrentMedicationPlanDate();
     const servicePatients = [];
 
+    const location338=hc338Locations();
     allPatients.forEach(p => {
-      const info = getPatientBedInfo(p.id);
+      const info = location338(p.id);
       const area = String(info?.area || "—").trim();
       const cama = String(info?.cama || "—").trim();
       if(!area || area === "—") return; // sólo internados/ubicados actualmente
@@ -26026,7 +26000,9 @@ function patientHasPendingNurseAlert(patientId){
     prescriptionStateChanged=true;
     automaticExpiryChanged=true;
   });
-  if(hcEnsurePrescriptionDailySnapshot(pid, cl2)) prescriptionStateChanged = true;
+  // No daily snapshot is needed just for viewing an empty plan. Preserve explicit removals.
+  if((cur.prescripciones?.infusionesContinuas?.length || cur.prescripciones?.dailySnapshots?.[hcCurrentMedicationPlanDate()]) &&
+     hcEnsurePrescriptionDailySnapshot(pid, cl2)) prescriptionStateChanged = true;
   if(prescriptionStateChanged){
     setClinical(cl2);
     if(automaticExpiryChanged){
@@ -34991,8 +34967,11 @@ if(hcV168BaseRenderMedCenso){
 var hcV168BaseRenderMed = (typeof renderMed === "function") ? renderMed : null;
 if(hcV168BaseRenderMed){
   renderMed = function(){
-    const result = hcV168BaseRenderMed.apply(this, arguments);
-    hcDoctorRefreshAlertsUI();
+    let result;
+    window.hc338Rendering=(window.hc338Rendering||0)+1;
+    try{result=hcV168BaseRenderMed.apply(this, arguments)}
+    finally{if(!--window.hc338Rendering)hcDoctorRefreshAlertsUI()}
+
     return result;
   };
   try{ window.renderMed = renderMed; }catch(_){}
@@ -35007,7 +34986,7 @@ document.addEventListener("click", function(event){
   if(!hcDoctorAlertValidModule(moduleName)) return;
   hcDoctorMarkModuleRead(patientId, moduleName);
   btn.classList.remove("doctorModuleUnread");
-  setTimeout(hcDoctorRefreshAlertsUI, 0);
+  // renderMed refreshes alerts after marking this module read.
 }, true);
 setTimeout(hcDoctorRefreshAlertsUI, 0);
 
@@ -44721,9 +44700,9 @@ body.hcImageReadOnly #medPanel .hcImageWriteControl{display:none !important;}
     }
   }
 
-  function v219PendingImageRequests(pid){
+  function v219PendingImageRequests(pid,snapshot){
     try{
-      const cl=(typeof getClinical==="function" ? getClinical() : {}) || {};
+      const cl=snapshot || getClinical() || {};
       const rows=cl?.[pid]?.imageRequests;
       return Array.isArray(rows) ? rows.filter(r=>r && !r.completed && !r.deletedAt) : [];
     }catch(_){return [];}
@@ -44744,13 +44723,13 @@ body.hcImageReadOnly #medPanel .hcImageWriteControl{display:none !important;}
     const wrap=document.getElementById("medCenso");
     if(!wrap) return;
     const reg=(typeof getRegistry==="function" ? getRegistry() : []) || [];
-    const admByBed=new Map();
+    const admByBed=new Map(), snapshot=getClinical();
     reg.forEach(a=>{ if(a && a.active!==false && a.bedId) admByBed.set(String(a.bedId),a); });
     wrap.querySelectorAll(".censoItem[data-bed-id]").forEach(el=>{
       el.classList.remove("hcImagePatientAlert");
       const adm=admByBed.get(String(el.dataset.bedId||""));
       if(!adm?.patientId) return;
-      const n=v219PendingImageRequests(adm.patientId).length;
+      const n=v219PendingImageRequests(adm.patientId,snapshot).length;
       if(!n) return;
       el.classList.add("hcImagePatientAlert");
       el.title=`IMAGENOLOGÍA: ${n} solicitud${n===1?"":"es"} pendiente${n===1?"":"s"}. Haga clic para abrir.`;
@@ -44767,8 +44746,9 @@ body.hcImageReadOnly #medPanel .hcImageWriteControl{display:none !important;}
     if(v219Role()!=="imagenologo" || (typeof selectedPatientId!=="undefined" && selectedPatientId)) return;
     const root=document.getElementById("medImg");
     if(!root) return;
-    const rows=v219PendingImageRows();
     const cards=Array.from(root.querySelectorAll(".imgPendingList .moduleListItem"));
+    if(cards.every(el=>el.dataset.imgRequestId))return;
+    const rows=v219PendingImageRows();
     cards.forEach((el,i)=>{
       if(el.dataset.imgRequestId) return;
       const row=rows[i];
@@ -44824,8 +44804,7 @@ body.hcImageReadOnly #medPanel .hcImageWriteControl{display:none !important;}
     renderIMG=function(){
       const r=baseRenderIMG.apply(this,arguments);
       v219MakeGeneralImageQueueClickable();
-      v219DecorateImageTab();
-      v219DecorateImageCensus();
+      if(!window.hc338Rendering){v219DecorateImageTab();v219DecorateImageCensus();}
       return r;
     };
   }
@@ -46045,11 +46024,12 @@ body.hcMobilePortrait #medPanel .adminCensusCard > div[style*="overflow:auto"]{
     zeroX(document.getElementById("appMed"));
     zeroX(document.getElementById("medPanel"));
   }
+  let resetFrame338=0,resetTimer338;
   function resetBurst(){
-    resetClinicalHorizontalOrigin();
-    setTimeout(resetClinicalHorizontalOrigin,25);
-    setTimeout(resetClinicalHorizontalOrigin,70);
-    setTimeout(resetClinicalHorizontalOrigin,180);
+    if(!isPortraitMobile()||resetFrame338)return;
+    resetFrame338=requestAnimationFrame(()=>{resetFrame338=0;resetClinicalHorizontalOrigin()});
+    clearTimeout(resetTimer338);
+    resetTimer338=setTimeout(resetClinicalHorizontalOrigin,80);
   }
 
   /* v222 centra la pestaña activa con scrollIntoView a los 20 ms. Ese método
@@ -48605,7 +48585,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 337;
+  const CURRENT_VERSION = 338;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -50014,7 +49994,7 @@ function decorateEvo(){
     box.innerHTML=rec?galleryHTML(mediaForRecord(pid,rec)):"";
   }
 }
-function scheduleDecorate(){clearTimeout(window.__hcV278DecorateTimer);window.__hcV278DecorateTimer=setTimeout(()=>{try{decorateIngreso();decorateEvo();}catch(e){console.warn("v278 decorar media",e);}},40);}
+function scheduleDecorate(){clearTimeout(window.__hcV278DecorateTimer);window.__hcV278DecorateTimer=setTimeout(()=>{try{if(medTab==="ingreso")decorateIngreso();if(medTab==="evolucion")decorateEvo();}catch(e){console.warn("v278 decorar media",e);}},40);}
 try{
   if(typeof renderIngresoUI==="function"){
     const base=renderIngresoUI;renderIngresoUI=function(){const r=base.apply(this,arguments);scheduleDecorate();return r;};window.renderIngresoUI=renderIngresoUI;
@@ -50054,7 +50034,10 @@ document.addEventListener("click",ev=>{
   if(ev.target.closest?.("#hc278ImageClose")||ev.target?.id==="hc278ImageOverlay")document.getElementById("hc278ImageOverlay")?.classList.remove("show");
 },true);
 
-const obs=new MutationObserver(scheduleDecorate);
+const obs=new MutationObserver(records=>{
+  if(medTab!=='ingreso'&&medTab!=='evolucion')return;
+  if(records.some(r=>r.target.closest?.('#medIngreso,#medEvol')&&!r.target.closest?.('[id^="hc278"]')))scheduleDecorate();
+});
 obs.observe(document.body,{childList:true,subtree:true});
 
 /* Visor */
@@ -50206,7 +50189,7 @@ const setStateBase=evoSetState;
 evoSetState=function(state){evoUIState=state;return setStateBase.apply(this,arguments);};window.evoSetState=evoSetState;
 // Retain medical notes for every patient supplied to a clinical save, before cache eviction.
 const setClinicalBase=setClinical;
-setClinical=function(cl){const prev=getClinical();for(const [pid,cur] of Object.entries(cl||{})){if(!cur||typeof cur!=='object')continue;for(const field of window.hc280HistoryFields){if(Array.isArray(prev[pid]?.[field])&&prev[pid][field].length)cur[field]=hc218SafeHistory(field,prev[pid][field],cur[field]);}if(cur.evolucionesFull?.length){const copy={id:`history:${scope()}:${pid}`,pid,institutionId:scope(),notes:cur.evolucionesFull,at:new Date().toISOString()};putCopy(copy).catch(()=>{});}}const r=setClinicalBase.call(this,cl);for(const [pid,cur]of Object.entries(cl||{})){const saved=getClinical()[pid];if(cur?.evolucionesFull?.length&&!cur.evolucionesFull.every(n=>saved?.evolucionesFull?.some(x=>x.id===n.id)))throw Error('No se pudo verificar el guardado de la evolución. El borrador se conserva.');}return r;};window.setClinical=setClinical;
+setClinical=function(cl){const prev=getClinical();for(const [pid,cur] of Object.entries(cl||{})){if(!cur||typeof cur!=='object')continue;for(const field of window.hc280HistoryFields){if(Array.isArray(prev[pid]?.[field])&&prev[pid][field].length)cur[field]=hc218SafeHistory(field,prev[pid][field],cur[field]);}if(cur.evolucionesFull?.length){const copy={id:`history:${scope()}:${pid}`,pid,institutionId:scope(),notes:cur.evolucionesFull,at:new Date().toISOString()};putCopy(copy).catch(()=>{});}}const r=setClinicalBase.call(this,cl);const verified338=getClinical();for(const [pid,cur]of Object.entries(cl||{})){const saved=verified338[pid];if(cur?.evolucionesFull?.length&&!cur.evolucionesFull.every(n=>saved?.evolucionesFull?.some(x=>x.id===n.id)))throw Error('No se pudo verificar el guardado de la evolución. El borrador se conserva.');}return r;};window.setClinical=setClinical;
 function hc218SafeHistory(field,a,b){const l={};l[field]=a;const r={};r[field]=b;return hcMergeClinicalPatientRecord(l,r)[field]||a;}
 window.hc280RecoverEvolutions=async function(){
  const pid=String(selectedPatientId||''),inst=scope();if(!pid||!inst)return;
@@ -50404,10 +50387,11 @@ function alertContext(){
  if(!contextCache||contextCache.clinicalRaw!==clinicalRaw||contextCache.activityVersion!==activityVersion||contextCache.readKey!==readKey||contextCache.actor!==actor)contextCache={clinicalRaw,activityVersion,readKey,actor,value:{clinical:getClinical(),activity:getActivity().filter(fromOther),reads}};
  return contextCache.value;
 }
+window.hc338ReadAlerts=alertContext;
 hcDoctorGetUnreadModules=function(pid,context=null){
  if(!pid)return [];
  const ctx=context||alertContext();
- const filtered=context?{...ctx,activity:(ctx.activity||[]).filter(fromOther)}:ctx;
+ const filtered=context && ctx!==contextCache?.value?{...ctx,activity:(ctx.activity||[]).filter(fromOther)}:ctx;
  const unread=new Set(baseUnread.call(this,pid,filtered)),reads=filtered.reads?.[String(pid)]||{};
  for(const [moduleName,event] of Object.entries(sources()[String(pid)]||{}))if(hcDoctorAlertEventTimeMs(event)>Number(reads[moduleName]||0))unread.add(moduleName);
  return [...unread];
@@ -50421,7 +50405,7 @@ hcDoctorRefreshAlertsUI=function(){
 window.hcDoctorGetUnreadModules=hcDoctorGetUnreadModules;window.hcDoctorLatestModuleEvent=hcDoctorLatestModuleEvent;window.hcDoctorRefreshAlertsUI=hcDoctorRefreshAlertsUI;
 // Al abrir otro paciente se vuelve a dibujar también su aviso en el encabezado.
 const baseHeader=renderPatientHeader;
-renderPatientHeader=function(){const r=baseHeader.apply(this,arguments);hcDoctorRefreshAlertsUI();return r;};window.renderPatientHeader=renderPatientHeader;
+renderPatientHeader=function(){const r=baseHeader.apply(this,arguments);if(!window.hc338Rendering)hcDoctorRefreshAlertsUI();return r;};window.renderPatientHeader=renderPatientHeader;
 })();
 </script>
 
@@ -51042,9 +51026,11 @@ body.hc286ArchiveOpen #medPanel>.medModuleTabs,body.hc286ArchiveOpen #medPanel>#
   });
  }
  function decorateVanco(){
+  if(window.hc338Rendering)return;
+  const byBed=hc338BedMap();
   const doctor=session?.role==='medico',snapshot=doctor?getClinical():{},pending=doctor&&selectedPatientId&&!!reviewFor(selectedPatientId,snapshot);
   document.querySelectorAll('[data-medtab="prescripciones"]').forEach(b=>b.classList.toggle('hc288VancoUnread',!!pending));
-  document.querySelectorAll('#medCenso .censoItem').forEach(el=>{const pid=typeof hcDoctorPatientIdFromCensoItem==='function'?hcDoctorPatientIdFromCensoItem(el):'';el.classList.toggle('hc288VancoUnread',!!(doctor&&pid&&reviewFor(pid,snapshot)));});
+  document.querySelectorAll('#medCenso .censoItem').forEach(el=>{const pid=typeof hcDoctorPatientIdFromCensoItem==='function'?hcDoctorPatientIdFromCensoItem(el,byBed):'';el.classList.toggle('hc288VancoUnread',!!(doctor&&pid&&reviewFor(pid,snapshot)));});
  }
  const rxBase=renderPrescripciones;renderPrescripciones=function(){const r=rxBase.apply(this,arguments);vancoPanel();decorateVanco();return r;};
  const censoBase=renderMedCenso;renderMedCenso=function(){const r=censoBase.apply(this,arguments);decorateVanco();return r;};
@@ -56120,6 +56106,7 @@ new MutationObserver(records=>{
    }else{
      for(const node of record.addedNodes){
        if(node.nodeType===Node.ELEMENT_NODE){
+         if(node.classList.contains('q338')||node.classList.contains('censoItem')&&!node.querySelector('button, textarea'))continue;
          scan(node);
          window.HC320UI.decorateButtons(node);
        }else if(node.nodeType===Node.TEXT_NODE){
@@ -56581,7 +56568,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v337';document.title='Hospitalito · Historia Clínica Digital · v337';
+window.HC_DEMO_VERSION='v338';document.title='Hospitalito · Historia Clínica Digital · v338';
 })();
 
 </script>
@@ -58721,5 +58708,33 @@ window.HC335=(()=>{
 })();
 
 </script>
+<style id="queue338">/* The label and the timestamp stay legible throughout the pulse. */
+#appMed #medPanel .q338{--accent:#8894a1;display:flex;align-items:center;gap:2px;border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);border-inline-start:3px solid var(--accent);border-radius:7px;margin:0 0 4px;min-width:0;background:color-mix(in srgb,var(--accent) 8%,transparent);overflow-wrap:anywhere;break-inside:avoid}
+#appMed #medPanel .q338.red{--accent:#ef4444;--pill:#ac1c2a}
+#appMed #medPanel .q338.green{--accent:#16ab6c;--pill:#096449}
+#appMed #medPanel .q338 .qOpen{cursor:pointer;min-width:0;flex:1;display:flex;align-items:center;justify-content:space-between;gap:7px;padding:5px 8px!important;margin:0!important;border:none!important;background:transparent!important;font-size:13px!important;line-height:1.22;min-height:36px;box-sizing:border-box}
+#appMed #medPanel .q338 .qOpen:focus-visible,#appMed #medPanel .q338 .qPrint:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+#appMed #medPanel .q338 .qDetails{display:flex;flex-wrap:wrap;min-width:0;gap:2px 9px;align-items:baseline}
+#appMed #medPanel .q338 .qDetails span{white-space:pre-line}
+#appMed #medPanel .q338 small{font-size:11.5px!important;line-height:1.2;color:inherit!important}
+#appMed #medPanel .q338 .qTime{display:grid;justify-items:end;text-align:right;gap:2px;flex:none;max-width:42%}
+#appMed #medPanel .q338 .qTag{position:relative;border-radius:5px;background:var(--pill,#46556a)!important;color:white!important;font-size:11.5px!important;padding:3px 7px;font-weight:750;line-height:1.18}
+#appMed #medPanel .q338 .qTag.due::before{content:'Ahora · '}
+#appMed #medPanel .q338.red .qTag::after,#appMed #medPanel .q338 .qTag.due::after{content:'';position:absolute;inset:-2px;border:2px solid var(--accent);border-radius:7px;box-shadow:0 0 6px var(--accent);animation:qPulse338 1.6s ease-in-out infinite;pointer-events:none}
+@keyframes qPulse338{0%,100%{opacity:1}50%{opacity:0}}
+#appMed #medPanel .q338 .qPrint{margin:0;padding:0;display:grid;place-items:center;background:transparent!important;color:inherit!important;min-height:36px;width:36px;min-width:36px;cursor:pointer;border:0}
+#appMed #medPanel .q338:active{background:color-mix(in srgb,var(--accent) 25%,transparent)}
+#medPanel .imgPendingList:has(.q338){display:block;gap:0}
+@media(max-width:640px){#appMed #medPanel .q338 .qOpen{padding:5px 6px!important;min-height:44px}#appMed #medPanel .q338 .qDetails{display:grid;gap:2px}#appMed #medPanel .q338 .qPrint{min-height:44px}#appMed #medPanel .q338 .qTime{max-width:36%}}
+@media(prefers-reduced-motion:reduce),print{#appMed #medPanel .q338 .qTag::after{animation:none!important}}
+button:active,[role="button"]:active,.censoItem:active{filter:brightness(.86)}
+#appMed #medPanel .qFilters{display:flex;align-items:center;gap:5px;margin-bottom:6px;flex-wrap:wrap}
+#appMed #medPanel .qFilters select{min-width:84px!important;max-width:270px;flex:1;width:auto!important}
+#appMed #medPanel .qFilters button{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto!important;min-width:0!important;padding:4px 7px!important;font-size:12px!important;min-height:38px}
+#appMed #medPanel .qFilters button::before{content:"";background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM16 11h2'/%3E%3C/svg%3E") center / contain no-repeat;width:16px;height:16px}
+#appMed #medPanel .qCatalog summary{padding:8px 0;cursor:pointer;font-weight:650;font-size:13px}
+#appMed #medPanel .imgWorkspaceGrid:has(.qCatalog){align-items:start}
+@media(max-width:760px){#appMed #medPanel .imgWorkspaceGrid:has(.qCatalog)>.imgViewerCard{order:-1;grid-row:1}#appMed #medPanel .imgWorkspaceGrid:has(.qCatalog){display:flex;flex-direction:column;align-items:stretch;gap:5px}}
+</style>
 </body>
 </html>

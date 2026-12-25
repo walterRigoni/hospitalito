@@ -1,12 +1,22 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v337**.
+Sistema Digital de Historia Clínica. Versión actual **v338**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v337](Hospitalito_v337.html)
+- [Archivo HTML v338](Hospitalito_v338.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+## Novedades de v338
+
+- Menos lecturas del censo y de las copias clínicas. Abrir Prescripciones con un plan vacío ya no crea una copia diaria vacía. Se siguen registrando las bajas de un plan que tenía indicaciones.
+- Laboratorio, Microbiología e Imágenes muestran solicitudes compactas. La etiqueta urgente pulsa en rojo. La programada es verde y empieza a pulsar al llegar la hora. Con movimiento reducido la señal es fija.
+- Las nuevas solicitudes programadas requieren fecha y hora local, incluso cuando se elige un turno. Las anteriores sin hora explícita se identifican sin asignarles un horario. La señal visual depende del reloj del equipo y de que la solicitud esté cargada en pantalla.
+
+### Reproducción y reversión de v338
+
+Para generar ambos HTML desde el archivo v337 verificado, ejecutar `python3 v338/build.py`. El manifiesto y el service worker del repositorio deben acompañar al sitio. La reversión consiste en restaurar el sitio y ambos archivos de la versión v337. No se requieren cambios de base de datos. Ver [mediciones y pruebas](v338/pruebas.md).
 
 ## Novedades de v337
 
