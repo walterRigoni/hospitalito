@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v340 · Historia Clínica Digital</title>
+<title>Hospitalito v341 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -6330,7 +6330,7 @@ window.HC337={measure,timing,call,activity,leave,state,mfa,esc}
       </div>
     </form>
     <div id="loginMessageBox" class="loginMessageBox" role="status" aria-live="polite"></div>
-<button type="button" id="device336" class="btn">Administrar este equipo</button>
+<button type="button" id="device336" class="btn">Acceso de administrador personal</button>
   </div>
 </div>
 
@@ -30185,9 +30185,9 @@ function renderMonitoring(){
   const root=$("#medMonitoring");if(!root)return;monitorStopAll();
   const all=monitorCriticalBeds();const areas=["Todos",...Array.from(new Set(all.map(x=>String(x.bed.area||"")).filter(Boolean)))];let filter=localStorage.getItem(HC_MONITOR_FILTER_KEY)||"Todos";if(!areas.includes(filter))filter="Todos";
   const configs=monitorLoadConfigs();const rows=all.filter(x=>filter==="Todos"||String(x.bed.area)===filter);rows.sort((a,b)=>{const as=String(a.patient.id||a.adm.patientId)===String(selectedPatientId||"")?0:1,bs=String(b.patient.id||b.adm.patientId)===String(selectedPatientId||"")?0:1;return as-bs;});
-  root.innerHTML=`<div class="monWrap"><div class="monNotice"><b>Central de monitoreo preparada para integración futura.</b> En esta versión se puede probar la pantalla con señales simuladas y dejar configurado cada equipo. Para recibir ECG real se necesitará conocer marca/modelo del monitor y disponer de una salida o gateway autorizado que entregue datos a la red. Esta pantalla no reemplaza al monitor de cabecera ni a una central homologada.</div><div class="monToolbar"><div class="field"><label>Área</label><select id="monAreaFilter">${areas.map(a=>`<option value="${monitorEscAttr(a)}" ${a===filter?"selected":""}>${escHTML(a)}</option>`).join("")}</select></div><button class="btn small" id="monRefresh" type="button">Actualizar camas</button><button class="btn small" id="monStartAllDemo" type="button">Demostración en todas</button><button class="btn small danger" id="monStopAll" type="button">Detener conexiones</button></div><div class="monGrid">${rows.length?rows.map(x=>monitorCardHTML(x,{...monitorDefaultConfig(),...(configs[x.bed.id]||{})})).join(""):`<div class="monEmpty">No hay pacientes internados en camas críticas para el filtro seleccionado.</div>`}</div></div>`;
+  root.innerHTML=`<div class="monWrap"><div class="monNotice"><b>Central de monitoreo preparada para integración futura.</b> En esta versión se puede probar la pantalla con señales simuladas y dejar configurado cada equipo. Para recibir ECG real se necesitará conocer marca/modelo del monitor y disponer de una salida o gateway autorizado que entregue datos a la red. Esta pantalla no reemplaza al monitor de cabecera ni a una central homologada.</div><div class="monToolbar"><div class="field"><label>Área</label><select id="monAreaFilter">${areas.map(a=>`<option value="${monitorEscAttr(a)}" ${a===filter?"selected":""}>${escHTML(a)}</option>`).join("")}</select></div><button class="btn small" id="monCameras" type="button">Cámaras</button><button class="btn small" id="monRefresh" type="button">Actualizar camas</button><button class="btn small" id="monStartAllDemo" type="button">Demostración en todas</button><button class="btn small danger" id="monStopAll" type="button">Detener conexiones</button></div><div class="monGrid">${rows.length?rows.map(x=>monitorCardHTML(x,{...monitorDefaultConfig(),...(configs[x.bed.id]||{})})).join(""):`<div class="monEmpty">No hay pacientes internados en camas críticas para el filtro seleccionado.</div>`}</div></div>`;
   $("#monAreaFilter")?.addEventListener("change",e=>{localStorage.setItem(HC_MONITOR_FILTER_KEY,e.target.value||"Todos");renderMonitoring();});
-  $("#monRefresh")?.addEventListener("click",renderMonitoring);$("#monStopAll")?.addEventListener("click",()=>{root.querySelectorAll("[data-mon-card]").forEach(c=>monitorDisconnectCard(c,c.dataset.monCard));});
+  $("#monCameras")?.addEventListener("click",cameras341);$("#monRefresh")?.addEventListener("click",renderMonitoring);$("#monStopAll")?.addEventListener("click",()=>{root.querySelectorAll("[data-mon-card]").forEach(c=>monitorDisconnectCard(c,c.dataset.monCard));});
   $("#monStartAllDemo")?.addEventListener("click",()=>root.querySelectorAll("[data-mon-card]").forEach(c=>monitorStartDemo(c,c.dataset.monCard)));
   root.querySelectorAll("[data-mon-config]").forEach(b=>b.addEventListener("click",()=>{const box=root.querySelector(`[data-mon-config-box="${CSS.escape(b.dataset.monConfig)}"]`);box?.classList.toggle("show");}));
   root.querySelectorAll("[data-mon-save]").forEach(b=>b.addEventListener("click",()=>{const bedId=b.dataset.monSave,box=root.querySelector(`[data-mon-config-box="${CSS.escape(bedId)}"]`);if(!box)return;const allCfg=monitorLoadConfigs();allCfg[bedId]=monitorReadConfigBox(box);monitorSaveConfigs(allCfg);toast("Configuración de monitoreo guardada en este equipo.");}));
@@ -32560,7 +32560,7 @@ function boot(){
 
   $("#loginForm")?.addEventListener("submit", async event => {
     event.preventDefault();
-    if($("#loginUser").value.trim().toLowerCase()==="admin"){hc337Admin();return}
+    if($("#loginUser").value.trim().toLowerCase()==="admin"){await admin341($("#loginPass").value);return}
     const button = $("#btnLogin");
     if (button.disabled) return;
     button.disabled = true;
@@ -35317,6 +35317,174 @@ function hcLoginMessage(message,type="error"){
 }
 
 
+// ADMIN has its own expiring setup capability. It never installs a user or a seed token.
+async function setupCall341(action,args={}){
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),16000);
+ try{
+  const res=await fetch('https://frbuhczonftjtvmviehw.supabase.co/functions/v1/hospitalito-setup',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_izvgUn3YKK4i_GD1OB5C6A_UJQl93ol'},cache:'no-store',credentials:'omit',signal:ctl.signal,body:JSON.stringify({...args,action})});
+  const data=await res.json();
+  if(!res.ok||data.ok!==true)throw Object.assign(Error(data.error||'No se pudo confirmar la operación.'),{status:res.status});
+  return data;
+ }catch(e){if(e.status)throw e;throw Error('Sin confirmación del servidor. Revisá la conexión antes de repetir la operación.')}
+ finally{clearTimeout(timer)}
+}
+function phone341(){
+ return navigator.userAgentData?.mobile===true||/iPhone|iPod|Android.+Mobile|Windows Phone/i.test(navigator.userAgent);
+}
+let entering341=false;
+async function admin341(password){
+ if(session||entering341||document.getElementById('setup341'))return;
+ if(!password){hcLoginMessage('Completá la contraseña de ADMIN.');return}
+ entering341=true;const login=document.getElementById('btnLogin');
+ login.disabled=true;hcLoginMessage('Ingresando…','info');
+ let visit;
+ try{({visit}=await setupCall341('enter',{password}));if(!visit)throw Error('No se pudo iniciar ADMIN.');}
+ catch(e){hcLoginMessage(e.status===403?'Usuario o contraseña incorrectos.':e.message);return}
+ finally{entering341=false;login.disabled=false;password='';document.getElementById('loginPass').value=''}
+ if(session)return;
+ hcLoginMessage('');
+ const d=document.createElement('dialog');d.id='setup341';d.setAttribute('aria-label','ADMIN');d.dataset.verbatim='';
+ const q=s=>d.querySelector(s),esc=v=>escHTML(String(v??''));
+ const storeKey='hc.setup341.device',prefKey='hc.setup341.prefs';
+ let device=localStorage.getItem(storeKey),inst=null,tab='conf',busy=false;
+ const call=(op,params)=>setupCall341(op,{visit,device,...params});
+ const tabs=Array.from(document.querySelectorAll('#appAdmin [data-admin-tab]'),b=>[b.dataset.adminTab,b.textContent.trim()]);
+ const defaults=window.hc289Visual?.()||{mode:'dark',color:'blue'};
+ const prefs={...defaults,...loadJSON(prefKey,{})};
+ const prefPatch=loadJSON(prefKey,{});
+ d.innerHTML='<header><strong>Hospitalito</strong><div><button type="button" data-tab="prefs" aria-label="Cuenta y configuración de ADMIN">ADMIN <span aria-hidden="true">⚙</span></button><button type="button" data-out>Salir</button></div></header>'+
+ '<main><nav aria-label="Administración">'+tabs.map(([key,name])=>'<button type="button" data-tab="'+esc(key)+'">'+esc(name)+'</button>').join('')+'</nav>'+
+ '<div class="title341"><button type="button" data-back aria-label="Volver">←</button><h1></h1><span id="badge341"></span></div><section></section><p role="status"></p></main>';
+ document.body.append(d);
+ const panel=q('section'),msg=q('[role=status]');
+ const options=(collection,value)=>Object.entries(collection).map(([k,v])=>'<option value="'+esc(k)+'" '+(value===k?'selected':'')+'>'+esc(v)+'</option>').join('');
+ function paint(){
+  const p=window.hc289Palette(prefs);d.dataset.mode=prefs.mode;
+  for(const k of ['bg','surface','surface2','text','muted','accent','soft'])d.style.setProperty('--a-'+k,p[k]);
+  d.style.fontFamily=window.hc333Families?.[prefs.font]||'system-ui,sans-serif';
+ }
+ function render(){
+  if(!d.open)return;
+  d.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));
+  q('h1').textContent=tab==='prefs'?'Configuración de la cuenta':tabs.find(x=>x[0]===tab)?.[1]||'Institución';
+  q('#badge341').textContent=inst?'Vinculada':device?'Por verificar':'Sin vincular';
+  msg.textContent='';
+  if(tab==='prefs'){
+   panel.innerHTML='<h2>Personalización</h2><div class="grid341">'+
+    '<label>Tema<select data-pref="mode">'+options({light:'Claro',dark:'Oscuro'},prefs.mode)+'</select></label>'+
+    '<label>Color<select data-pref="color">'+options({default:'Predeterminado',blue:'Azul',red:'Rojo',green:'Verde',violet:'Violeta',gray:'Gris',orange:'Naranja',pink:'Rosado'},prefs.color)+'</select></label>'+
+    '<label>Fuente<select data-pref="font">'+options({default:'Del sistema',...window.hc333FontLabels},prefs.font)+'</select></label>'+
+    '<label>Formato de hora<select data-pref="timeFormat">'+options({"24h":"24 horas","12h":"12 horas"},prefs.timeFormat||"24h")+'</select></label>'+
+    '<label>Formato de fecha<select data-pref="dateFormat">'+options({dmy:'Día/mes/año',iso:'Año-mes-día'},prefs.dateFormat||'dmy')+'</select></label></div>'+
+    '<label class="sound335"><input type="checkbox" data-sound335 '+(localStorage.getItem('hc335.sound')==='off'?'':'checked')+'> Efectos de sonido</label><p>Las preferencias de ADMIN se conservan en este navegador.</p>'+
+    (inst?'<button data-tab="change">Cambiar clave de vinculación</button>':'<button data-tab="conf">Vincular institución</button>');
+  }else if(tab==='conf'&&!inst){
+   panel.innerHTML=device?'<h2>Vinculación guardada</h2><p>Para ver el membrete es necesario verificar la vinculación.</p><button data-read>Verificar</button> <button data-unlink>Desvincular equipo</button>':
+   '<h2>Vincular este equipo</h2><p>Usá los datos que Hospitalito entregó a la institución. El vínculo se conservará en este navegador.</p>'+
+   '<form data-op="bind" autocomplete="off"><label>Institución o identificador<input name="site" maxlength="160" required autocomplete="off"></label><label>Contraseña institucional<input type="password" name="password" autocomplete="new-password" required maxlength="256"></label><button class="primary" type="submit">Vincular institución</button></form>';
+  }else if(tab==='conf'||tab==='change'&&inst){
+   if(tab==='change'){
+    q('h1').textContent='Clave de vinculación';
+    panel.innerHTML='<form data-op="change"><p>Se desvincularán los demás equipos. Este equipo conservará el vínculo.</p>'+
+      '<label>Clave institucional actual<input required name="password" type="password" autocomplete="off"></label>'+
+      '<label>Nueva clave institucional<input required name="next" minlength="10" maxlength="160" type="password" autocomplete="new-password"></label>'+
+      '<label>Repetir nueva clave<input required name="again" type="password" autocomplete="new-password"></label><button class="primary">Cambiar clave</button></form>';
+   }else{
+    panel.innerHTML='<h2>'+esc(inst.name)+'</h2><form data-op="save">'+
+     ['Nombre del membrete','Sede y dirección','Teléfono, correo y pie de página'].map((title,i)=>'<label>'+title+'<input name="line'+(i+1)+'" value="'+esc(inst['line'+(i+1)])+'" maxlength="400" '+(i?'':'required')+'></label>').join('')+
+     '<label>'+(inst.logo?'Reemplazar logotipo':'Logotipo')+'<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>'+
+     '<label>Confirmá la clave institucional para guardar<input required type="password" name="password" autocomplete="off"></label>'+
+     '<button type="submit" class="primary">Guardar institución</button></form><div class="buttons341"><button data-tab="change">Cambiar clave</button><button data-unlink>Desvincular este equipo</button></div>';
+   }
+  }else panel.innerHTML='<h2>Acceso restringido</h2><p>'+(inst?'Para trabajar en este apartado, ingresá con tu cuenta personal autorizada.':'Primero vinculá la institución desde este equipo. Los datos de personas se consultan con una cuenta personal autorizada.')+'</p><button class="primary" data-tab="conf">Ir a Institución</button>';
+ }
+ const expiry=setTimeout(()=>leave(true),900000);
+ function leave(force=false){
+   if(!force&&busy)return;
+   clearTimeout(expiry);
+   d.close();d.remove();setupCall341('end',{visit}).catch(()=>{});visit='';inst=null;
+   document.querySelector('#loginUser').focus()
+ }
+ async function run(op,params={}){
+   if(busy)return;busy=true;msg.textContent='Verificando…';panel.inert=true;
+   try{
+    const res=await call(op,params);
+    if(!d.open)return;
+    if(op==='unlink'){localStorage.removeItem(storeKey);device=null;inst=null;}
+    else{
+      if(!res.institution)throw Error('Respuesta incompleta.');
+      if(res.device){localStorage.setItem(storeKey,res.device);device=res.device}
+      inst=res.institution;
+    }
+    tab='conf';render();
+    msg.textContent=({bind:'Institución vinculada.',save:'Membrete guardado.',change:'Clave actualizada.',unlink:'Equipo desvinculado.'})[op]||'';
+   }catch(e){
+    if(e.status===410){device=null;localStorage.removeItem(storeKey);inst=null;tab='conf';render()}
+    if(e.status===401){inst=null;panel.innerHTML='<button data-out>Volver al inicio de sesión</button>'}
+    msg.textContent=e.message;
+   }finally{busy=false;panel.inert=false}
+ }
+ d.addEventListener('change',e=>{
+   const key=e.target.dataset.pref;if(!key)return;
+   prefs[key]=prefPatch[key]=e.target.value;localStorage.setItem(prefKey,JSON.stringify(prefPatch));paint();
+   msg.textContent='Preferencia guardada.';
+ });
+ d.addEventListener('click',e=>{
+   const b=e.target.closest('button');if(!b||busy)return;
+   if(b.hasAttribute('data-out'))return leave();
+   if(b.hasAttribute('data-back')){if(tab==='conf')return leave();tab=tab==='change'?'prefs':'conf';render();return}
+   if(b.hasAttribute('data-read'))return run('read');
+   if(b.hasAttribute('data-unlink')){if(confirm('¿Desvincular este equipo? La institución conservará sus datos.'))run('unlink');return}
+   if(b.dataset.tab){tab=b.dataset.tab;render()}
+ });
+ d.addEventListener('submit',async e=>{
+   e.preventDefault();if(busy)return;
+   const f=e.target,op=f.dataset.op,form=Object.fromEntries(new FormData(f));
+   f.querySelectorAll('input[type=password]').forEach(x=>x.value='');
+   if(op==='change'&&form.next!==form.again){msg.textContent='Las claves no coinciden.';return}
+   if(op==='bind'){form.name=form.site;delete form.site}
+   if(op==='save'){
+    form.revision=inst.revision;
+    try{if(form.logo?.size)form.logoData=await window.hc283LogoFile(form.logo)}catch(err){msg.textContent=err.message;return}
+    delete form.logo;if(!f.isConnected)return;
+   }
+   run(op,form);
+ });
+ d.oncancel=e=>{e.preventDefault();leave()};
+ d.showModal();paint();render();
+ if(device)run('read')
+}
+function reveal341(site){
+ if(session?.role!=='superadmin'||window.hc280Locked||!site)return;
+ const owner=session.username,token=localStorage.getItem(LS.globalAuthToken)||session.globalToken;
+ const d=document.createElement('dialog');d.className='h337';d.id='initial341';d.dataset.verbatim='';
+ d.innerHTML='<button class="exit" aria-label="Cerrar">×</button><h2>Clave inicial histórica</h2><p>Corresponde al alta. La institución puede haberla cambiado.</p><form><label>Confirmá tu contraseña de Hospitalito<input type="password" autocomplete="off" required></label><button type="submit">Mostrar clave inicial</button></form><p role="status"></p>';
+ const close=()=>{clearTimeout(timer);d.close();d.remove()};
+ const timer=setTimeout(close,60000);d.querySelector('.exit').onclick=close;d.oncancel=close;
+ d.querySelector('form').onsubmit=async e=>{
+   e.preventDefault();const f=e.target,p=f.querySelector('input'),password=p.value;p.value='';
+   const msg=d.querySelector('[role=status]');msg.textContent='Verificando…';
+   try{
+    const j=await setupCall341('reveal',{token,site,password});
+    if(!d.open||session?.username!==owner||window.hc280Locked||session?.role!=='superadmin')return close();
+    f.remove();msg.textContent=j.initial||'Clave inicial no recuperable de versiones anteriores.';
+    if(j.initial){const copy=document.createElement('button');copy.textContent='Copiar clave inicial';copy.onclick=async()=>{try{await navigator.clipboard.writeText(j.initial);copy.textContent='Copiada'}catch{copy.textContent='Seleccioná la clave para copiar'}};d.append(copy)}
+   }catch(err){msg.textContent=err.message}
+ };
+ document.body.append(d);d.showModal()
+}
+function cameras341(){
+ if(!session||window.hc280Locked||document.querySelector('#cameras341'))return;
+ const d=document.createElement('dialog');d.className='h337';d.id='cameras341';
+ d.innerHTML='<button class="exit" aria-label="Cerrar">×</button><h2>Cámaras</h2><p>Integración pendiente. No hay cámaras conectadas ni se está grabando.</p><label>Vistas en pantalla<select><option>1</option><option>2</option><option>4</option><option>6</option></select></label><section></section><button type="button">← Volver a Monitoreo</button>';
+ const n=d.querySelector('select'),preview=d.querySelector('section');
+ const show=()=>{preview.replaceChildren();for(let i=1;i<=Number(n.value);i++){
+  const slot=document.createElement('div');slot.dataset.channel=String(i);slot.textContent='Cámara '+i+' · Sin señal';preview.append(slot)
+ }};
+ n.onchange=show;show();d.querySelectorAll('button').forEach(b=>b.onclick=()=>d.close());d.onclose=()=>d.remove();
+ document.body.append(d);d.showModal()
+}
+
 async function hc337Owner(username,password){
   if(!username||username.trim().toLowerCase()==='admin'||!password)throw Error("Usá tu usuario personal de administrador o la cuenta Hospitalito.");
   const a=await window.hc230AuthRequest('authenticateUser',{username:username.trim(),password});
@@ -35385,7 +35553,7 @@ document.addEventListener('click',async e=>{
   if(input.value&&!confirm('¿Reemplazar la clave que todavía no guardaste?'))return;
   const bytes=crypto.getRandomValues(new Uint8Array(24));
   input.value=btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_');
-  message.textContent='Copiá y entregá la clave de forma segura antes de crear la institución. No se puede recuperar después.'
+  message.textContent='Clave generada. Podrás consultarla en la ficha tras confirmar tu contraseña.'
  }else{
   if(!input.value){message.textContent='Primero escribí o generá una clave.';return}
   try{await navigator.clipboard.writeText(input.value);message.textContent='Copiada. Conservá la clave en un lugar seguro y limpiá el portapapeles después de usarla.'}
@@ -35585,7 +35753,7 @@ document.addEventListener("click",e=>{
 });
 
 function logout(){
-  window.HC337.leave();const pendingKey=document.getElementById("hc231NewInstPass");if(pendingKey)pendingKey.value="";
+  document.querySelectorAll('#initial341,#cameras341').forEach(d=>{d.close();d.remove()});window.HC337.leave();const pendingKey=document.getElementById("hc231NewInstPass");if(pendingKey)pendingKey.value="";
   window.hc280PersistDrafts?.();
   for(const id of ["loginUser","loginPass","loginUsername"])if(document.getElementById(id))document.getElementById(id).value="";
   for(const id of ["evoEditorWrap","ingresoFormWrap","medInv","medPres","medSV","medBAL","labModalContent","medImg","medEpicrisis"])document.getElementById(id)?.replaceChildren();
@@ -47842,7 +48010,7 @@ body.hcObserver::before{content:"OBSERVADOR · SOLO LECTURA";position:fixed;righ
 @media(max-width:820px){.hc231Platform{inset:52px 0 0;padding:10px}.hc231PlatformGrid{grid-template-columns:1fr}.hc231Modal{padding:6px}.hc231ModalCard{width:100%;max-height:96dvh;border-radius:12px}.hc231AddContact{grid-template-columns:1fr}.hc231PlatformItem{align-items:flex-start;flex-direction:column}.hc231PlatformActions{width:100%}}
 </style>
 <div id="hc231NotificationsModal" class="hc231Modal" aria-hidden="true"><div class="hc231ModalCard"><div class="hc231ModalHead"><h3>Notificaciones</h3><button class="btn small" id="hc231MarkAllRead" type="button">Marcar leídas</button><button class="btn small" id="hc231NotificationsClose" type="button">Cerrar</button></div><div class="hc231ModalBody" id="hc231NotificationsList"><div class="muted">Cargando…</div></div></div></div>
-<div id="hc231PlatformPage" class="hc231Platform" aria-hidden="true"><div class="hc231PlatformGrid"><div class="hc231PlatformCard"><h2 style="margin-top:0">Hospitalito · Plataforma</h2><div class="muted">Administración técnica global. No abre historias clínicas de instituciones.</div><div class="hcSettingsFields" style="margin-top:12px"><div class="hcSettingsField"><label>ID (opcional)</label><input id="hc231NewInstId" placeholder="Ej.: sanatorio_norte"></div><div class="hcSettingsField"><label>Nombre</label><input id="hc231NewInstName" placeholder="Nueva institución"></div><div class="hcSettingsField full"><label>Nombre visible</label><input id="hc231NewInstDisplay" placeholder="Sanatorio ..."></div><div class="hcSettingsField full"><label>Descripción</label><input id="hc231NewInstDesc" placeholder="Ciudad / sede"></div><div class="hcSettingsField full"><label>Contraseña institucional inicial</label><input id="hc231NewInstPass" type="password" autocomplete="new-password" placeholder="Escribir o generar"><div class="key337"><button type="button" class="btn" data-key337="make">Generar</button><button type="button" class="btn" data-key337="copy">Copiar</button><small id="msgKey337" role="status">Guardá la clave inicial antes de crear la institución.</small></div></div></div><div class="hcSettingsActions"><button class="hcSettingsBtn primary" id="hc231CreateInst" type="button">Crear institución</button><button class="hcSettingsBtn" id="hc231PlatformRefresh" type="button">Actualizar</button><button class="hcSettingsBtn" id="hc231PlatformAccount" type="button">Cuenta y configuración</button></div><div id="hc231PlatformMsg" class="hcSettingsNotice">La cuenta Hospitalito administra cuentas, instituciones y soporte; el acceso clínico sigue aislado por institución.</div></div><div class="hc231PlatformCard"><h3 style="margin-top:0">Instituciones</h3><div id="hc231PlatformInstitutions" class="hc231PlatformList"></div></div><div class="hc231PlatformCard" style="grid-column:1/-1"><h3 style="margin-top:0">Usuarios de la plataforma</h3><div class="hc231AddContact"><input id="hc231PlatformUserSearch" placeholder="Filtrar usuario, nombre o rol"><button class="hcSettingsBtn" id="hc231PlatformSearchClear">Limpiar</button></div><div id="hc231PlatformUsers" class="hc231PlatformList"></div></div></div></div>
+<div id="hc231PlatformPage" class="hc231Platform" aria-hidden="true"><div class="hc231PlatformGrid"><div class="hc231PlatformCard"><h2 style="margin-top:0">Hospitalito · Plataforma</h2><div class="muted">Administración técnica global. No abre historias clínicas de instituciones.</div><div class="hcSettingsFields" style="margin-top:12px"><div class="hcSettingsField"><label>ID (opcional)</label><input id="hc231NewInstId" placeholder="Ej.: sanatorio_norte"></div><div class="hcSettingsField"><label>Nombre</label><input id="hc231NewInstName" placeholder="Nueva institución"></div><div class="hcSettingsField full"><label>Nombre visible</label><input id="hc231NewInstDisplay" placeholder="Sanatorio ..."></div><div class="hcSettingsField full"><label>Descripción</label><input id="hc231NewInstDesc" placeholder="Ciudad / sede"></div><div class="hcSettingsField full"><label>Contraseña institucional inicial</label><input id="hc231NewInstPass" type="password" autocomplete="new-password" minlength="10" maxlength="160" placeholder="Automática o manual (mínimo 10)"><div class="key337"><button type="button" class="btn" data-key337="make">Generar</button><button type="button" class="btn" data-key337="copy">Copiar</button><small id="msgKey337" role="status">Si la dejás vacía se genera al crear la institución. Para consultarla, abrí su ficha.</small></div></div></div><div class="hcSettingsActions"><button class="hcSettingsBtn primary" id="hc231CreateInst" type="button">Crear institución</button><button class="hcSettingsBtn" id="hc231PlatformRefresh" type="button">Actualizar</button><button class="hcSettingsBtn" id="hc231PlatformAccount" type="button">Cuenta y configuración</button></div><div id="hc231PlatformMsg" class="hcSettingsNotice">La cuenta Hospitalito administra cuentas, instituciones y soporte; el acceso clínico sigue aislado por institución.</div></div><div class="hc231PlatformCard"><h3 style="margin-top:0">Instituciones</h3><div id="hc231PlatformInstitutions" class="hc231PlatformList"></div></div><div class="hc231PlatformCard" style="grid-column:1/-1"><h3 style="margin-top:0">Usuarios de la plataforma</h3><div class="hc231AddContact"><input id="hc231PlatformUserSearch" placeholder="Filtrar usuario, nombre o rol"><button class="hcSettingsBtn" id="hc231PlatformSearchClear">Limpiar</button></div><div id="hc231PlatformUsers" class="hc231PlatformList"></div></div></div></div>
 <script>
 (()=>{
   'use strict';
@@ -47877,7 +48045,7 @@ body.hcObserver::before{content:"OBSERVADOR · SOLO LECTURA";position:fixed;righ
   function showPlatformShell(){$('#loginWrap').style.display='none';$('#appAdmin').style.display='none';$('#appMed').style.display='none';$('#btnLogout').style.display='inline-flex';$('#btnAccount').style.display='inline-flex';$('#whoami').textContent=`${session?.name||'Hospitalito'} · plataforma`;injectTopButtons();$('#hc231PlatformPage')?.classList.add('show');}
   async function loadPlatform(){if(session?.role!=='superadmin')return;try{platformData=await req('platformOverview',{token:token()});renderPlatform();}catch(e){$('#hc231PlatformMsg').textContent=e.message||e}}
   function renderPlatform(){if(!platformData)return;const is=platformData.institutions||[],us=platformData.users||[],q=String($('#hc231PlatformUserSearch')?.value||'').toLowerCase();$('#hc231PlatformInstitutions').innerHTML=is.length?is.map(i=>`<div class="hc231PlatformItem"><div><b>${esc(i.display_name||i.name||i.id)}</b><div class="muted">${esc(i.id)} · datos ${esc(i.data_institution_id||i.id)}</div><div class="muted">${esc(i.description||'')}</div></div></div>`).join(''):'<div class="muted">Sin instituciones.</div>';const rows=us.filter(u=>!q||(`${u.username} ${u.name} ${u.role}`).toLowerCase().includes(q));$('#hc231PlatformUsers').innerHTML=rows.map(u=>`<div class="hc231PlatformItem"><div><b>${esc(u.name||u.username)}</b><div class="muted">@${esc(u.username)} · ${esc(u.role||'')}</div></div><div class="hc231PlatformActions">${u.username!==session?.username?`<button class="hcSettingsBtn" type="button" data-hc231-contact="${esc(u.username)}">Agregar a contactos</button>`:''}</div></div>`).join('')||'<div class="muted">Sin resultados.</div>'; }
-  async function createInstitution(){const name=String($('#hc231NewInstName')?.value||'').trim();if(!name)return;try{await req('createInstitution',{token:token(),id:String($('#hc231NewInstId')?.value||'').trim(),name,displayName:String($('#hc231NewInstDisplay')?.value||'').trim()||name,description:String($('#hc231NewInstDesc')?.value||'').trim(),institutionPassword:String($('#hc231NewInstPass')?.value||'')});['#hc231NewInstId','#hc231NewInstName','#hc231NewInstDisplay','#hc231NewInstDesc','#hc231NewInstPass'].forEach(x=>{if($(x))$(x).value=''});$('#msgKey337').textContent='';$('#hc231PlatformMsg').textContent='Institución creada correctamente.';await loadPlatform();}catch(e){$('#hc231PlatformMsg').textContent=e.message||e}}
+  async function createInstitution(){const name=String($('#hc231NewInstName')?.value||'').trim();if(!name)return;const submit=$('#hc231CreateInst');if(submit.disabled)return;submit.disabled=true;try{const result=await setupCall341('create',{token:token(),id:String($('#hc231NewInstId')?.value||'').trim(),name,displayName:String($('#hc231NewInstDisplay')?.value||'').trim()||name,description:String($('#hc231NewInstDesc')?.value||'').trim(),institutionPassword:String($('#hc231NewInstPass')?.value||'')});['#hc231NewInstId','#hc231NewInstName','#hc231NewInstDisplay','#hc231NewInstDesc','#hc231NewInstPass'].forEach(x=>{if($(x))$(x).value=''});$('#msgKey337').textContent='';const info=$('#hc231PlatformMsg');info.textContent='Institución creada. ';const b=document.createElement('button');b.className='btn';b.textContent='Ver clave inicial';b.type='button';b.onclick=()=>reveal341(result.id);info.append(b);await loadPlatform();}catch(e){$('#hc231PlatformMsg').textContent=e.message||e}finally{submit.disabled=false}}
   $('#hc231PlatformUserSearch')?.addEventListener('input',renderPlatform);$('#hc231PlatformSearchClear')?.addEventListener('click',()=>{$('#hc231PlatformUserSearch').value='';renderPlatform()});
   const oldSyncUI=window.syncSessionUI||syncSessionUI;const wrapped=function(){session=loadJSON(LS.session,null);if(session?.role==='superadmin'){showPlatformShell();return;}const r=oldSyncUI.apply(this,arguments);setTimeout(()=>{observerMode();injectTopButtons();refreshContacts(false);refreshNotifications(false)},40);return r;};window.syncSessionUI=wrapped;try{syncSessionUI=wrapped}catch(_){}
   try{const oldErr=hc207Err;hc207Err=function(e,prefix){const r=oldErr.apply(this,arguments);localNotification('sync','Sincronización pendiente',String(prefix||'Supabase')+': '+String(e?.message||e));return r;}}catch(_){}
@@ -48257,7 +48425,7 @@ async function saveSeedInstitution(){let logoData=undefined;const f=$('#hc232See
 let platformAdvanced=null;
 async function loadPlatformAdvanced(){if(session?.role!=='superadmin'||!token())return;try{platformAdvanced=await authReq('platformOverview',{token:token()});renderPlatformAdvanced();}catch(e){console.warn('platform advanced',e)}}
 function roleOpts(v){return [...(v==='cliente'?['cliente']:[]),'medico','enfermero','bioquimico','microbiologo','farmaceutico','imagenologo','nutricionista','hemoterapia','kinesiologo','administrativo','contabilidad','observador','admin'].map(x=>`<option value="${x}" ${x===v?'selected':''}>${x==='contabilidad'?'Contador':x}</option>`).join('')}
-function renderPlatformAdvanced(){const page=$('#hc231PlatformPage');if(!page||!platformAdvanced)return;let root=$('#hc232PlatformAdvanced');if(!root){root=document.createElement('div');root.id='hc232PlatformAdvanced';root.className='hc232PlatformAdvanced';page.appendChild(root);}const is=platformAdvanced.institutions||[],us=platformAdvanced.users||[],ms=platformAdvanced.memberships||[];root.innerHTML=`<div class="hc231PlatformCard"><h3 style="margin-top:0">Hospitalito · identidad del programa</h3><div class="hc232PlatformForm"><div class="field"><label>Nombre visible</label><input id="hc232ProgramName" value="${esc(platformAdvanced.settings?.programName||'Hospitalito')}"></div><div class="field"><label>Logo de Hospitalito</label><input id="hc232ProgramLogo" type="file" accept="image/*"></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn primary" id="hc232SaveProgramBrand">Guardar identidad del programa</button></div></div><div class="hc231PlatformCard"><h3 style="margin-top:0">Instituciones · edición completa</h3><div class="hc232PlatformGrid">${is.map((x,n)=>`<div class="hc232PlatformInst" data-inst-id="${esc(x.id)}"><div style="display:flex;gap:9px;align-items:center;"><img class="hc232LogoPreview" src="${x.logo_data||''}" alt=""><div><b>${esc(x.display_name||x.name||x.id)}</b><div class="muted">${esc(x.id)} · datos ${esc(x.data_institution_id||x.id)} · ${x.active===false?'desactivada':'activa'}</div></div></div><div class="hc232PlatformForm"><div class="field"><label>Nombre</label><input data-f="name" value="${esc(x.name||'')}"></div><div class="field"><label>Nombre visible</label><input data-f="displayName" value="${esc(x.display_name||'')}"></div><div class="field full"><label>Descripción</label><input data-f="description" value="${esc(x.description||'')}"></div><div class="field"><label>Nueva contraseña institucional</label><input data-f="password" type="password" placeholder="Opcional"></div><div class="field"><label>Logo</label><input data-f="logo" type="file" accept="image/*"></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn primary" data-inst-save="${esc(x.id)}">Guardar</button><button class="hcSettingsBtn" data-inst-inspect="${esc(x.id)}">Ver contenido</button><button class="hcSettingsBtn" data-inst-toggle="${esc(x.id)}" data-active="${x.active!==false}">${x.active===false?'Activar':'Desactivar'}</button><button class="hcSettingsBtn hc232Danger" data-inst-delete="${esc(x.id)}">Eliminar definitivamente</button></div><div class="hc232Inspect" data-inst-inspect-box="${esc(x.id)}" style="display:none;"></div></div>`).join('')}</div></div><div class="hc231PlatformCard"><h3 style="margin-top:0">Usuarios · gestión completa</h3><div class="hc232PlatformForm"><div class="field"><label>Usuario nuevo</label><input id="hc232NewUserName"></div><div class="field"><label>Nombre</label><input id="hc232NewUserDisplay"></div><div class="field"><label>Contraseña inicial</label><input id="hc232NewUserPass" type="password"></div><div class="field"><label>Rol inicial</label><select id="hc232NewUserRole">${roleOpts('medico')}</select></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn primary" id="hc232CreateUser">Crear usuario</button></div><div class="hc232PlatformGrid" style="margin-top:12px;">${us.map(u=>`<div class="hc232PlatformUser" data-user="${esc(u.username)}"><b>${esc(u.name||u.username)}</b><div class="muted">@${esc(u.username)} · ${u.active===false?'inactivo':'activo'}</div><div class="hc232PlatformForm"><div class="field"><label>Nombre</label><input data-uf="name" value="${esc(u.name||'')}"></div><div class="field"><label>Email</label><input data-uf="email" value="${esc(u.email||'')}"></div><div class="field"><label>Rol por defecto</label><select data-uf="role">${roleOpts(u.role||'medico')}</select></div><div class="field"><label>Restablecer contraseña</label><input data-uf="password" type="password" placeholder="Opcional"></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn primary" data-user-save="${esc(u.username)}">Guardar</button><button class="hcSettingsBtn" data-user-access="${esc(u.username)}">Accesos (${ms.filter(m=>m.username===u.username&&m.active!==false).length})</button>${u.username!==session?.username?`<button class="hcSettingsBtn" data-user-toggle="${esc(u.username)}" data-active="${u.active!==false}">${u.active===false?'Activar':'Desactivar'}</button><button class="hcSettingsBtn hc232Danger" data-user-delete="${esc(u.username)}">Eliminar</button>`:''}</div></div>`).join('')}</div></div>`;}
+function renderPlatformAdvanced(){const page=$('#hc231PlatformPage');if(!page||!platformAdvanced)return;let root=$('#hc232PlatformAdvanced');if(!root){root=document.createElement('div');root.id='hc232PlatformAdvanced';root.className='hc232PlatformAdvanced';page.appendChild(root);}const is=platformAdvanced.institutions||[],us=platformAdvanced.users||[],ms=platformAdvanced.memberships||[];root.innerHTML=`<div class="hc231PlatformCard"><h3 style="margin-top:0">Hospitalito · identidad del programa</h3><div class="hc232PlatformForm"><div class="field"><label>Nombre visible</label><input id="hc232ProgramName" value="${esc(platformAdvanced.settings?.programName||'Hospitalito')}"></div><div class="field"><label>Logo de Hospitalito</label><input id="hc232ProgramLogo" type="file" accept="image/*"></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn primary" id="hc232SaveProgramBrand">Guardar identidad del programa</button></div></div><div class="hc231PlatformCard"><h3 style="margin-top:0">Instituciones · edición completa</h3><div class="hc232PlatformGrid">${is.map((x,n)=>`<div class="hc232PlatformInst" data-inst-id="${esc(x.id)}"><div style="display:flex;gap:9px;align-items:center;"><img class="hc232LogoPreview" src="${x.logo_data||''}" alt=""><div><b>${esc(x.display_name||x.name||x.id)}</b><div class="muted">${esc(x.id)} · datos ${esc(x.data_institution_id||x.id)} · ${x.active===false?'desactivada':'activa'}</div></div></div><div class="hc232PlatformForm"><div class="field"><label>Nombre</label><input data-f="name" value="${esc(x.name||'')}"></div><div class="field"><label>Nombre visible</label><input data-f="displayName" value="${esc(x.display_name||'')}"></div><div class="field full"><label>Descripción</label><input data-f="description" value="${esc(x.description||'')}"></div><div class="field"><label>Nueva contraseña institucional</label><input data-f="password" type="password" placeholder="Opcional"></div><div class="field"><label>Logo</label><input data-f="logo" type="file" accept="image/*"></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn" type="button" data-initial341="${esc(x.id)}">Ver clave inicial</button><button class="hcSettingsBtn primary" data-inst-save="${esc(x.id)}">Guardar</button><button class="hcSettingsBtn" data-inst-inspect="${esc(x.id)}">Ver contenido</button><button class="hcSettingsBtn" data-inst-toggle="${esc(x.id)}" data-active="${x.active!==false}">${x.active===false?'Activar':'Desactivar'}</button><button class="hcSettingsBtn hc232Danger" data-inst-delete="${esc(x.id)}">Eliminar definitivamente</button></div><div class="hc232Inspect" data-inst-inspect-box="${esc(x.id)}" style="display:none;"></div></div>`).join('')}</div></div><div class="hc231PlatformCard"><h3 style="margin-top:0">Usuarios · gestión completa</h3><div class="hc232PlatformForm"><div class="field"><label>Usuario nuevo</label><input id="hc232NewUserName"></div><div class="field"><label>Nombre</label><input id="hc232NewUserDisplay"></div><div class="field"><label>Contraseña inicial</label><input id="hc232NewUserPass" type="password"></div><div class="field"><label>Rol inicial</label><select id="hc232NewUserRole">${roleOpts('medico')}</select></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn primary" id="hc232CreateUser">Crear usuario</button></div><div class="hc232PlatformGrid" style="margin-top:12px;">${us.map(u=>`<div class="hc232PlatformUser" data-user="${esc(u.username)}"><b>${esc(u.name||u.username)}</b><div class="muted">@${esc(u.username)} · ${u.active===false?'inactivo':'activo'}</div><div class="hc232PlatformForm"><div class="field"><label>Nombre</label><input data-uf="name" value="${esc(u.name||'')}"></div><div class="field"><label>Email</label><input data-uf="email" value="${esc(u.email||'')}"></div><div class="field"><label>Rol por defecto</label><select data-uf="role">${roleOpts(u.role||'medico')}</select></div><div class="field"><label>Restablecer contraseña</label><input data-uf="password" type="password" placeholder="Opcional"></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn primary" data-user-save="${esc(u.username)}">Guardar</button><button class="hcSettingsBtn" data-user-access="${esc(u.username)}">Accesos (${ms.filter(m=>m.username===u.username&&m.active!==false).length})</button>${u.username!==session?.username?`<button class="hcSettingsBtn" data-user-toggle="${esc(u.username)}" data-active="${u.active!==false}">${u.active===false?'Activar':'Desactivar'}</button><button class="hcSettingsBtn hc232Danger" data-user-delete="${esc(u.username)}">Eliminar</button>`:''}</div></div>`).join('')}</div></div>`;}
 async function fileData(input,max=650*1024){const f=input?.files?.[0];if(!f)return undefined;if(f.size>max)throw Error('La imagen debe pesar menos de 650 KB.');return await readFileAsDataURL(f)}
 async function editInstitution(id,card){try{const logo=await fileData(card.querySelector('[data-f="logo"]')),payload={token:token(),institutionId:id,name:card.querySelector('[data-f="name"]').value.trim(),displayName:card.querySelector('[data-f="displayName"]').value.trim(),description:card.querySelector('[data-f="description"]').value.trim(),newPassword:card.querySelector('[data-f="password"]').value};if(logo!==undefined)payload.logoData=logo;await authReq('platformUpdateInstitution',payload);toast?.('Institución actualizada');loadPlatformAdvanced();}catch(e){alert(e.message||e)}}
 async function inspectInstitution(id,card){const b=card.querySelector(`[data-inst-inspect-box="${CSS.escape(id)}"]`);try{const j=await authReq('institutionOverview',{token:token(),institutionId:id});b.style.display='block';b.textContent=`Registros por módulo:\n${Object.entries(j.counts||{}).map(([k,v])=>`${k}: ${v}`).join('\n')}\n\nCenso actual:\n${(j.census||[]).map(x=>`${x.area} · ${x.bed} · ${x.patientName}`).join('\n')||'Sin pacientes'}`;}catch(e){b.style.display='block';b.textContent=e.message||e}}
@@ -48304,7 +48472,7 @@ document.addEventListener('click',async e=>{
   if(e.target.closest('#hc231PlatformTop,#hc231PlatformRefresh'))setTimeout(loadPlatformAdvanced,200);
   if(e.target.closest('#hc232SaveProgramBrand')){try{const logo=await fileData($('#hc232ProgramLogo')),programName=String($('#hc232ProgramName')?.value||'Hospitalito').trim()||'Hospitalito',settings={programName};if(logo!==undefined)settings.programLogo=logo;await authReq('platformUpdateSettings',{token:token(),settings});toast?.('Identidad de Hospitalito guardada');applyPublicBrand()}catch(x){alert(x.message||x)}return}
   if(e.target.closest('#hc232CreateUser')){try{const username=$('#hc232NewUserName').value.trim(),name=$('#hc232NewUserDisplay').value.trim(),password=$('#hc232NewUserPass').value,role=$('#hc232NewUserRole').value;if(!username||!password)throw Error('Completá usuario y contraseña inicial.');await authReq('platformUpsertUser',{token:token(),user:{username,name:name||username,password,role,active:true,mustChangePassword:true}});loadPlatformAdvanced()}catch(x){alert(x.message||x)}return}
-  const isave=e.target.closest('[data-inst-save]');if(isave){editInstitution(isave.dataset.instSave,isave.closest('.hc232PlatformInst'));return}
+  const initial=e.target.closest('[data-initial341]');if(initial){reveal341(initial.dataset.initial341);return}const isave=e.target.closest('[data-inst-save]');if(isave){editInstitution(isave.dataset.instSave,isave.closest('.hc232PlatformInst'));return}
   const iinspect=e.target.closest('[data-inst-inspect]');if(iinspect){inspectInstitution(iinspect.dataset.instInspect,iinspect.closest('.hc232PlatformInst'));return}
   const itog=e.target.closest('[data-inst-toggle]');if(itog){try{await authReq('platformSetInstitutionActive',{token:token(),institutionId:itog.dataset.instToggle,active:itog.dataset.active!=='true'});loadPlatformAdvanced()}catch(x){alert(x.message||x)}return}
   const idel=e.target.closest('[data-inst-delete]');if(idel){const id=idel.dataset.instDelete;if(prompt(`Escribí ${id} para ELIMINAR definitivamente la institución y sus datos clínicos:`)!==id)return;try{await platformReq('deleteInstitution',{institutionId:id,confirm:id});loadPlatformAdvanced()}catch(x){alert(x.message||x)}return}
@@ -48425,7 +48593,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   }
   try{hcGlobalEnterInstitution=enterFast;window.hcGlobalEnterInstitution=enterFast;}catch(_){ }
   const login236=async function(username,password){
-    if(String(username).trim().toLowerCase()==='admin'){hc337Admin();return;}
+    if(String(username).trim().toLowerCase()==='admin'){return admin341(password);}
     const u=String(username||'').trim(),p=String(password||'');
     if(!u||!p){hcLoginMessage?.('Completá usuario y contraseña.');return;}
     hcLoginMessage?.('Ingresando…','info');hcBackendSetStatus?.('Supabase · autenticando…','warn');
@@ -48747,7 +48915,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 340;
+  const CURRENT_VERSION = 341;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -50408,7 +50576,7 @@ async function acceptLogin(a){window.HC335?.sound("login");if(a.user?.role==='cl
 let lastActivity=Date.now(),lastActor='',lockedUser='',lockedInst='',busy=false;
 window.hc280Locked=false;
 const idleKey=()=>`hc.v280.idle.${session?.username||''}`,lastKey=()=>`hc.v280.activity.${session?.username||''}`;
-const idleMinutes=()=>{const raw=localStorage.getItem(idleKey()),n=raw===null?0:Number(raw);return [0,2,5,10,15,30,60].includes(n)?n:0;};
+const idleMinutes=()=>{if(phone341())return 0;const raw=localStorage.getItem(idleKey()),n=raw===null?0:Number(raw);return [0,2,5,10,15,30,60].includes(n)?n:0;};
 function touched(){if(!session||window.hc280Locked)return;lastActivity=Date.now();localStorage.setItem(lastKey(),String(lastActivity));}
 function setMessage(root,text){root.querySelector('[data-security-message]').textContent=text;}
 async function hc285RestoreSeedForUnlock(password){
@@ -50419,7 +50587,7 @@ async function hc285RestoreSeedForUnlock(password){
   saveJSON(LS.session,session);
  }finally{window.HC337.call('logout',{token:answer.token},true).catch(()=>{})}
 }
-function lock(){if(!session||window.hc280Locked)return;window.hc280PersistDrafts?.();window.hc280Locked=true;lockedUser=session.username;lockedInst=session.institutionId;localStorage.setItem(`hc.v280.locked.${lockedUser}`,'1');document.body.classList.add('hc280IsLocked');
+function lock(){if(!session||window.hc280Locked)return;window.hc280PersistDrafts?.();window.hc280Locked=true;document.querySelectorAll('#initial341,#cameras341').forEach(d=>{d.close();d.remove()});lockedUser=session.username;lockedInst=session.institutionId;localStorage.setItem(`hc.v280.locked.${lockedUser}`,'1');document.body.classList.add('hc280IsLocked');
  const root=document.createElement('div');root.id='hc280Lock';root.className='hc280Overlay';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.innerHTML=`<div class="card"><h2>Sesión bloqueada</h2><p>Por seguridad, confirmá tu identidad para continuar. Tu borrador se conservó.</p><p><b>${escHTML(session.name||lockedUser)}</b></p><label for="hc280UnlockPassword">Contraseña</label><input id="hc280UnlockPassword" type="password" autocomplete="current-password"><button class="btn primary" data-unlock-password>${session.localSeed?'Entrar a Administración':'Continuar con contraseña'}</button><button class="btn" data-unlock-device ${secure()&&!session.localSeed?'':'disabled'}>Usar huella, rostro o PIN</button>${session.localSeed&&!localStorage.getItem('hc.deviceBinding.v279')&&!localStorage.getItem(LS.seedAdminToken)?'<p>Entrá a Administración → Institución para vincular este equipo.</p>':''}<p data-security-message role="status"></p><button class="btn" data-lock-exit>Salir</button></div>`;document.body.appendChild(root);document.querySelectorAll('#appMed,#appAdmin,#hc231PlatformPage,#hc284AccountPage').forEach(e=>e.inert=true);
  async function unlock(useDevice){if(busy)return;busy=true;try{setMessage(root,'Verificando…');let a;if(session.localSeed){if(useDevice)throw Error('El administrador local utiliza contraseña.');if(!session.deviceOwner)throw Error('Salí y volvé a ingresar como administrador.');await hc285RestoreSeedForUnlock(q('#hc280UnlockPassword').value);a=null;}else{a=useDevice?await authenticate(lockedUser):await passwordAuth(lockedUser,q('#hc280UnlockPassword').value);if(a.user.username!==lockedUser)throw Error('La cuenta verificada no coincide.');if(!a.user.isGlobalAdmin&&!a.institutions.some(i=>String(i.id)===String(lockedInst)))throw Error('Tu acceso a la institución cambió.');localStorage.setItem(LS.globalAuthToken,a.token);saveJSON(LS.globalAuthUser,a.user);saveJSON(LS.globalAuthInstitutions,a.institutions);session={...session,globalToken:a.token};saveJSON(LS.session,session);}
   window.hc280Locked=false;localStorage.removeItem(`hc.v280.locked.${lockedUser}`);root.remove();document.body.classList.remove('hc280IsLocked');document.querySelectorAll('#appMed,#appAdmin,#hc231PlatformPage,#hc284AccountPage').forEach(e=>e.inert=false);touched();if(session.localSeed&&!hcSeedAdminInstitutionReady()){setAdminTab('conf');hcUpdateSeedAdminAccessUI();}hcBackendEnsureSyncLoop?.();
@@ -50433,7 +50601,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){touched()
 window.addEventListener('storage',e=>{if(e.key===`hc.v280.locked.${session?.username}`&&e.newValue==='1')lock();if(e.key===lastKey())lastActivity=Math.max(lastActivity,Number(e.newValue||0));});
 setInterval(checkIdle,1000);
 async function openSecurity(){if(!session||session.localSeed)return;const old=q('#hc280Security');if(old){old.remove();return;}const root=document.createElement('div');root.id='hc280Security';root.className='hc280Overlay';root.style.background='rgba(2,12,24,.94)';root.innerHTML=`<div class="card"><h2>Acceso seguro</h2><p>Primero ingresá con tu contraseña. Luego vinculá la huella o el rostro que ya están registrados en este dispositivo. Hospitalito guarda una llave de acceso asociada a tu usuario.</p><details open><summary>Cómo preparar huella y reconocimiento facial</summary><p><b>Celular:</b> configurá huella, Face ID o reconocimiento admitido para llaves de acceso desde los ajustes de seguridad del teléfono. Al vincular, el teléfono solicitará la verificación.</p><p><b>Windows:</b> abrí Configuración → Cuentas → Opciones de inicio de sesión → Windows Hello. Para registrar el rostro se requiere una cámara compatible con Windows Hello; una cámara común no alcanza. También podés utilizar huella o PIN.</p><p>Si el dispositivo no tiene biometría compatible, podés continuar con el PIN del dispositivo o tu contraseña de Hospitalito. Cada equipo se vincula por separado.</p><a href="https://walterrigoni.github.io/hospitalito/" target="_blank" rel="noopener" class="btn small">Abrir la web segura de Hospitalito</a></details><label for="hc280IdleMinutes">Bloquear por inactividad</label><select id="hc280IdleMinutes">${[0,2,5,10,15,30,60].map(n=>`<option value="${n}" ${n===idleMinutes()?'selected':''}>${n?n+' minutos':'Mantener sesión en este dispositivo'}</option>`).join('')}</select><p>${secure()?'Podés activar una llave en este navegador.':'Para activar huella, rostro o PIN, abrí la web segura de Hospitalito.'}</p><label for="hc280EnrollPassword">Confirmar contraseña</label><input id="hc280EnrollPassword" type="password" autocomplete="current-password"><label for="hc280DeviceLabel">Nombre del dispositivo</label><input id="hc280DeviceLabel" placeholder="Ej.: Mi celular" maxlength="80"><button class="btn primary" data-enroll ${secure()?'':'disabled'}>Vincular huella, rostro o PIN de este dispositivo</button><div data-passkey-list></div><p data-security-message role="status"></p><button class="btn" data-security-close>Cerrar</button><button class="btn" data-security-lock>Bloquear ahora</button></div>`;document.body.appendChild(root);
- root.querySelector('[data-security-close]').onclick=()=>root.remove();root.querySelector('[data-security-lock]').onclick=()=>{root.remove();lock();};q('#hc280IdleMinutes').onchange=e=>{localStorage.setItem(idleKey(),e.target.value);touched();};
+ root.querySelector('[data-security-close]').onclick=()=>root.remove();root.querySelector('[data-security-lock]').onclick=()=>{root.remove();lock();};if(phone341()){q('#hc280IdleMinutes').disabled=true;q('#hc280IdleMinutes').title='El bloqueo automático por inactividad está desactivado en celulares.';}q('#hc280IdleMinutes').onchange=e=>{localStorage.setItem(idleKey(),e.target.value);touched();};
  async function list(){try{const r=await request('hospitalito-passkeys','list',{token:authToken()});const box=root.querySelector('[data-passkey-list]');box.innerHTML='<h3>Mis llaves de acceso</h3>'+r.credentials.map(x=>`<div class="hc280Notice">${escHTML(x.label)} <button type="button" class="btn small" data-revoke="${escHTML(x.id)}">Desactivar</button></div>`).join('');box.querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{try{const a=await passwordAuth(session.username,q('#hc280EnrollPassword').value);await request('hospitalito-passkeys','revoke',{token:a.token,credentialId:b.dataset.revoke});setMessage(root,'Llave desactivada.');await list();}catch(e){setMessage(root,e.message);}});}catch(e){setMessage(root,e.message);}}
  root.querySelector('[data-enroll]').onclick=async function(){this.disabled=true;try{const a=await passwordAuth(session.username,q('#hc280EnrollPassword').value);if(a.user.username!==session.username)throw Error('Cuenta inválida.');const o=await request('hospitalito-passkeys','registerOptions',{token:a.token}),pk={...o.options,challenge:dec(o.options.challenge),user:{...o.options.user,id:dec(o.options.user.id)},excludeCredentials:o.options.excludeCredentials?.map(x=>({...x,id:dec(x.id)})),authenticatorSelection:{...o.options.authenticatorSelection,userVerification:'required'}};const c=await window.hc306CreateCredential(pk,root);if(!c)throw Error('Activación cancelada.');await request('hospitalito-passkeys','registerVerify',{token:a.token,challengeId:o.challengeId,response:jsonCredential(c),label:q('#hc280DeviceLabel').value||'Mi dispositivo'});q('#hc280EnrollPassword').value='';setMessage(root,'Acceso con dispositivo activado.');await list();}catch(e){setMessage(root,e.name==='NotAllowedError'?'Activación cancelada. Tu acceso con contraseña sigue disponible.':e.message);}finally{this.disabled=!secure();}};
  if(secure())await list();
@@ -52210,7 +52378,7 @@ window.hc289ClientAccount=clientAccount;
 async function logoutClient(){const saved=window.hc289ClientSession;window.HC337.leave(saved?.token);localStorage.removeItem('hc289.client');window.hc289ClientSession=null;requestSerial++;locked=false;q('#hc289Portal')?.remove();q('#hc289Dialog')?.remove();q('#hc289ClientLock')?.remove();document.body.classList.remove('hc289Client');location.reload();}
 document.addEventListener('click',e=>{if(!window.hc289ClientSession||locked)return;const b=e.target.closest('button');if(!b||!b.closest('#hc289Portal'))return;if(b.dataset.appointmentAction){const booking=allBookings().find(item=>String(item.id)===b.dataset.appointmentId);if(booking&&window.HC317.canChange(booking))window.HC317.manage(booking,b.dataset.appointmentAction);else window.hc289Toast('El turno cambió. Actualizá Mis Turnos.');return;}if(b.hasAttribute('data-hc305-turnos')){openMyAppointments();return;}if(b.hasAttribute('data-hc305-calendar')){if(innerWidth<=760)q('#hc289Registry')?.classList.add('collapsed');calendarView();refresh();return;}if(b.dataset.hc305Filter){appointmentsTab=b.dataset.hc305Filter==='history'?'history':'upcoming';appointmentsView();return;}if(b.dataset.hc305Date){showAppointmentCalendar(b.dataset.hc305Date);return;}if(b.hasAttribute('data-hc305-refresh')){run(b,()=>refresh(),q('#hc305AppointmentStatus'));return;}if(b.hasAttribute('data-289-new'))newBooking();if(b.hasAttribute('data-hc314-close-section')){calendarView();main().querySelector('.hc310CalendarViewport')?.focus({preventScroll:true});return;}if(b.hasAttribute('data-289-back')){calendarView();refresh();}if(b.dataset['304Visit'])window.hc292Visit(b.dataset['304Visit']);if(b.hasAttribute('data-289-results'))resultsView();if(b.hasAttribute('data-289-refresh'))refresh(true);if(b.dataset['289Month'])changeMonth(Number(b.dataset['289Month']));if(b.dataset['289Day']&&!bookingUI)dayView(b.dataset['289Day']);if(b.dataset['289Booking']){const booking=data.bookings.find(x=>x.id===b.dataset['289Booking']);dayView(localDate(booking.starts_at));}if(b.dataset['289Admission']){const a=data.admissions[Number(b.dataset['289Admission'])];main().innerHTML='<button data-289-back>‹ Calendario</button><h2>Internación pasada</h2><p>'+E(a.institutionName)+' · '+E(window.HC313.dateTime(a.date))+'</p><pre class="hc289ResultText">'+E(a.summary||'Solicitá la documentación de esta internación a la institución.')+'</pre>';}if(b.dataset['289Cancel'])run(b,async()=>{await api('bookingStatus',{id:b.dataset['289Cancel'],status:'cancelled'});await refresh(true);});if(b.dataset['289File'])run(b,async()=>{const f=await api('reportFile',{id:b.dataset['289File'],index:Number(b.dataset.index)});if(/^https:\/\/frbuhczonftjtvmviehw\.supabase\.co\//.test(f.url))window.open(f.url,'_blank','noopener');});});
 for(const event of ['pointerdown','keydown','touchstart'])document.addEventListener(event,()=>{if(!locked)lastActivity=Date.now();},{passive:true});
-setInterval(()=>{if(!window.hc289ClientSession||document.hidden)return;if(!locked&&Number(localStorage.getItem('hc306.clientIdle.'+window.hc289ClientSession.user.username)||0)>0&&Date.now()-lastActivity>Number(localStorage.getItem('hc306.clientIdle.'+window.hc289ClientSession.user.username))*60000){locked=true;q('#hc289Portal').inert=true;q('#hc289AccountMenu').hidden=true;const preserved=q('#hc289Dialog');if(preserved){preserved.id='hc289PreservedDialog';preserved.inert=true;}const el=dialog('Sesión bloqueada','<p>Confirmá tu contraseña para continuar. Tu formulario se conserva.</p><form><input type="password" name="password" autocomplete="current-password" aria-label="Contraseña" required><p><button type="submit">Continuar</button><button type="button" id="hc289LockedDevice">Huella, rostro o PIN</button><button type="button" id="hc289LockedExit">SALIR</button></p><p role="status"></p></form>');el.id='hc289ClientLock';el.style.zIndex=2147483646;el.querySelector('[data-289-close]').remove();el.querySelector('#hc289LockedExit').onclick=logoutClient;const device=el.querySelector('#hc289LockedDevice');device.disabled=location.origin!=='https://walterrigoni.github.io'||!window.PublicKeyCredential;device.onclick=e=>run(e.currentTarget,async()=>{const a=await window.hc280Access.authenticate(window.hc289ClientSession.user.username);if(a.user.role!=='cliente')throw Error('Cuenta no habilitada para el portal.');window.hc289ClientSession={token:a.token,user:a.user};localStorage.setItem('hc289.client',JSON.stringify(window.hc289ClientSession));locked=false;lastActivity=Date.now();el.remove();const preserved=q('#hc289PreservedDialog');if(preserved){preserved.id='hc289Dialog';preserved.inert=false;}q('#hc289Portal').inert=false;await refresh();},el.querySelector('[role=status]'));el.querySelector('form').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{const a=await window.hc230AuthRequest('authenticateUser',{username:window.hc289ClientSession.user.username,password:e.target.elements.password.value});if(a.user.role!=='cliente')throw Error('Esta cuenta ya no tiene acceso al portal.');window.hc289ClientSession={token:a.token,user:a.user};localStorage.setItem('hc289.client',JSON.stringify(window.hc289ClientSession));locked=false;lastActivity=Date.now();el.remove();const preserved=q('#hc289PreservedDialog');if(preserved){preserved.id='hc289Dialog';preserved.inert=false;}q('#hc289Portal').inert=false;await refresh();},el.querySelector('[role=status]'));};}else if(!locked)refresh();},8000);
+setInterval(()=>{if(!window.hc289ClientSession||document.hidden)return;if(!phone341()&&!locked&&Number(localStorage.getItem('hc306.clientIdle.'+window.hc289ClientSession.user.username)||0)>0&&Date.now()-lastActivity>Number(localStorage.getItem('hc306.clientIdle.'+window.hc289ClientSession.user.username))*60000){locked=true;q('#hc289Portal').inert=true;q('#hc289AccountMenu').hidden=true;const preserved=q('#hc289Dialog');if(preserved){preserved.id='hc289PreservedDialog';preserved.inert=true;}const el=dialog('Sesión bloqueada','<p>Confirmá tu contraseña para continuar. Tu formulario se conserva.</p><form><input type="password" name="password" autocomplete="current-password" aria-label="Contraseña" required><p><button type="submit">Continuar</button><button type="button" id="hc289LockedDevice">Huella, rostro o PIN</button><button type="button" id="hc289LockedExit">SALIR</button></p><p role="status"></p></form>');el.id='hc289ClientLock';el.style.zIndex=2147483646;el.querySelector('[data-289-close]').remove();el.querySelector('#hc289LockedExit').onclick=logoutClient;const device=el.querySelector('#hc289LockedDevice');device.disabled=location.origin!=='https://walterrigoni.github.io'||!window.PublicKeyCredential;device.onclick=e=>run(e.currentTarget,async()=>{const a=await window.hc280Access.authenticate(window.hc289ClientSession.user.username);if(a.user.role!=='cliente')throw Error('Cuenta no habilitada para el portal.');window.hc289ClientSession={token:a.token,user:a.user};localStorage.setItem('hc289.client',JSON.stringify(window.hc289ClientSession));locked=false;lastActivity=Date.now();el.remove();const preserved=q('#hc289PreservedDialog');if(preserved){preserved.id='hc289Dialog';preserved.inert=false;}q('#hc289Portal').inert=false;await refresh();},el.querySelector('[role=status]'));el.querySelector('form').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{const a=await window.hc230AuthRequest('authenticateUser',{username:window.hc289ClientSession.user.username,password:e.target.elements.password.value});if(a.user.role!=='cliente')throw Error('Esta cuenta ya no tiene acceso al portal.');window.hc289ClientSession={token:a.token,user:a.user};localStorage.setItem('hc289.client',JSON.stringify(window.hc289ClientSession));locked=false;lastActivity=Date.now();el.remove();const preserved=q('#hc289PreservedDialog');if(preserved){preserved.id='hc289Dialog';preserved.inert=false;}q('#hc289Portal').inert=false;await refresh();},el.querySelector('[role=status]'));};}else if(!locked)refresh();},8000);
 let saved;try{saved=JSON.parse(localStorage.getItem('hc289.client')||'null');}catch{}if(saved?.token&&saved.user?.role==='cliente')setTimeout(()=>window.hc289EnterClient(saved),50);
 })();
 
@@ -56738,7 +56906,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v340';document.title='Hospitalito · Historia Clínica Digital · v340';
+window.HC_DEMO_VERSION='v341';document.title='Hospitalito · Historia Clínica Digital · v341';
 })();
 
 </script>
@@ -58578,6 +58746,10 @@ window.HC335=(()=>{
  for(const pair of 'pacinte:paciente pasiente:paciente pacietne:paciente pacinete:paciente pacienet:paciente paciante:paciente paciene:paciente pacietne:paciente paciennte:paciente evolusion:evolución evoluccion:evolución evolucíon:evolución tratamieto:tratamiento tratamineto:tratamiento tratamieno:tratamiento tratameinto:tratamiento precenta:presenta presneta:presenta presnta:presenta preseta:presenta establle:estable estabel:estable difucultad:dificultad dificutad:dificultad respiartoria:respiratoria respirtoria:respiratoria respitaroria:respiratoria respiratioria:respiratoria antecedetes:antecedentes antecendentes:antecedentes antencedentes:antecedentes antecedntes:antecedentes analisís:análisis precion:presión presion:presión dagnostico:diagnóstico diagnostco:diagnóstico diganostico:diagnóstico diangostico:diagnóstico hipertencion:hipertensión hipotencion:hipotensión infeccion:infección infecion:infección neumonia:neumonía neumoníaa:neumonía exámen:examen conciente:consciente exelente:excelente saturacion:saturación labortorio:laboratorio laboratiorio:laboratorio medicasion:medicación medicacion:medicación hemodinamicamente:hemodinámicamente hemodinamica:hemodinámica indicacion:indicación evaulacion:evaluación evaluacion:evaluación nesecita:necesita nesesita:necesita evolucina:evoluciona evolucioan:evoluciona evolucionaá:evoluciona desorientacion:desorientación internaicon:internación ingresaá:ingresa ingersó:ingresó recive:recibe recivió:recibió escrivir:escribir ortografia:ortografía ortogarfia:ortografía oracion:oración parrafo:párrafo uusuario:usuario acutalmente:actualmente actualemnte:actualmente frencuencia:frecuencia freceuncia:frecuencia solicta:solicita solisita:solicita doloror:dolor controlol:control'.split(' ')){
    const [a,b]=pair.split(':');words.set(a,b);
  }
+ for(const term of 'abdómenes acentuación ácido ácidos acción activación agitación albúmina alergología alteración ambulatoria analgésico analgésica antibióticas anticoagulación antipirético aplicación autorización bacteriología balón bioquímicos broncoaspiración cardíacos catéteres cefálica células cirugía clínicas coagulación colocación complicación configuración conexión contracción corrección débito decúbito desaturación deshidratación desorientación día diámetros disfunción diurética documentación dosificación ecocardiograma educación elevación embolización emisión endoscópica endovenosa espontánea espontáneo espontáneamente exámenes farmacológico fiebrícula fibrilación fisiológica fisiológico fórmula fórmulas frecuencia gástrica gástrico generación gestión glucémicos gramática hemático hemoglobínico hídrica hiperglucémico hipertensiva hipotérmica hipótesis institución intervención invasión isquémica isquémico lactancia lesión localización máquinas máximo máxima mecánico médicos metodología métodos microbiología mínima mínimo modificación módulo náusea neumonías número números ósea óptimo ortográfico otorrinolaringología oxigenoterapia oxígeno parálisis patología pediátrica petición posición postquirúrgico prescripción presión programación prótesis próxima próximo púrpura punción radiografía radiografías radiología reacción recepción récord recuperación reevaluación régimen región respiración reanimación reintubación repercusión resolución restricción retención rotación sábado selección séptica sesión situación síndrome síntoma síntomas suspensión técnica técnicas teléfono terapéuticas torácica torácico transfusión transmisión tráquea trombólisis última último últimos vómitos'.split(' ')){
+  const k=term.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if(k!==term)words.set(k,term);
+ }
  const protectedWord=/^(?:mg|mcg|ug|kg|g|mgdl|gr|ml|mm|cm|mmhg|meq|mmol|mol|dl|l|h|hs|min|seg|ph|pa|vo|im|iv|ev|sc|ui|bpm|dr|dra|sr|sra|lic|prof|tel|ej|aprox|etc|vs|pág|nro|av|adm|dx|tx|rx|sat|fr|fc|ta|sf|sol|comp|amp|tab|cp|temp|esp|resp|art|izq|der|abd|ext|inf|sup|lab|card|fig|cód|pte|pza)$/i;
  const starts=(left,word)=>{
    if(/(?:^|\n)[\t «“"'(¿¡•\-–—]*$/u.test(left))return true;
@@ -58641,7 +58813,7 @@ window.HC335=(()=>{
    if(off)return {seen:raw,raw,pins,changes};
    for(const m of raw.matchAll(/[\p{L}\p{M}]+/gu)){
      const w=m[0],at=m.index,end=at+w.length;
-     if(pins.some(([a,b])=>at<b&&end>a)||!/^[a-záéíóúüñA-ZÁÉÍÓÚÜÑ][a-záéíóúüñ]*$/u.test(w))continue;
+     if(pins.some(([a,b])=>at<b&&end>a)||!/^(?:[a-záéíóúüñA-ZÁÉÍÓÚÜÑ][a-záéíóúüñ]*|VIA|DIA|[A-ZÁÉÍÓÚÜÑ]{4,})$/u.test(w))continue;
      const prev=raw.slice(Math.max(0,at-80),at),next=raw.slice(end,end+60);
      if(/[\d_@/#%=+\-]$/.test(prev)||/^[\d_@/=%+\-]/.test(next)||/\S*(?:@|:\/\/|www\.)\S*$/i.test(prev)||/^\.\p{L}/u.test(next))continue;
      const key=w.toLocaleLowerCase('es'),start=starts(prev,w);
@@ -58651,11 +58823,11 @@ window.HC335=(()=>{
        if(key==='esta'&&/^\s+(?:estable|afebril|orientad[oa]|l[uú]cid[oa]|consciente|internad[oa]|pendiente|mejor|peor|despiert[oa]|sedad[oa]|compensad[oa]|asintom[aá]tic[oa]|hemodin[aá]micamente)(?=\s|[.,!?;:]|$)/i.test(next))correction='está';
        if(key==='medico'&&/(?:\bel|\bun|\bal|\bdel|tratamiento|control|informe|equipo|criterio|servicio)\s+$/i.test(prev))correction='médico';
        if(key==='fisico'&&/examen\s+$/i.test(prev))correction='físico';
-       if(key==='via'&&/^\s+(oral|venosa|central|perif[eé]rica|a[eé]rea)\b/i.test(next))correction='vía';
+       if(key==='via'&&/^\s+(oral|venosa|central|perif[eé]rica|a[eé]rea|enteral|parenteral|intravenosa|subcut[aá]nea|intramuscular)\b/i.test(next))correction='vía';
 
      }
      const cap=start&&!/^(?:mg|ml|mcg|kg|mmol|ph|mmhg|meq|cm|mm|g|m|h|s|dl|l|ui|ug|min|ev|iv|sc|im|vo|mmhg)$/i.test(w);
-     let value=correction||w;
+     let value=correction||w;if(correction&&w===w.toLocaleUpperCase('es'))value=correction.toLocaleUpperCase('es');
      if(cap||w[0]!==key[0])value=value[0].toLocaleUpperCase('es')+value.slice(1);
      if(value===w)continue;
      seen+=raw.slice(position,at);
@@ -58902,6 +59074,10 @@ window.HC335=(()=>{
    '<footer class="all335"><span role="status"></span>'+(c?'<button type="button" class="btn" data-switch>'+(blocked?'Reactivar':'Suspender')+'</button>':'')+'<button type="submit" class="btn primary">Guardar ficha</button></footer></form>';
    page.scrollTop=0;
    const form=q('form'),f=form.elements,status=q('[role=status]');
+   if(inst&&id){
+    const b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Ver clave inicial';
+    b.onclick=()=>{if(valid())reveal341(id)};form.querySelector('fieldset').append(b);
+   }
    let dirty=false,saving=false;
    q('[data-back]').onclick=()=>{if(!saving&&(!dirty||confirm('¿Descartar los cambios de esta ficha?')))main()};
    const refresh=()=>{
@@ -59010,6 +59186,119 @@ body:has(>#sync337) #note336{bottom:calc(68px + env(safe-area-inset-bottom))}
  #medNutricion .hc324Actions{gap:4px}
  #medNutricion .hc324Actions .btn{flex:1 0 auto;padding:5px 6px!important;margin:0}
 }
+</style>
+<style id="surfaces341">
+/* Screen only. Transparent borders preserve the hit area and existing grid geometry.
+   Layer priority also covers legacy unlayered !important theme selectors. */
+@layer surfaces341 {
+@media screen and (forced-colors:none){
+ body{
+  --paper341:var(--hc-theme-surface,#142337);--ink341:var(--hc-theme-text,#f2f7fc);
+  --base341:var(--hc-theme-bg,#0a1420);--accent341:var(--hc-theme-accent,#67b3ff);
+  --raised341:color-mix(in srgb,var(--paper341) 89%,var(--accent341));
+  --control341:color-mix(in srgb,var(--paper341) 81%,var(--accent341));
+  --field341:color-mix(in srgb,var(--base341) 75%,black);
+  --row341:color-mix(in srgb,var(--paper341) 92%,var(--ink341));
+  --muted341:color-mix(in srgb,var(--ink341) 80%,var(--paper341));
+ }
+ body:is([data-hc289-mode=light],[data-hc-theme=light]:not([data-hc289-mode])){
+  --field341:color-mix(in srgb,#eff4fa 94%,var(--accent341));
+  --raised341:color-mix(in srgb,white 88%,var(--accent341));
+  --row341:color-mix(in srgb,white 94%,var(--accent341));
+ }
+ body :where(div,article,section,header,main,aside,footer,nav,fieldset,form,table,tr,td,th,figure,dialog,summary,details,li,label,button,.btn,.tab,.chip,.badge,.pill,textarea,select,input:not([type=checkbox],[type=radio],[type=color],[type=range]),[role=button],.hc260Dose,#sync337):not(:where([role=slider],[role=switch],.switch,.slider,.spinner,.loader,.hcAlarm,.hcDoseDot,.dot,.statusDot,[class*=swatch i],[class*=resize i],[class*=handle i],[class*=spinner i],[class*=avatar i],[class*=glyph i],[class*=graph i],[class*=dot i],[class*=chart i],[class*=marker i],[class*=progress i],[class*=track i],[class*=thumb i],[class*=shape i],[class*=arrow i],[class*=checkmark i],[class*=slider i],[class*=toggle i],[class*=legend i],.hc333Sheet *,[contenteditable=true] *,[data-keep-line])){
+  border-color:transparent!important;
+ }
+ body :is(.card,.btn,button,.tab,.pill,.chip,fieldset,details,.moduleListItem,.labHistoryItem,.hc289Panel,.hcSettingsCard,.hc320Rich,select,textarea,input:not([type=checkbox],[type=radio],[type=color],[type=range]),.prListItem,.hcRxMedicationGrid,.hcRxMedicationSchedule,.hcRxCompactPrep,.topbar,.medModuleTabs,.censoItem,.miniBox):not(:focus-visible,:focus-within,[class*=alert i],[class*=alarm i],[role=switch]){
+  box-shadow:none!important;
+ }
+ body :where(.btn,button,input,select,textarea,[tabindex],summary,a,[contenteditable=true]):focus-visible{
+   outline:3px solid var(--accent341)!important;outline-offset:2px!important
+ }
+ body :where(input,select,textarea):is([aria-invalid=true],:user-invalid){outline:2px solid #e35656!important;outline-offset:1px}
+ body :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=submit],[type=button],[type=image],[type=hidden]),textarea,select,option,.hc320RichInput):not(.hc333Sheet *,[class*=alert i],[class*=danger i],[class*=abnormal i],[class*=critical i],[aria-invalid=true],[style*="background-color"]){
+  background-color:var(--field341)!important;color:var(--ink341)!important;-webkit-text-fill-color:var(--ink341)!important;caret-color:currentColor!important
+ }
+ body :is(input,textarea)::placeholder{color:var(--muted341)!important;-webkit-text-fill-color:var(--muted341)!important;opacity:1!important}
+ body :is(input,textarea):autofill{box-shadow:0 0 0 1000px var(--field341) inset!important;-webkit-text-fill-color:var(--ink341)!important}
+ body :is(.hc320Rich,.hc320RichTools,.miniBox,.hcSettingsCard,.hc289Panel,.labHistoryItem,.hcServiceRxItem,.hc231PlatformItem,.hcSettingsPage fieldset,.moduleTinyCard,.customer335):not([class*=alert i],[class*=active i],[data-state],[class*=urgent i],[class*=selected i],[class*=q338],[aria-selected=true]){
+  background-color:var(--paper341)!important;color:var(--ink341)!important
+ }
+ body :is(#medPanel,#appAdmin,#hcSettingsModal,#hc289Portal,.hc231Platform,#loginWrap) .btn:not(.primary,.danger,.active,.selected,.success,.warn,.warning,.ok,.green,.red,.secondary,.link,.ghost,.hc323IconOnly,[class*=close i],[class*=back i],[class*=alert i],[class*=alarm i],[class*=print i],[class*=dismiss i],[class*=switch i],[class*=delete i],[class*=urgent i],[class*=selected i],[class*=active i],[class*=visto i],[class*=danger i],[class*=toggle i],[style*=background],[aria-pressed=true],[aria-selected=true],[aria-expanded=true],[data-medtab],[data-admin-tab],[data-state],[data-kind],[data-role],#btnForgotPassword,.hc260Dose *,[class*=calendar i] *){
+  background-color:var(--control341)!important;color:var(--ink341)!important;-webkit-text-fill-color:var(--ink341)!important
+ }
+ body :is(.btn,button):not(:disabled):active{filter:brightness(.89)}
+ body :is(.card,.hcSettingsCard,.hc289Panel,.hc231PlatformCard,.moduleTinyCard)>.card:not([class*=alert i],[class*=active i],[class*=selected i]){background-color:var(--raised341)!important}
+ body #medPanel,body #appMed>#hcMedCensusSidebar{background:var(--base341)!important}
+ body #medPres :is(.presDailyCompactCard,#prMedicationEditor,.freeTextRxBox),body #loginWrap>.card{
+  background:var(--raised341)!important;color:var(--ink341)!important
+ }
+ body #medPres :is(.hcRxCompactPrep,.hc260Dose,.hcRxMedicationVia,.hcRxMedicationSchedule,.hcRxMedicationControls,.presDailyToolbar,.hcRxMedicationGrid,.prListItem,.hc325IndicationList){
+  border-color:transparent!important
+ }
+ body #medPres :is(.hcRxMedicationVia,.hcRxMedicationSchedule,.hcRxMedicationControls,.hcRxMedicationGrid,.hcRxCompactPrep){box-shadow:none!important}
+ body #medPres .prListItem:not(.hcNurseItemAlert,[class*=alert i],[class*=warn i],[class*=critical i]){
+  background:var(--paper341)!important;border-radius:8px!important;padding-inline:7px!important
+ }
+ body #medPres .prListItem:nth-child(even):not(.hcNurseItemAlert,[class*=alert i],[class*=warn i],[class*=critical i]){background:var(--row341)!important}
+ body #medPres .hcRxMedicationSchedule .hc260Dose:not(.done,.observed,.hc275DoseAlert){background-color:var(--raised341)!important;color:var(--ink341)!important;border-radius:5px!important}
+ body #medPres .hcRxCompactPrep::before{content:"· ";font-weight:700}
+ body #medPres .hcRxCompactPrep:empty::before{content:none}
+ body :is(.hc325RxPencil,.hc306RxEdit){background-color:var(--control341)!important;color:var(--ink341)!important}
+ body :is(.hc325IndicationList,.medModuleTabs,#hc306ClinicalHeader){box-shadow:none!important}
+ body :is(.hcSettingsPage,.hc231PlatformCard,.labTwoCols,.hc289Panel,#adminConf,.hcServiceRxPatient) :where(fieldset,.miniBox,.hcServiceRxItem,.hc231PlatformItem):nth-child(even),
+ body .customer335:nth-child(even){background-color:var(--row341)!important}
+ body table:not([class*=chart i],[class*=calendar i])>tbody>tr:nth-child(even):not([class],[style]){background-color:var(--row341)!important}
+ body table>thead>tr>th:not([style],[class]){background-color:var(--raised341)!important;color:var(--ink341)!important}
+ body hr{border-color:transparent!important;background:none!important}
+ body :is(dialog.h337,dialog.hc323Dialog,.hc280Overlay>.card,.hcSettingsModal,.hcRxDetailsModalCard,.hc231PlatformCard){
+  color:var(--ink341)!important;background:var(--paper341)!important;color-scheme:inherit
+ }
+ body :is(dialog.h337,dialog.hc323Dialog,.hc280Overlay>.card,.hcSettingsModal,.hcRxDetailsModalCard) :is(h1,h2,h3,legend,p,label,.muted,[role=status]){color:var(--ink341)!important}
+ body dialog.h337 button:not([type=submit],.primary,.danger,.exit){background:var(--control341)!important;color:var(--ink341)!important}
+ body :is(dialog.h337,dialog.hc323Dialog) .exit{color:var(--ink341)!important;background:transparent!important;position:absolute;inset:6px 7px auto auto;font-size:26px!important;height:42px;width:42px;line-height:1!important;padding:0!important}
+ body dialog.h337 h2{padding-right:32px}
+ body dialog.h337 :is(.primary,button[type=submit]){color:white!important;background:#086459!important}
+ body .monCard{background:#071526!important;color:#f5f9ff!important;box-shadow:none!important}
+ body .monCard.selected{background:#103936!important}
+ body .monCard :is(.monBed,.monPatient,.monConfig label,.monConfig summary,.monStatus:not(.online,.error,.demo)){color:#f5f9ff!important}
+ body #setup341{--ink341:var(--a-text);--paper341:var(--a-surface);--base341:var(--a-bg);--field341:var(--a-bg);--accent341:var(--a-accent);--muted341:var(--a-muted);background:var(--a-bg)!important;color:var(--a-text)!important}
+ body #setup341 :is(header,section){background:var(--a-surface)!important;color:var(--a-text)!important}
+ body #setup341 :is(label,h1,h2,p,strong){color:inherit!important}
+ body #setup341 button,body #setup341 #badge341{background:var(--a-surface2)!important;color:var(--a-text)!important;-webkit-text-fill-color:currentColor!important}
+ body #setup341 :is(button.primary,button[aria-pressed=true]){background:#087360!important;color:white!important}
+ body #setup341 :is(input,select,option){background:var(--a-bg)!important;color:var(--a-text)!important;-webkit-text-fill-color:var(--a-text)!important}
+}
+}
+#setup341{width:100%;height:100dvh;max-width:none;max-height:none;inset:0;box-sizing:border-box;border:0;margin:0;padding:0;overflow:auto;font:16px/1.45 system-ui}
+#setup341::backdrop{background:#091626}
+#setup341 header,#setup341 header>div,#setup341 nav,#setup341 .title341,#setup341 .buttons341{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#setup341 header{justify-content:space-between;padding:12px clamp(12px,4vw,60px)}
+#setup341 header strong{font-size:20px;letter-spacing:-.03em}
+#setup341 main{width:min(1120px,94%);margin:20px auto}
+#setup341 nav button{flex:1 1 auto}
+#setup341 .title341{margin:22px 0 14px}
+#setup341 #badge341{margin-left:auto;padding:5px 10px;font-size:13px;border-radius:8px}
+#setup341 h1{font-size:clamp(19px,3vw,26px);margin:0}
+#setup341 section,#setup341 main>[role=status]{max-width:740px;margin:auto}
+#setup341 section{padding:clamp(14px,3vw,32px);border-radius:15px}
+#setup341 h2{font-size:20px;margin:0 0 10px}
+#setup341 p{margin:0 0 16px}
+#setup341 button,#setup341 input,#setup341 select{min-height:44px;font:inherit;border:0;border-radius:9px;padding:9px 13px;box-sizing:border-box}
+#setup341 button{cursor:pointer;font-size:14px;font-weight:650}
+#setup341 [data-back]{background:none!important;font-size:24px;padding:1px 9px}
+#setup341 label{display:grid;gap:6px;font-size:14px;font-weight:600}
+#setup341 input:not([type=checkbox]),#setup341 select{width:100%;min-width:0}
+#setup341 form,#setup341 .grid341{display:grid;gap:16px}
+#setup341 .grid341{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+#setup341 .sound335{display:flex}
+#setup341 .buttons341,#setup341 [role=status]{margin-top:16px}
+#setup341[data-mode=light]{color-scheme:light}
+#setup341[data-mode=dark]{color-scheme:dark}
+#setup341 .primary{justify-self:start}
+@media(max-width:550px){#setup341 main{margin-top:10px}#setup341 nav{gap:5px}#setup341 nav button{padding:7px;font-size:13px;min-height:38px}#setup341 header{padding:8px}#setup341 .title341{margin:13px 0}#setup341 header strong{font-size:17px}#setup341 .primary{width:100%}}
+#cameras341 section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:8px;margin:16px 0}
+#cameras341 [data-channel]{background:var(--base341);color:var(--ink341);border-radius:10px;display:grid;place-items:center;min-height:110px}
 </style>
 </body>
 </html>

@@ -1,12 +1,19 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v340**.
+Sistema Digital de Historia Clínica. Versión actual **v341**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v340](Hospitalito_v340.html)
+- [Archivo HTML v341](Hospitalito_v341.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+## Novedades de v341
+
+- Espacio ADMIN con vinculación por navegador y preferencias antes y después de vincularse.
+- Consulta protegida de la clave inicial para altas nuevas desde Hospitalito.
+- Fondos diferenciados en ambos temas, corrección de tildes, vistas de cámaras futuras y ajuste de inactividad en celulares.
+- [Alcance, pruebas, límites y reversión](v341/README.md)
 
 ## Novedades de v340
 

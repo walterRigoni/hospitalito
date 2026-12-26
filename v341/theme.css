@@ -1,0 +1,111 @@
+/* Screen only. Transparent borders preserve the hit area and existing grid geometry.
+   Layer priority also covers legacy unlayered !important theme selectors. */
+@layer surfaces341 {
+@media screen and (forced-colors:none){
+ body{
+  --paper341:var(--hc-theme-surface,#142337);--ink341:var(--hc-theme-text,#f2f7fc);
+  --base341:var(--hc-theme-bg,#0a1420);--accent341:var(--hc-theme-accent,#67b3ff);
+  --raised341:color-mix(in srgb,var(--paper341) 89%,var(--accent341));
+  --control341:color-mix(in srgb,var(--paper341) 81%,var(--accent341));
+  --field341:color-mix(in srgb,var(--base341) 75%,black);
+  --row341:color-mix(in srgb,var(--paper341) 92%,var(--ink341));
+  --muted341:color-mix(in srgb,var(--ink341) 80%,var(--paper341));
+ }
+ body:is([data-hc289-mode=light],[data-hc-theme=light]:not([data-hc289-mode])){
+  --field341:color-mix(in srgb,#eff4fa 94%,var(--accent341));
+  --raised341:color-mix(in srgb,white 88%,var(--accent341));
+  --row341:color-mix(in srgb,white 94%,var(--accent341));
+ }
+ body :where(div,article,section,header,main,aside,footer,nav,fieldset,form,table,tr,td,th,figure,dialog,summary,details,li,label,button,.btn,.tab,.chip,.badge,.pill,textarea,select,input:not([type=checkbox],[type=radio],[type=color],[type=range]),[role=button],.hc260Dose,#sync337):not(:where([role=slider],[role=switch],.switch,.slider,.spinner,.loader,.hcAlarm,.hcDoseDot,.dot,.statusDot,[class*=swatch i],[class*=resize i],[class*=handle i],[class*=spinner i],[class*=avatar i],[class*=glyph i],[class*=graph i],[class*=dot i],[class*=chart i],[class*=marker i],[class*=progress i],[class*=track i],[class*=thumb i],[class*=shape i],[class*=arrow i],[class*=checkmark i],[class*=slider i],[class*=toggle i],[class*=legend i],.hc333Sheet *,[contenteditable=true] *,[data-keep-line])){
+  border-color:transparent!important;
+ }
+ body :is(.card,.btn,button,.tab,.pill,.chip,fieldset,details,.moduleListItem,.labHistoryItem,.hc289Panel,.hcSettingsCard,.hc320Rich,select,textarea,input:not([type=checkbox],[type=radio],[type=color],[type=range]),.prListItem,.hcRxMedicationGrid,.hcRxMedicationSchedule,.hcRxCompactPrep,.topbar,.medModuleTabs,.censoItem,.miniBox):not(:focus-visible,:focus-within,[class*=alert i],[class*=alarm i],[role=switch]){
+  box-shadow:none!important;
+ }
+ body :where(.btn,button,input,select,textarea,[tabindex],summary,a,[contenteditable=true]):focus-visible{
+   outline:3px solid var(--accent341)!important;outline-offset:2px!important
+ }
+ body :where(input,select,textarea):is([aria-invalid=true],:user-invalid){outline:2px solid #e35656!important;outline-offset:1px}
+ body :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=submit],[type=button],[type=image],[type=hidden]),textarea,select,option,.hc320RichInput):not(.hc333Sheet *,[class*=alert i],[class*=danger i],[class*=abnormal i],[class*=critical i],[aria-invalid=true],[style*="background-color"]){
+  background-color:var(--field341)!important;color:var(--ink341)!important;-webkit-text-fill-color:var(--ink341)!important;caret-color:currentColor!important
+ }
+ body :is(input,textarea)::placeholder{color:var(--muted341)!important;-webkit-text-fill-color:var(--muted341)!important;opacity:1!important}
+ body :is(input,textarea):autofill{box-shadow:0 0 0 1000px var(--field341) inset!important;-webkit-text-fill-color:var(--ink341)!important}
+ body :is(.hc320Rich,.hc320RichTools,.miniBox,.hcSettingsCard,.hc289Panel,.labHistoryItem,.hcServiceRxItem,.hc231PlatformItem,.hcSettingsPage fieldset,.moduleTinyCard,.customer335):not([class*=alert i],[class*=active i],[data-state],[class*=urgent i],[class*=selected i],[class*=q338],[aria-selected=true]){
+  background-color:var(--paper341)!important;color:var(--ink341)!important
+ }
+ body :is(#medPanel,#appAdmin,#hcSettingsModal,#hc289Portal,.hc231Platform,#loginWrap) .btn:not(.primary,.danger,.active,.selected,.success,.warn,.warning,.ok,.green,.red,.secondary,.link,.ghost,.hc323IconOnly,[class*=close i],[class*=back i],[class*=alert i],[class*=alarm i],[class*=print i],[class*=dismiss i],[class*=switch i],[class*=delete i],[class*=urgent i],[class*=selected i],[class*=active i],[class*=visto i],[class*=danger i],[class*=toggle i],[style*=background],[aria-pressed=true],[aria-selected=true],[aria-expanded=true],[data-medtab],[data-admin-tab],[data-state],[data-kind],[data-role],#btnForgotPassword,.hc260Dose *,[class*=calendar i] *){
+  background-color:var(--control341)!important;color:var(--ink341)!important;-webkit-text-fill-color:var(--ink341)!important
+ }
+ body :is(.btn,button):not(:disabled):active{filter:brightness(.89)}
+ body :is(.card,.hcSettingsCard,.hc289Panel,.hc231PlatformCard,.moduleTinyCard)>.card:not([class*=alert i],[class*=active i],[class*=selected i]){background-color:var(--raised341)!important}
+ body #medPanel,body #appMed>#hcMedCensusSidebar{background:var(--base341)!important}
+ body #medPres :is(.presDailyCompactCard,#prMedicationEditor,.freeTextRxBox),body #loginWrap>.card{
+  background:var(--raised341)!important;color:var(--ink341)!important
+ }
+ body #medPres :is(.hcRxCompactPrep,.hc260Dose,.hcRxMedicationVia,.hcRxMedicationSchedule,.hcRxMedicationControls,.presDailyToolbar,.hcRxMedicationGrid,.prListItem,.hc325IndicationList){
+  border-color:transparent!important
+ }
+ body #medPres :is(.hcRxMedicationVia,.hcRxMedicationSchedule,.hcRxMedicationControls,.hcRxMedicationGrid,.hcRxCompactPrep){box-shadow:none!important}
+ body #medPres .prListItem:not(.hcNurseItemAlert,[class*=alert i],[class*=warn i],[class*=critical i]){
+  background:var(--paper341)!important;border-radius:8px!important;padding-inline:7px!important
+ }
+ body #medPres .prListItem:nth-child(even):not(.hcNurseItemAlert,[class*=alert i],[class*=warn i],[class*=critical i]){background:var(--row341)!important}
+ body #medPres .hcRxMedicationSchedule .hc260Dose:not(.done,.observed,.hc275DoseAlert){background-color:var(--raised341)!important;color:var(--ink341)!important;border-radius:5px!important}
+ body #medPres .hcRxCompactPrep::before{content:"· ";font-weight:700}
+ body #medPres .hcRxCompactPrep:empty::before{content:none}
+ body :is(.hc325RxPencil,.hc306RxEdit){background-color:var(--control341)!important;color:var(--ink341)!important}
+ body :is(.hc325IndicationList,.medModuleTabs,#hc306ClinicalHeader){box-shadow:none!important}
+ body :is(.hcSettingsPage,.hc231PlatformCard,.labTwoCols,.hc289Panel,#adminConf,.hcServiceRxPatient) :where(fieldset,.miniBox,.hcServiceRxItem,.hc231PlatformItem):nth-child(even),
+ body .customer335:nth-child(even){background-color:var(--row341)!important}
+ body table:not([class*=chart i],[class*=calendar i])>tbody>tr:nth-child(even):not([class],[style]){background-color:var(--row341)!important}
+ body table>thead>tr>th:not([style],[class]){background-color:var(--raised341)!important;color:var(--ink341)!important}
+ body hr{border-color:transparent!important;background:none!important}
+ body :is(dialog.h337,dialog.hc323Dialog,.hc280Overlay>.card,.hcSettingsModal,.hcRxDetailsModalCard,.hc231PlatformCard){
+  color:var(--ink341)!important;background:var(--paper341)!important;color-scheme:inherit
+ }
+ body :is(dialog.h337,dialog.hc323Dialog,.hc280Overlay>.card,.hcSettingsModal,.hcRxDetailsModalCard) :is(h1,h2,h3,legend,p,label,.muted,[role=status]){color:var(--ink341)!important}
+ body dialog.h337 button:not([type=submit],.primary,.danger,.exit){background:var(--control341)!important;color:var(--ink341)!important}
+ body :is(dialog.h337,dialog.hc323Dialog) .exit{color:var(--ink341)!important;background:transparent!important;position:absolute;inset:6px 7px auto auto;font-size:26px!important;height:42px;width:42px;line-height:1!important;padding:0!important}
+ body dialog.h337 h2{padding-right:32px}
+ body dialog.h337 :is(.primary,button[type=submit]){color:white!important;background:#086459!important}
+ body .monCard{background:#071526!important;color:#f5f9ff!important;box-shadow:none!important}
+ body .monCard.selected{background:#103936!important}
+ body .monCard :is(.monBed,.monPatient,.monConfig label,.monConfig summary,.monStatus:not(.online,.error,.demo)){color:#f5f9ff!important}
+ body #setup341{--ink341:var(--a-text);--paper341:var(--a-surface);--base341:var(--a-bg);--field341:var(--a-bg);--accent341:var(--a-accent);--muted341:var(--a-muted);background:var(--a-bg)!important;color:var(--a-text)!important}
+ body #setup341 :is(header,section){background:var(--a-surface)!important;color:var(--a-text)!important}
+ body #setup341 :is(label,h1,h2,p,strong){color:inherit!important}
+ body #setup341 button,body #setup341 #badge341{background:var(--a-surface2)!important;color:var(--a-text)!important;-webkit-text-fill-color:currentColor!important}
+ body #setup341 :is(button.primary,button[aria-pressed=true]){background:#087360!important;color:white!important}
+ body #setup341 :is(input,select,option){background:var(--a-bg)!important;color:var(--a-text)!important;-webkit-text-fill-color:var(--a-text)!important}
+}
+}
+#setup341{width:100%;height:100dvh;max-width:none;max-height:none;inset:0;box-sizing:border-box;border:0;margin:0;padding:0;overflow:auto;font:16px/1.45 system-ui}
+#setup341::backdrop{background:#091626}
+#setup341 header,#setup341 header>div,#setup341 nav,#setup341 .title341,#setup341 .buttons341{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#setup341 header{justify-content:space-between;padding:12px clamp(12px,4vw,60px)}
+#setup341 header strong{font-size:20px;letter-spacing:-.03em}
+#setup341 main{width:min(1120px,94%);margin:20px auto}
+#setup341 nav button{flex:1 1 auto}
+#setup341 .title341{margin:22px 0 14px}
+#setup341 #badge341{margin-left:auto;padding:5px 10px;font-size:13px;border-radius:8px}
+#setup341 h1{font-size:clamp(19px,3vw,26px);margin:0}
+#setup341 section,#setup341 main>[role=status]{max-width:740px;margin:auto}
+#setup341 section{padding:clamp(14px,3vw,32px);border-radius:15px}
+#setup341 h2{font-size:20px;margin:0 0 10px}
+#setup341 p{margin:0 0 16px}
+#setup341 button,#setup341 input,#setup341 select{min-height:44px;font:inherit;border:0;border-radius:9px;padding:9px 13px;box-sizing:border-box}
+#setup341 button{cursor:pointer;font-size:14px;font-weight:650}
+#setup341 [data-back]{background:none!important;font-size:24px;padding:1px 9px}
+#setup341 label{display:grid;gap:6px;font-size:14px;font-weight:600}
+#setup341 input:not([type=checkbox]),#setup341 select{width:100%;min-width:0}
+#setup341 form,#setup341 .grid341{display:grid;gap:16px}
+#setup341 .grid341{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+#setup341 .sound335{display:flex}
+#setup341 .buttons341,#setup341 [role=status]{margin-top:16px}
+#setup341[data-mode=light]{color-scheme:light}
+#setup341[data-mode=dark]{color-scheme:dark}
+#setup341 .primary{justify-self:start}
+@media(max-width:550px){#setup341 main{margin-top:10px}#setup341 nav{gap:5px}#setup341 nav button{padding:7px;font-size:13px;min-height:38px}#setup341 header{padding:8px}#setup341 .title341{margin:13px 0}#setup341 header strong{font-size:17px}#setup341 .primary{width:100%}}
+#cameras341 section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:8px;margin:16px 0}
+#cameras341 [data-channel]{background:var(--base341);color:var(--ink341);border-radius:10px;display:grid;place-items:center;min-height:110px}
