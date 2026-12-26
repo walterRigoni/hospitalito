@@ -1,12 +1,19 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v338**.
+Sistema Digital de Historia Clínica. Versión actual **v339**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v338](Hospitalito_v338.html)
+- [Archivo HTML v339](Hospitalito_v339.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+## Novedades de v339
+
+- Nutrición distingue entre una solicitud y su indicación vinculada. Se puede pausar o suspender una solicitud sin vínculo sin crear una prescripción. Si falta el vínculo, revisar por separado Prescripciones. Una activación explícita puede generar una indicación.
+- Cuando falla la actualización de la historia, Nutrición bloquea los cambios hasta recuperar la lectura. Los dos botones de reintento vuelven a consultar el servidor. Si faltan confirmaciones de escritura se conserva el envío pendiente.
+- Se optimizó la preparación de Prescripciones en Supabase y se redujeron las lecturas duplicadas. El guardado local por sí solo no confirma la sincronización.
+- [Pruebas, límites y reversión de v339](v339/pruebas.md)
 
 ## Novedades de v338
 
