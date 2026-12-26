@@ -82,6 +82,7 @@ async function head(c:any,institutionId:string){const {data,error}=await c.from(
 
 const HC283_ROLE_FIELDS:any={kinesiologo:new Set(['kinesiologiaRequests','kinesiologiaEvolutions']),hemoterapia:new Set(['hemotherapyRequests','hemotherapyEvolutions']),nutricionista:new Set(['nutritionRequests','nutritionEvolutions'])};
 async function authorizedRows(c:any,institutionId:string,raw:any[],role:string){
+ if(['admin','administrativo','secretaria'].includes(role))raw=raw.filter(r=>!['inst','users'].includes(String(r.bucket)));
  if(role==='observador'&&raw.length)throw Error('Solo lectura.');
  if(role==='imagenologo')for(const r of raw){
    const field=decodeURIComponent(String(r.record_id||'').split('::').slice(1).join('::'));

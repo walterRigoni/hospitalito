@@ -169,7 +169,7 @@ Deno.serve(async(req:Request)=>{
       const signature=signature322(x.signature);
       const source=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
       const allowed=check322(await c.rpc('hc322_register_limit',{p_key:await sha256('professional:'+source)}));if(!allowed)throw Error('Demasiados intentos de registro. Volvé a intentar más tarde.');
-      const legacyAccount=check322(await c.from('hc_auth_users').select('username').eq('username',reg.cuil).maybeSingle());
+      const legacyAccount=check322(await c.from('hc_auth_users').select('username').or('username.eq.'+reg.cuil+',profile->>cuil.eq.'+reg.cuil).limit(1))[0];
       if(legacyAccount)throw Error('Ya existe una cuenta profesional con ese CUIL. Iniciá sesión con tu usuario anterior.');
       if(await lookup322(c,email))throw Error('Ese correo ya está asociado a una cuenta de Hospitalito.');
       const p=await newPassword(password);
@@ -189,7 +189,7 @@ Deno.serve(async(req:Request)=>{
 
     const actor=await requireAnySession(c,String(b.token||''));const institutionId=String(b.institutionId||'');const global=actor.kind==='user'&&await isGlobal(c,actor.username);
 
-    if(actor.kind==='user'&&(await userRow(c,actor.username))?.default_role==='cliente'&&!['updateProfile','changePassword','getNotifications','markNotificationsRead','transportDirectory'].includes(action))throw new Error('Esta cuenta utiliza el portal de clientes.');
+    if(actor.kind==='user'&&(await userRow(c,actor.username))?.default_role==='cliente'&&!['updateProfile','changePassword','changeLoginAlias','getNotifications','markNotificationsRead','transportDirectory'].includes(action))throw new Error('Esta cuenta utiliza el portal de clientes.');
     if(action==='selectInstitution'){
       if(actor.kind==='seed'){
         if(actor.institutionId!==institutionId)throw new Error('El admin semilla sólo puede usar la institución vinculada a este equipo.');const {data:i,error}=await c.from('hc_auth_institutions').select('id,name,data_institution_id,description,display_name,logo_data,active,created_at,updated_at').eq('id',institutionId).maybeSingle();if(error)throw error;if(!i||i.active===false)throw new Error('La institución no está habilitada.');return reply({ok:true,user:{username:'admin',name:'Admin semilla local',role:'admin',localSeed:true},institutions:[{id:i.id,name:i.name,displayName:i.display_name,description:i.description,role:'admin',dataInstitutionId:i.data_institution_id||i.id,logoData:i.logo_data||''}],institution:{id:i.id,name:i.name,displayName:i.display_name,description:i.description,role:'admin',dataInstitutionId:i.data_institution_id||i.id,logoData:i.logo_data||''},backend:{id:i.data_institution_id||i.id,authInstitutionId:i.id,name:i.name,dataInstitutionId:i.data_institution_id||i.id}})
@@ -199,6 +199,7 @@ Deno.serve(async(req:Request)=>{
 
     if(action==='listInstitutionUsers'){if(!await hasInstitution(c,actor,institutionId))throw new Error('No tenés acceso a esa institución.');return reply({ok:true,users:await institutionUsers(c,institutionId)})}
 
+    if(['upsertUserAccess','removeUserAccess','updateInstitutionSettings'].includes(action)&&!global)return reply({ok:false,error:'Gestión exclusiva de ADMIN vinculado.'},403);
     if(action==='upsertUserAccess'){
       if(!await isInstitutionAdmin(c,actor,institutionId))throw Error('Solo un administrador puede gestionar usuarios.');
       const x=b.user||b,q=field(x.username,100),role=field(x.role,40);if(!q||!ROLES.has(role)||q.toLowerCase()==='admin')throw Error('Usuario o rol inválidos.');
@@ -226,12 +227,12 @@ Deno.serve(async(req:Request)=>{
       return reply({ok:true,registration:u.professional_registration,loginAlias:u.login_alias||u.username,verifiedEmail:u.verified_email||'',signature:u.profile?.signature||''});
     }
     if(action==='changeLoginAlias'){
-      const u=await userRow(c,actor.username);if(!u.professional_registration)throw Error('Disponible para cuentas profesionales registradas.');
-      if(u.verified_email)throw Error('El usuario de acceso es el correo confirmado.');
+      const u=await userRow(c,actor.username);if(!u?.active)throw Error('Cuenta inactiva.');
+      if(!check322(await c.rpc('hc337_limit',{p_key:await sha256('alias343/'+actor.username),p_max:10})))throw Error('Esperá unos minutos para volver a intentarlo.');
       if(!await verifyPassword(String(b.currentPassword||''),u))throw Error('Contraseña actual incorrecta.');
       const alias=field(b.alias,80).toLowerCase();
-      if(alias!==u.username&&!/^[a-z][a-z0-9_.-]{2,79}$/.test(alias))throw Error('Usá 3 a 80 caracteres, empezá con una letra y usá letras, números, punto, guion o guion bajo.');
-      const r=await c.from('hc_auth_users').update({login_alias:alias===u.username?null:alias,updated_at:new Date().toISOString()}).eq('username',u.username);
+      if(!alias||['admin','hospitalito','superadmin'].includes(alias)&&alias!==u.username.toLowerCase())throw Error('Nombre de usuario reservado.');if(alias!==u.username.toLowerCase()&&!/^[a-z][a-z0-9_.-]{2,79}$/.test(alias))throw Error('Usá 3 a 80 caracteres, empezá con una letra y usá letras, números, punto, guion o guion bajo.');
+      const r=await c.from('hc_auth_users').update({login_alias:alias===u.username.toLowerCase()?null:alias,updated_at:new Date().toISOString()}).eq('username',u.username).eq('password_hash',u.password_hash).select('username').single();
       if(r.error)throw Error('No se pudo cambiar el usuario; verificá que esté disponible.');
       return reply({ok:true,loginAlias:alias});
     }
@@ -252,7 +253,7 @@ Deno.serve(async(req:Request)=>{
       return reply({ok:true,services:rows.filter((u:any)=>PROFESSIONAL_ROLES.has(u.default_role)).map((u:any)=>({name:u.name,service:u.transport_schedule.service,area:u.transport_schedule.area,contact:u.transport_schedule.contact,days:u.transport_schedule.days,credential:u.professional_registration?{licenseNumber:u.professional_registration.licenseNumber,entity:u.professional_registration.verificationEntity,website:u.professional_registration.verificationWebsite}:null}))});
     }
     if(action==='changePassword'){
-      const current=String(b.currentPassword||''),next=String(b.newPassword||'');if(next.length<10||next.length>200)throw new Error('La nueva contraseña debe tener de 10 a 200 caracteres.');const u=await userRow(c,actor.username);if(u.professional_registration&&(next.includes(u.professional_registration.cuil)||next===u.professional_registration.dni))throw Error('Elegí una contraseña distinta de tu identificación.');if(!await verifyPassword(current,u))throw new Error('Contraseña actual incorrecta.');const p=await newPassword(next);await c.from('hc_auth_users').update({password_salt:p.salt,password_hash:p.hash,password_iterations:p.iterations,must_change_password:false,updated_at:new Date().toISOString()}).eq('username',actor.username);return reply({ok:true})
+      const current=String(b.currentPassword||''),next=String(b.newPassword||'');if(next.length<10||next.length>200)throw new Error('La nueva contraseña debe tener de 10 a 200 caracteres.');const u=await userRow(c,actor.username);if([u.professional_registration?.cuil,u.professional_registration?.dni,u.profile?.dni].some(v=>v&&next.includes(String(v))))throw Error('Elegí una contraseña distinta de tu identificación.');if(!await verifyPassword(current,u))throw new Error('Contraseña actual incorrecta.');const p=await newPassword(next);check322(await c.from('hc_auth_users').update({password_salt:p.salt,password_hash:p.hash,password_iterations:p.iterations,must_change_password:false,updated_at:new Date().toISOString()}).eq('username',actor.username).eq('password_hash',u.password_hash).select('username').single());return reply({ok:true})
     }
     if(action==='updateProfile'){
       const old=await userRow(c,actor.username),x=b.user||{},profile={...(old.profile||{}),...cleanProfile({...old.profile,...x})};profile.preferences={...(old.profile?.preferences||{}),...(x.preferences||{})};await c.from('hc_auth_users').update({name:String(x.name??old.name),email:String(x.email??old.email),profile,updated_at:new Date().toISOString()}).eq('username',actor.username);return reply({ok:true,user:publicUser(await userRow(c,actor.username))})

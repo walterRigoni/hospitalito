@@ -93,38 +93,49 @@ Deno.serve(async(req:Request)=>{
     const token=randomHex();await rpc('start',{visit:await sha256(token)});
     return reply({ok:true,visit:token});
   }
+  const access=async(op:string,args:any)=>check(await c.rpc('hc343_access',{op,args}));
+  if(op==='activity'){
+   if(!valid(b.visit)&&!valid(b.token))return no();
+   const ok=await access('activity',valid(b.visit)?{visit:await sha256(b.visit)}:{token:await sha256(b.token)});
+   return ok?reply({ok:true}):reply({ok:false,error:'La autorización venció.'},401);
+  }
+  if(op==='personal'){
+   if(!valid(b.token)||!b.site||!await limit('directory/'+source,90))return no();
+   const r=await access('personal',{token:await sha256(b.token),site:String(b.site)});
+   return r?reply({ok:true,site:r.site,users:r.users}):no();
+  }
+  if(op==='activate'){
+   const username=String(b.username||'').trim().toLowerCase(),code=String(b.code||'').trim().toLowerCase(),tax=String(b.cuil||'').replace(/[-\s]/g,'');
+   if(!await limit('act/'+source,15)||!await limit('activate/'+username,8))return slow();
+   if(!/^[a-f0-9]{24}$/.test(code)||!/^\d{11}$/.test(tax)||!strong(pass)||pass.includes(tax.slice(2,10))||pass.toLowerCase()===username)return no();
+   const salt=randomHex(16);
+   return await access('activate',{username,cuil:tax,proof:await sha256(code),salt,digest:await derive(pass,salt)})?reply({ok:true}):no()
+  }
   if(!valid(b.visit))return no();
   const visit=await sha256(b.visit);
   if(op==='end'){await rpc('end',{visit});return reply({ok:true})}
   if(!await rpc('check',{visit}))return reply({ok:false,error:'Volvé a ingresar en ADMIN para continuar.'},401);
-  const staff=async(op:string,device:string,params:any={})=>check(await c.rpc('hc342_staff',{op,args:{visit,device,...params}}));
-  if(['staff-enable','staff-list','staff-create','staff-link','staff-remove'].includes(op)){
-    if(!valid(b.device))return no();
-    const device=await sha256(b.device),action=op.slice(6);
-    if(!await limit('staff/'+device,70))return slow();
-    if(action==='enable'){
-      if(!pass||!await limit('edit/'+device,12)||!await limit('edit-ip/'+source,25))return no();
-      const site=await rpc('proof',{visit,device});if(!site?.digest)return no();
-      const proof=await derive(pass,site.salt,site.iterations||210000);
-      if(!same(proof,site.digest)||!await staff('enable',device,{proof}))return no();
-    }
-    const attrs:any={};
-    if(['link','remove','create'].includes(action)){
-      attrs.role=String(b.role||'');
-      attrs.username=String(b.username||'').trim();
-      if(action==='link')attrs.username=attrs.username.replace(/^(\d{2})-(\d{8})-(\d)$/,'$1$2$3');
-      if(!attrs.username||attrs.username.length>160)return no();
-      if(action==='create'){
-        const initial=String(b.initial||'');
-        attrs.username=attrs.username.toLowerCase();attrs.name=String(b.name||'').trim();
-        if(!strong(initial)||initial.toLowerCase()===attrs.username)return reply({ok:false,error:'Usá una contraseña de 10 a 160 caracteres con al menos 5 distintos, diferente del usuario.'},400);
-        if(!await limit('staff-new/'+source,25))return slow();
-        attrs.salt=randomHex(16);attrs.digest=await derive(initial,attrs.salt);
-      }
-    }
-    const result=await staff(action==='enable'?'list':action,device,attrs);
-    if(!result)return reply({ok:false,error:action==='enable'||action==='list'?'Confirmá la clave de la institución para gestionar usuarios.':'No se confirmó el cambio. Revisá el identificador, el rol y la vigencia del vínculo.'},403);
-    return reply({ok:true,site:result.site,users:result.users});
+  if(op.startsWith('people-')){
+   if(!valid(b.device))return no();
+   const device=await sha256(b.device),action=op.slice(7);
+   if(!['list','search','create','link','remove','role','reissue'].includes(action))return no();
+   if(!await limit('directory/'+device,100)||!await limit('directory-ip/'+source,220))return slow();
+   const attrs:any={visit,device,username:String(b.username||'').trim(),role:String(b.role||''),query:String(b.query||'').trim().replace(/^(\d{2})-(\d{8})-(\d)$/,'$1$2$3').replace(/^(\d{1,2})\.(\d{3})\.(\d{3})$/,'$1$2$3')};
+   let code='';
+   if(action==='create'||action==='reissue'){
+     if(!await limit('enrol/'+device,25))return slow();
+     code=randomHex(12);attrs.proof=await sha256(code);
+   }
+   if(action==='create'){
+    attrs.name=String(b.name||'').trim();attrs.dni=String(b.dni||'').replace(/[. ]/g,'');attrs.cuil=String(b.cuil||'').replace(/[ -]/g,'');
+    const tax=attrs.cuil;
+    const sum=[5,4,3,2,7,6,5,4,3,2].reduce((a,w,i)=>a+w*Number(tax[i]),0);
+    if(!/^\d{11}$/.test(tax)||!/^\d{6,8}$/.test(attrs.dni)||tax.slice(2,10)!==attrs.dni.padStart(8,'0')||(11-sum%11)%11!==Number(tax[10]))return reply({ok:false,error:'Revisá el DNI y el CUIL. Deben coincidir y ser válidos.'},400);
+    attrs.salt=randomHex(16);attrs.digest=randomHex(32);
+   }
+   const result=await access(action,attrs);
+   if(!result||result.ambiguous)return reply({ok:false,error:result?.ambiguous?'Hay más de una coincidencia. Buscá por usuario.':'No se confirmó la operación. Revisá la vinculación, el identificador y el rol.'},403);
+   return action==='search'?reply({ok:true,match:result.match,kind:result.kind}):reply({ok:true,site:result.site,users:result.users,...(code?{code}:{})})
   }
   if(op==='bind'){
     const name=String(b.name||'').normalize('NFKC').trim().replace(/\s+/g,' ');
@@ -137,7 +148,7 @@ Deno.serve(async(req:Request)=>{
     const device=randomHex();
     const institution=await rpc('bind',{visit,site:site.id,proof,device:await sha256(device)});
     if(!institution)return no();
-    const staffReady=await staff('enable',await sha256(device),{proof});
+    const staffReady=true;
     return reply({ok:true,device,institution,staffReady:staffReady===true});
   }
   if(!valid(b.device)||!['read','unlink','save','change'].includes(op))return no();
