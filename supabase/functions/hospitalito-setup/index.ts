@@ -97,6 +97,35 @@ Deno.serve(async(req:Request)=>{
   const visit=await sha256(b.visit);
   if(op==='end'){await rpc('end',{visit});return reply({ok:true})}
   if(!await rpc('check',{visit}))return reply({ok:false,error:'Volvé a ingresar en ADMIN para continuar.'},401);
+  const staff=async(op:string,device:string,params:any={})=>check(await c.rpc('hc342_staff',{op,args:{visit,device,...params}}));
+  if(['staff-enable','staff-list','staff-create','staff-link','staff-remove'].includes(op)){
+    if(!valid(b.device))return no();
+    const device=await sha256(b.device),action=op.slice(6);
+    if(!await limit('staff/'+device,70))return slow();
+    if(action==='enable'){
+      if(!pass||!await limit('edit/'+device,12)||!await limit('edit-ip/'+source,25))return no();
+      const site=await rpc('proof',{visit,device});if(!site?.digest)return no();
+      const proof=await derive(pass,site.salt,site.iterations||210000);
+      if(!same(proof,site.digest)||!await staff('enable',device,{proof}))return no();
+    }
+    const attrs:any={};
+    if(['link','remove','create'].includes(action)){
+      attrs.role=String(b.role||'');
+      attrs.username=String(b.username||'').trim();
+      if(action==='link')attrs.username=attrs.username.replace(/^(\d{2})-(\d{8})-(\d)$/,'$1$2$3');
+      if(!attrs.username||attrs.username.length>160)return no();
+      if(action==='create'){
+        const initial=String(b.initial||'');
+        attrs.username=attrs.username.toLowerCase();attrs.name=String(b.name||'').trim();
+        if(!strong(initial)||initial.toLowerCase()===attrs.username)return reply({ok:false,error:'Usá una contraseña de 10 a 160 caracteres con al menos 5 distintos, diferente del usuario.'},400);
+        if(!await limit('staff-new/'+source,25))return slow();
+        attrs.salt=randomHex(16);attrs.digest=await derive(initial,attrs.salt);
+      }
+    }
+    const result=await staff(action==='enable'?'list':action,device,attrs);
+    if(!result)return reply({ok:false,error:action==='enable'||action==='list'?'Confirmá la clave de la institución para gestionar usuarios.':'No se confirmó el cambio. Revisá el identificador, el rol y la vigencia del vínculo.'},403);
+    return reply({ok:true,site:result.site,users:result.users});
+  }
   if(op==='bind'){
     const name=String(b.name||'').normalize('NFKC').trim().replace(/\s+/g,' ');
     if(!name||name.length>160||!pass)return no();
@@ -107,7 +136,9 @@ Deno.serve(async(req:Request)=>{
     if(!site?.active||!site.setup_password_hash||!same(proof,site.setup_password_hash))return no();
     const device=randomHex();
     const institution=await rpc('bind',{visit,site:site.id,proof,device:await sha256(device)});
-    return institution?reply({ok:true,device,institution}):no();
+    if(!institution)return no();
+    const staffReady=await staff('enable',await sha256(device),{proof});
+    return reply({ok:true,device,institution,staffReady:staffReady===true});
   }
   if(!valid(b.device)||!['read','unlink','save','change'].includes(op))return no();
   const device=await sha256(b.device);

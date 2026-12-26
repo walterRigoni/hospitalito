@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v341 · Historia Clínica Digital</title>
+<title>Hospitalito v342 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -6312,6 +6312,7 @@ window.HC337={measure,timing,call,activity,leave,state,mfa,esc}
 </script>
 <!-- LOGIN -->
 <div id="loginWrap">
+  <div class="brand342" aria-hidden="true"><img width="168" height="168" alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjExMiIgZmlsbD0iIzA3MWEzMyIvPgogIDxwYXRoIGQ9Ik0yMjQgOTZoNjR2MTI4aDEyOHY2NEgyODh2MTI4aC02NFYyODhIOTZ2LTY0aDEyOHoiIGZpbGw9IiNmOGZiZmYiLz4KICA8Y2lyY2xlIGN4PSIzOTIiIGN5PSIxMjAiIHI9IjM0IiBmaWxsPSIjMmY4MGVkIi8+Cjwvc3ZnPgo="><strong>Hospitalito</strong></div>
   <div class="card">
     <h3 style="margin:6px 0 16px;">Ingresar a Hospitalito</h3>
     <form id="loginForm">
@@ -35333,7 +35334,7 @@ function phone341(){
 }
 let entering341=false;
 async function admin341(password){
- if(session||entering341||document.getElementById('setup341'))return;
+ if(session||entering341||document.getElementById('seed342'))return;
  if(!password){hcLoginMessage('Completá la contraseña de ADMIN.');return}
  entering341=true;const login=document.getElementById('btnLogin');
  login.disabled=true;hcLoginMessage('Ingresando…','info');
@@ -35343,116 +35344,159 @@ async function admin341(password){
  finally{entering341=false;login.disabled=false;password='';document.getElementById('loginPass').value=''}
  if(session)return;
  hcLoginMessage('');
- const d=document.createElement('dialog');d.id='setup341';d.setAttribute('aria-label','ADMIN');d.dataset.verbatim='';
+ // The shared account never becomes a clinical user. Reuse the navigation and preferences
+ // of the regular shell while keeping visits and institutional secrets out of that session.
+ const d=document.createElement('main');d.id='seed342';d.dataset.verbatim='';
  const q=s=>d.querySelector(s),esc=v=>escHTML(String(v??''));
- const storeKey='hc.setup341.device',prefKey='hc.setup341.prefs';
- let device=localStorage.getItem(storeKey),inst=null,tab='conf',busy=false;
+ const storeKey='hc.setup341.device';
+ let device=localStorage.getItem(storeKey),inst=null,tab='conf',busy=false,staffReady=false,mode='link',users=[];
  const call=(op,params)=>setupCall341(op,{visit,device,...params});
  const tabs=Array.from(document.querySelectorAll('#appAdmin [data-admin-tab]'),b=>[b.dataset.adminTab,b.textContent.trim()]);
- const defaults=window.hc289Visual?.()||{mode:'dark',color:'blue'};
- const prefs={...defaults,...loadJSON(prefKey,{})};
- const prefPatch=loadJSON(prefKey,{});
- d.innerHTML='<header><strong>Hospitalito</strong><div><button type="button" data-tab="prefs" aria-label="Cuenta y configuración de ADMIN">ADMIN <span aria-hidden="true">⚙</span></button><button type="button" data-out>Salir</button></div></header>'+
- '<main><nav aria-label="Administración">'+tabs.map(([key,name])=>'<button type="button" data-tab="'+esc(key)+'">'+esc(name)+'</button>').join('')+'</nav>'+
- '<div class="title341"><button type="button" data-back aria-label="Volver">←</button><h1></h1><span id="badge341"></span></div><section></section><p role="status"></p></main>';
- document.body.append(d);
+ const roles={medico:'Médico',enfermero:'Enfermería',bioquimico:'Bioquímica',microbiologo:'Microbiología',imagenologo:'Imágenes',hemoterapia:'Hemoterapia',kinesiologo:'Kinesiología',nutricionista:'Nutrición',farmaceutico:'Farmacia',administrativo:'Administración',contabilidad:'Contabilidad',observador:'Observador',admin:'Administrador institucional'};
+ const office=['administrativo','contabilidad','observador','admin'];
+ const choices=keys=>'<option value="">Elegí el rol…</option>'+keys.map(k=>'<option value="'+k+'">'+roles[k]+'</option>').join('');
+ d.innerHTML='<div class="card adminMainCard"><nav class="tabs adminModuleTabs" aria-label="Administración">'+tabs.map(([key,name])=>'<button type="button" class="tab" data-tab="'+esc(key)+'">'+esc(name)+'</button>').join('')+'</nav>'+
+ '<div class="heading342"><h2></h2><span></span></div><p role="status" aria-live="polite"></p><section></section></div>';
  const panel=q('section'),msg=q('[role=status]');
- const options=(collection,value)=>Object.entries(collection).map(([k,v])=>'<option value="'+esc(k)+'" '+(value===k?'selected':'')+'>'+esc(v)+'</option>').join('');
- function paint(){
-  const p=window.hc289Palette(prefs);d.dataset.mode=prefs.mode;
-  for(const k of ['bg','surface','surface2','text','muted','accent','soft'])d.style.setProperty('--a-'+k,p[k]);
-  d.style.fontFamily=window.hc333Families?.[prefs.font]||'system-ui,sans-serif';
- }
+ const loginWrap=document.getElementById('loginWrap'),account=document.getElementById('btnAccount');
+ const oldDisplay=account.style.display;
+ function tell(s,err=false){msg.textContent=s;msg.classList.toggle('error342',err)}
  function render(){
-  if(!d.open)return;
-  d.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));
-  q('h1').textContent=tab==='prefs'?'Configuración de la cuenta':tabs.find(x=>x[0]===tab)?.[1]||'Institución';
-  q('#badge341').textContent=inst?'Vinculada':device?'Por verificar':'Sin vincular';
-  msg.textContent='';
-  if(tab==='prefs'){
-   panel.innerHTML='<h2>Personalización</h2><div class="grid341">'+
-    '<label>Tema<select data-pref="mode">'+options({light:'Claro',dark:'Oscuro'},prefs.mode)+'</select></label>'+
-    '<label>Color<select data-pref="color">'+options({default:'Predeterminado',blue:'Azul',red:'Rojo',green:'Verde',violet:'Violeta',gray:'Gris',orange:'Naranja',pink:'Rosado'},prefs.color)+'</select></label>'+
-    '<label>Fuente<select data-pref="font">'+options({default:'Del sistema',...window.hc333FontLabels},prefs.font)+'</select></label>'+
-    '<label>Formato de hora<select data-pref="timeFormat">'+options({"24h":"24 horas","12h":"12 horas"},prefs.timeFormat||"24h")+'</select></label>'+
-    '<label>Formato de fecha<select data-pref="dateFormat">'+options({dmy:'Día/mes/año',iso:'Año-mes-día'},prefs.dateFormat||'dmy')+'</select></label></div>'+
-    '<label class="sound335"><input type="checkbox" data-sound335 '+(localStorage.getItem('hc335.sound')==='off'?'':'checked')+'> Efectos de sonido</label><p>Las preferencias de ADMIN se conservan en este navegador.</p>'+
-    (inst?'<button data-tab="change">Cambiar clave de vinculación</button>':'<button data-tab="conf">Vincular institución</button>');
-  }else if(tab==='conf'&&!inst){
-   panel.innerHTML=device?'<h2>Vinculación guardada</h2><p>Para ver el membrete es necesario verificar la vinculación.</p><button data-read>Verificar</button> <button data-unlink>Desvincular equipo</button>':
-   '<h2>Vincular este equipo</h2><p>Usá los datos que Hospitalito entregó a la institución. El vínculo se conservará en este navegador.</p>'+
-   '<form data-op="bind" autocomplete="off"><label>Institución o identificador<input name="site" maxlength="160" required autocomplete="off"></label><label>Contraseña institucional<input type="password" name="password" autocomplete="new-password" required maxlength="256"></label><button class="primary" type="submit">Vincular institución</button></form>';
-  }else if(tab==='conf'||tab==='change'&&inst){
-   if(tab==='change'){
-    q('h1').textContent='Clave de vinculación';
-    panel.innerHTML='<form data-op="change"><p>Se desvincularán los demás equipos. Este equipo conservará el vínculo.</p>'+
-      '<label>Clave institucional actual<input required name="password" type="password" autocomplete="off"></label>'+
-      '<label>Nueva clave institucional<input required name="next" minlength="10" maxlength="160" type="password" autocomplete="new-password"></label>'+
-      '<label>Repetir nueva clave<input required name="again" type="password" autocomplete="new-password"></label><button class="primary">Cambiar clave</button></form>';
-   }else{
-    panel.innerHTML='<h2>'+esc(inst.name)+'</h2><form data-op="save">'+
-     ['Nombre del membrete','Sede y dirección','Teléfono, correo y pie de página'].map((title,i)=>'<label>'+title+'<input name="line'+(i+1)+'" value="'+esc(inst['line'+(i+1)])+'" maxlength="400" '+(i?'':'required')+'></label>').join('')+
-     '<label>'+(inst.logo?'Reemplazar logotipo':'Logotipo')+'<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>'+
-     '<label>Confirmá la clave institucional para guardar<input required type="password" name="password" autocomplete="off"></label>'+
-     '<button type="submit" class="primary">Guardar institución</button></form><div class="buttons341"><button data-tab="change">Cambiar clave</button><button data-unlink>Desvincular este equipo</button></div>';
+  if(!d.isConnected)return;
+  d.querySelectorAll('nav button').forEach(b=>{
+    b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
+    b.disabled=!['conf','users'].includes(b.dataset.tab);
+    if(b.disabled)b.title='Disponible con una cuenta personal habilitada';
+  });
+  q('h2').textContent=tab==='change'?'Clave de vinculación':tabs.find(x=>x[0]===tab)?.[1]||'Institución';
+  q('.heading342 span').textContent=inst?inst.name:device?'Vínculo por verificar':'Sin vincular';
+  tell('');
+  if(tab==='users'){
+   if(!inst){panel.innerHTML='<p>Vinculá este equipo para gestionar los usuarios de tu institución.</p><button class="btn primary" data-tab="conf">Ir a Institución</button>';return}
+   if(!staffReady){
+    panel.innerHTML='<form data-op="staff-enable"><p>El equipo está vinculado. Confirmá la clave institucional una vez para gestionar accesos en esta sesión.</p><label>Clave de la institución<input type="password" name="password" required autocomplete="off"></label><button class="btn primary">Habilitar gestión de usuarios</button></form>';return
    }
-  }else panel.innerHTML='<h2>Acceso restringido</h2><p>'+(inst?'Para trabajar en este apartado, ingresá con tu cuenta personal autorizada.':'Primero vinculá la institución desde este equipo. Los datos de personas se consultan con una cuenta personal autorizada.')+'</p><button class="primary" data-tab="conf">Ir a Institución</button>';
+   const menu=[['link','Dar acceso'],['create','Crear usuario'],['professional','Nuevo profesional'],['client','Nuevo cliente']];
+   const content={
+    link:'<form data-op="staff-link"><label>Usuario, correo o CUIL<input required name="username" autocomplete="off" maxlength="160" autocapitalize="none" spellcheck="false"></label><label>Rol en esta institución<select required name="role">'+choices(Object.keys(roles))+'</select></label><button class="btn primary">Guardar acceso</button></form>',
+    create:'<p>Para el personal de salud, elegí <b>Nuevo profesional</b>.</p><form data-op="staff-create"><label>Nombre completo<input name="name" required minlength="3" maxlength="150" autocomplete="off"></label><label>Usuario<input name="username" required pattern="[a-zA-Z][a-zA-Z0-9_.\\x2d]{2,79}" title="De 3 a 80 caracteres, empezando por una letra. Usá letras sin acentos, números, punto, guion o guion bajo." autocomplete="off" autocapitalize="none"></label><label>Rol<select name="role" required>'+choices(office)+'</select></label><label>Contraseña inicial<input type="password" name="initial" required minlength="10" maxlength="160" autocomplete="new-password" placeholder="Mínimo 10 caracteres"></label><button class="btn primary">Crear y dar acceso</button></form>',
+    professional:'<p>Completá el registro con el profesional. Debe confirmar su correo, matrícula y firma. Al terminar, se le asignará el rol declarado en esta institución.</p><button type="button" class="btn primary" data-pro>Registrar profesional</button>',
+    client:'<p>Creá la cuenta con el paciente o tutor. Tendrá acceso al portal, sin permisos de personal ni vinculación automática a esta institución.</p><button type="button" class="btn primary" data-client>Registrar cliente</button>'
+   };
+   panel.innerHTML='<div class="tabs modes342">'+menu.map(([id,title])=>'<button type="button" class="tab '+(mode===id?'active':'')+'" aria-pressed="'+(mode===id)+'" data-mode="'+id+'">'+title+'</button>').join('')+'</div>'+
+    '<div class="entry342">'+content[mode]+'</div><div class="heading342"><h3>Accesos institucionales</h3><button class="btn small" data-refresh>Actualizar</button></div>'+
+    '<input type="search" aria-label="Buscar en esta institución" placeholder="Buscar por nombre, usuario o rol"><div class="people342"></div>';
+   q('[type=search]').oninput=list;list();return
+  }
+  if(!inst){
+   panel.innerHTML=device?'<p>El vínculo debe verificarse con el servidor.</p><button class="btn" data-read>Verificar</button> <button class="btn" data-unlink>Desvincular equipo</button>':
+   '<p>Vinculá este equipo para configurar la institución y gestionar sus usuarios.</p>'+
+   '<form data-op="bind" autocomplete="off"><label>Institución o identificador<input name="site" maxlength="160" required autocomplete="off"></label><label>Contraseña institucional<input type="password" name="password" autocomplete="new-password" required maxlength="256"></label><button class="btn primary" type="submit">Vincular institución</button></form>';return
+  }
+  if(tab==='change'){
+   panel.innerHTML='<form data-op="change"><p>Este equipo conservará el vínculo. Los demás se desvincularán.</p><label>Clave institucional actual<input required name="password" type="password" autocomplete="off"></label><label>Nueva clave institucional<input required name="next" minlength="10" maxlength="160" type="password" autocomplete="new-password"></label><label>Repetir nueva clave<input required name="again" type="password" autocomplete="new-password"></label><button class="btn primary">Cambiar clave</button><button class="btn" type="button" data-tab="conf">Cancelar</button></form>';return
+  }
+  panel.innerHTML='<form data-op="save">'+
+   ['Nombre del membrete','Sede y dirección','Teléfono, correo y pie de página'].map((title,i)=>'<label>'+title+'<input name="line'+(i+1)+'" value="'+esc(inst['line'+(i+1)])+'" maxlength="400" '+(i?'':'required')+'></label>').join('')+
+   '<label>'+(inst.logo?'Reemplazar logotipo':'Logotipo')+'<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>'+
+   '<label>Clave institucional para guardar<input required type="password" name="password" autocomplete="off"></label>'+
+   '<button type="submit" class="btn primary">Guardar institución</button></form><div class="actions342"><button class="btn" data-tab="users">Gestionar usuarios</button><button class="btn" data-tab="change">Cambiar clave</button><button class="btn danger" data-unlink>Desvincular este equipo</button></div>';
  }
- const expiry=setTimeout(()=>leave(true),900000);
- function leave(force=false){
-   if(!force&&busy)return;
-   clearTimeout(expiry);
-   d.close();d.remove();setupCall341('end',{visit}).catch(()=>{});visit='';inst=null;
-   document.querySelector('#loginUser').focus()
+ function list(){
+  const needle=q('[type=search]').value.trim().toLowerCase(),box=q('.people342');
+  box.innerHTML=users.map((u,i)=>{
+   const role=roles[u.role]||u.role;
+   if(![u.username,u.name,role].join(' ').toLowerCase().includes(needle))return '';
+   return '<article><div><b>'+esc(u.name)+'</b><small>'+esc(u.username)+'</small></div><span>'+esc(role)+'</span><div><button class="btn small" data-edit="'+i+'">Cambiar rol</button> <button class="btn small danger" data-remove="'+i+'">Quitar acceso</button></div></article>'
+  }).join('')||(needle?'Sin coincidencias.':'No hay accesos de personal para mostrar.')
+ }
+ function go(next){
+  if(busy||!d.isConnected)return;
+  if(next==='users'&&tab!=='users')mode='link';
+  tab=next;users=[];render();
+  if(tab==='users'&&inst&&staffReady)run('staff-list')
  }
  async function run(op,params={}){
-   if(busy)return;busy=true;msg.textContent='Verificando…';panel.inert=true;
-   try{
-    const res=await call(op,params);
-    if(!d.open)return;
-    if(op==='unlink'){localStorage.removeItem(storeKey);device=null;inst=null;}
-    else{
-      if(!res.institution)throw Error('Respuesta incompleta.');
-      if(res.device){localStorage.setItem(storeKey,res.device);device=res.device}
-      inst=res.institution;
-    }
-    tab='conf';render();
-    msg.textContent=({bind:'Institución vinculada.',save:'Membrete guardado.',change:'Clave actualizada.',unlink:'Equipo desvinculado.'})[op]||'';
-   }catch(e){
-    if(e.status===410){device=null;localStorage.removeItem(storeKey);inst=null;tab='conf';render()}
-    if(e.status===401){inst=null;panel.innerHTML='<button data-out>Volver al inicio de sesión</button>'}
-    msg.textContent=e.message;
-   }finally{busy=false;panel.inert=false}
- }
- d.addEventListener('change',e=>{
-   const key=e.target.dataset.pref;if(!key)return;
-   prefs[key]=prefPatch[key]=e.target.value;localStorage.setItem(prefKey,JSON.stringify(prefPatch));paint();
-   msg.textContent='Preferencia guardada.';
- });
- d.addEventListener('click',e=>{
-   const b=e.target.closest('button');if(!b||busy)return;
-   if(b.hasAttribute('data-out'))return leave();
-   if(b.hasAttribute('data-back')){if(tab==='conf')return leave();tab=tab==='change'?'prefs':'conf';render();return}
-   if(b.hasAttribute('data-read'))return run('read');
-   if(b.hasAttribute('data-unlink')){if(confirm('¿Desvincular este equipo? La institución conservará sus datos.'))run('unlink');return}
-   if(b.dataset.tab){tab=b.dataset.tab;render()}
- });
- d.addEventListener('submit',async e=>{
-   e.preventDefault();if(busy)return;
-   const f=e.target,op=f.dataset.op,form=Object.fromEntries(new FormData(f));
-   f.querySelectorAll('input[type=password]').forEach(x=>x.value='');
-   if(op==='change'&&form.next!==form.again){msg.textContent='Las claves no coinciden.';return}
-   if(op==='bind'){form.name=form.site;delete form.site}
-   if(op==='save'){
-    form.revision=inst.revision;
-    try{if(form.logo?.size)form.logoData=await window.hc283LogoFile(form.logo)}catch(err){msg.textContent=err.message;return}
-    delete form.logo;if(!f.isConnected)return;
+  if(busy||!d.isConnected)return;
+  busy=true;d.setAttribute('aria-busy','true');tell('Verificando…');panel.inert=true;
+  try{
+   const res=await call(op,params);
+   if(!d.isConnected)return;
+   if(op.startsWith('staff-')){
+    if(!inst||res.site!==inst.id||!Array.isArray(res.users))throw Error('No se confirmó la institución.');
+    users=res.users;staffReady=true;
+    if(op!=='staff-list')mode='link';
+    render();tell(({'staff-create':'Usuario creado con acceso a la institución.','staff-link':'Acceso otorgado.','staff-remove':'Se quitó el acceso a esta institución.','staff-enable':'Gestión habilitada.'})[op]||'');
+    return true;
    }
-   run(op,form);
- });
- d.oncancel=e=>{e.preventDefault();leave()};
- d.showModal();paint();render();
- if(device)run('read')
+   if(op==='unlink'){localStorage.removeItem(storeKey);device=null;inst=null;users=[];staffReady=false}
+   else{
+    if(!res.institution)throw Error('Respuesta incompleta.');
+    if(res.device){localStorage.setItem(storeKey,res.device);device=res.device;staffReady=res.staffReady===true}
+    inst=res.institution;
+   }
+   tab='conf';render();
+   tell(({bind:'Institución vinculada. Ya podés gestionar usuarios.',save:'Membrete guardado.',change:'Clave actualizada.',unlink:'Equipo desvinculado.'})[op]||'');
+  }catch(e){
+   if(e.status===410){device=null;localStorage.removeItem(storeKey);inst=null;users=[];staffReady=false;tab='conf';render()}
+   if(e.status===401){leave(true);return}
+   if(op==='staff-list'||op==='staff-enable'){staffReady=false;users=[];render()}
+   tell(e.message,true);
+  }finally{busy=false;d.removeAttribute('aria-busy');panel.inert=false}
+ }
+ d.onclick=e=>{
+  const b=e.target.closest('button');if(!b||busy)return;
+  if(b.hasAttribute('data-read'))return run('read');
+  if(b.hasAttribute('data-unlink')){if(confirm('¿Desvincular este equipo? La institución conservará sus datos.'))run('unlink');return}
+  if(b.dataset.tab)return go(b.dataset.tab);
+  if(!inst||!staffReady||tab!=='users')return;
+  if(b.dataset.mode){mode=b.dataset.mode;render();return}
+  if(b.hasAttribute('data-refresh'))return run('staff-list');
+  if(b.hasAttribute('data-client'))return window.client342(async()=>{if(!d.isConnected)return;render();tell('Cuenta de portal creada. No se otorgó acceso institucional.')});
+  if(b.hasAttribute('data-pro'))return window.pro342(async(username,role)=>{
+   if(!d.isConnected)return;
+   const ok=await run('staff-link',{username,role});
+   if(!ok&&d.isConnected)tell('Cuenta creada. No se confirmó el acceso institucional. Revisá la lista y usá Dar acceso si hace falta.',true);
+  });
+  if(b.dataset.edit!=null){
+   const u=users[b.dataset.edit];mode='link';render();
+   const f=q('form');f.elements.username.value=u.username;f.elements.role.value=u.role;f.elements.role.focus();return
+  }
+  if(b.dataset.remove!=null){const u=users[b.dataset.remove];if(confirm('¿Quitar a '+u.name+' ('+u.username+') el acceso a '+inst.name+'? Su cuenta se conserva.'))run('staff-remove',{username:u.username})}
+ };
+ d.onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  const f=e.target,op=f.dataset.op,form=Object.fromEntries(new FormData(f));
+  if(op==='staff-link'&&!confirm('¿Dar a '+form.username+' el rol '+roles[form.role]+' en '+inst.name+'? Si ya tenía un rol en esta institución, se reemplazará.'))return;
+  f.querySelectorAll('input[type=password]').forEach(x=>x.value='');
+  if(op==='change'&&form.next!==form.again){tell('Las claves no coinciden.',true);return}
+  if(op==='bind'){form.name=form.site;delete form.site}
+  if(op==='save'){
+   form.revision=inst.revision;
+   try{if(form.logo?.size)form.logoData=await window.hc283LogoFile(form.logo)}catch(err){tell(err.message,true);return}
+   delete form.logo;if(!f.isConnected)return;
+  }
+  run(op,form)
+ };
+ const expiry=setTimeout(()=>leave(true),900000);
+ function otherDevice(e){if((e.key===storeKey||e.key===null)&&localStorage.getItem(storeKey)!==device)leave(true)}
+ function leave(expired=false){
+  if(!d.isConnected)return;
+  clearTimeout(expiry);window.removeEventListener('storage',otherDevice);
+  window.hcSettingsClose?.();document.getElementById('hc289AccountMenu').hidden=true;
+  const registration=document.querySelector('#hc289Dialog');
+  if(registration){registration.hc311Dismiss?.();registration.remove()}
+  d.remove();window.seed342Account=null;document.body.classList.remove('seed342Open');
+  account.style.display=oldDisplay;document.getElementById('hc321MainAccount').hidden=true;
+  users=[];inst=null;setupCall341('end',{visit}).catch(()=>{});visit='';
+  window.hc289ApplyVisual();window.applyAccount342();document.getElementById('loginUser').focus();
+  hcLoginMessage(expired?'La autorización de ADMIN venció o cambió el vínculo. Ingresá de nuevo.':'')
+ }
+ window.seed342Account={leave,go,linked:()=>!!inst};
+ window.addEventListener('storage',otherDevice);
+ loginWrap.after(d);document.body.classList.add('seed342Open');account.style.display='';
+ window.hc289ApplyVisual();window.applyAccount342();window.decorateAccount342();
+ render();if(device)run('read');
 }
 function reveal341(site){
  if(session?.role!=='superadmin'||window.hc280Locked||!site)return;
@@ -46765,17 +46809,18 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
   let settingsOpener=null;
   let previousOverflow="";
   const narrowSettings=matchMedia("(max-width:900px)");
-  const settingsNav=()=>settingsWorkspace?WORKSPACE_NAV:NAV.filter(item=>session?.role!=="admin"||item.id!=="signature");
+  const settingsNav=()=>window.seed342Account?NAV.filter(n=>['account','privacy','personalization','accessibility','logout'].includes(n.id)).map(n=>n.id==='account'?{...n,sub:'Administración institucional'}:n.id==='privacy'?{...n,sub:'Clave de vinculación'}:n):settingsWorkspace?WORKSPACE_NAV:NAV.filter(item=>session?.role!=="admin"||item.id!=="signature");
   let selectedMember="";
   let memberChat="";
   let pendingSignature=null;
 
   const esc=(s)=>typeof escHTML==="function"?escHTML(String(s??"")):String(s??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  const meName=()=>String(settingsWorkspace?.dataset.hc313Viewer||session?.username||"guest");
+  const meName=()=>window.seed342Account?"admin":String(settingsWorkspace?.dataset.hc313Viewer||session?.username||"guest");
   const prefKey=()=>PREF_PREFIX+meName();
   const themeKey=()=>THEME_PREFIX+meName();
   const normalizeTheme=(k)=>THEME_DEFS[k]?k:"blue-dark";
   const currentUser=()=>{
+    if(window.seed342Account)return {name:"ADMIN",role:"admin",username:"admin"};
     if(settingsWorkspace){
       const user=loadJSON(LS.globalAuthUser,{})||{};
       return user.username===meName()?{...user,role:user.role||user.default_role}:{};
@@ -46918,7 +46963,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     if(visible&&!drawer)sizeMenu(menuWidth);
   }
   function openSettings(section="account",workspace=null){
-    if(workspace?(!workspace.isConnected||!workspace.dataset.hc313Viewer||!hcGlobalAuthToken()):!session)return;
+    if(workspace?(!workspace.isConnected||!workspace.dataset.hc313Viewer||!hcGlobalAuthToken()):!session&&!window.seed342Account)return;
     try{closeAccount?.();}catch(_){}
     const modal=document.getElementById("hcSettingsModal");
     if(!modal.classList.contains("show")){
@@ -47078,6 +47123,16 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
   function renderLogout(){return `<div class="hcSettingsPage">${hero("Cerrar sesión","Finaliza la sesión actual en este navegador.")}<div class="hcSettingsCard" style="max-width:620px;"><div class="hcSettingsCardTitle">Salir de Hospitalito</div><div class="hcSettingsCardSub">No elimina historias clínicas ni desconfigura la institución del equipo.</div><div class="hcSettingsActions"><button class="hcSettingsBtn danger" id="hcsLogout" type="button">Cerrar sesión</button></div></div></div>`;}
   function renderSection(id){
     const box=document.getElementById("hcSettingsContent");if(!box)return;
+    if(window.seed342Account&&!['personalization','accessibility'].includes(id)){
+      const account=window.seed342Account, linked=account.linked();
+      const [heading,hint,label,action]=id==='privacy'
+       ?['Clave de vinculación',linked?'La clave pertenece a la institución vinculada.':'Vinculá primero la institución.',linked?'Cambiar clave':'Vincular institución',linked?'change':'conf']
+       :id==='logout'?['Cerrar sesión','Se conservarán las preferencias y el vínculo de este navegador.','Salir','logout']
+       :['ADMIN',linked?'Administrador de este equipo · Institución vinculada':'Administrador de este equipo · Sin vincular',linked?'Ver institución':'Vincular institución','conf'];
+      box.innerHTML='<div class="hcSettingsPage">'+hero(heading,hint)+'<div class="hcSettingsCard"><button class="hcSettingsBtn primary" type="button">'+label+'</button></div></div>';
+      box.querySelector('button').onclick=()=>{closeSettings();if(action==='logout')account.leave();else account.go(action)};
+      return
+    }
     const map={account:renderAccount,privacy:renderPrivacy,members:renderMembers,institutions:renderInstitutions,signature:renderSignature,personalization:renderPersonalization,notifications:renderNotifications,accessibility:renderAccessibility,sessions:renderSessions,data:renderData,diagnostics:renderDiagnostics,logout:renderLogout};
     if(settingsWorkspace&&id==="private-workspaces"){
       const button=document.createElement("button");
@@ -47251,7 +47306,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     if(!narrowSettings.matches&&document.getElementById("hcSettingsModal").classList.contains("show"))sizeMenu(menuWidth);
     if(currentSection==="sessions"&&document.getElementById("hcSettingsModal")?.classList.contains("show"))renderSection("sessions");},{passive:true});
 
-  window.hcSettingsOpen=openSettings;window.hcSettingsClose=closeSettings;window.hcSettingsApplyTheme=applyTheme;
+  window.applyAccount342=applyPrefs;window.hcSettingsOpen=openSettings;window.hcSettingsClose=closeSettings;window.hcSettingsApplyTheme=applyTheme;
   initialTheme();
   setTimeout(initialTheme,100);setTimeout(initialTheme,700);
   console.info("HC v228: Configuración a pantalla completa, 7 temas y auditoría segura activas.");
@@ -48915,7 +48970,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 341;
+  const CURRENT_VERSION = 342;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -51478,11 +51533,15 @@ const U=()=>{
 window.hc313Viewer=()=>window.hc289ClientSession?.user.username||session?.username||q('#hc297Workspace')?.dataset.hc313Viewer||'local';
 const legacyMap={'blue-dark':['blue','dark'],light:['default','light'],dark:['default','dark'],red:['red','dark'],pink:['pink','light'],lime:['green','dark'],sky:['blue','light'],violet:['violet','dark']};
 const colors={default:['Predeterminado',210],blue:['Azul',214],red:['Rojo',4],green:['Verde',145],violet:['Violeta',269],gray:['Gris',215],orange:['Naranja',30],pink:['Rosado',330]},fonts=window.hc333FontLabels;
-function visual(){let v;try{v=JSON.parse(localStorage.getItem('hc289.visual.'+name()))}catch{}const u=U(),mapped=legacyMap[u.uiTheme||u.preferences?.theme||'blue-dark']||legacyMap['blue-dark'];return{color:mapped[0],mode:mapped[1],font:'default',...(u.preferences?.visual||{}),...v};}
+function visual(){let v;if(window.seed342Account)return {mode:'dark',color:'blue',font:'default',...loadJSON('hc.setup341.prefs',{})};try{v=JSON.parse(localStorage.getItem('hc289.visual.'+name()))}catch{}const u=U(),mapped=legacyMap[u.uiTheme||u.preferences?.theme||'blue-dark']||legacyMap['blue-dark'];return{color:mapped[0],mode:mapped[1],font:'default',...(u.preferences?.visual||{}),...v};}
 function palette(v){const h=colors[v.color]?.[1]||210,s=v.color==='gray'?7:v.color==='default'?20:44,dark=v.mode==='dark';return{bg:`hsl(${h} ${s}% ${dark?8:97}%)`,surface:`hsl(${h} ${s}% ${dark?13:100}%)`,surface2:`hsl(${h} ${s}% ${dark?19:93}%)`,text:dark?'#f3f6fa':'#15212c',muted:dark?'#c3cfdb':'#465564',line:dark?'#607184':'#8b9aab',accent:`hsl(${h} ${v.color==='gray'?10:65}% ${dark?63:32}%)`,soft:`hsl(${h} ${s}% ${dark?23:88}%)`};}
 function apply(){const v=visual(),p=palette(v);window.HC313.setPreferences(v);document.body.classList.add('hc289Visual');document.body.dataset.hc289Mode=v.mode;const root=document.documentElement;for(const [k,value]of Object.entries(p))root.style.setProperty('--hc-theme-'+({'surface2':'surface-2',soft:'accent-soft'}[k]||k),value);root.style.setProperty('--hc-theme-topbar',p.surface);root.style.setProperty('--hc-theme-topbar-text',p.text);root.style.setProperty('--hc289-font',v.font!=='default'&&Object.hasOwn(window.hc333Families,v.font)?window.hc333Families[v.font]:'');document.body.classList.toggle('hc289Font',v.font!=='default');const legacy=v.mode==='light'?'light':v.color==='blue'?'blue-dark':'dark';document.body.dataset.hcTheme=legacy;root.dataset.hcTheme=legacy;for(const key of ['bg','surface','surface-2','text','muted','line','accent','accent-soft','topbar','topbar-text'])document.body.style.setProperty('--hc-theme-'+key,root.style.getPropertyValue('--hc-theme-'+key),'important');for(const [k,val]of Object.entries({bg2:p.surface,input:p.bg,patient:p.soft,'accent-2':p.accent}))document.body.style.setProperty('--hc-theme-'+k,val,'important');}
 let visualSync=Promise.resolve();
 async function saveVisual(patch){
+ if(window.seed342Account){
+  localStorage.setItem('hc.setup341.prefs',JSON.stringify({...loadJSON('hc.setup341.prefs',{}),...patch}));
+  apply();window.hc289PersonalizeRefresh?.();return
+ }
  const user=U(),v={...visual(),...patch},owner=user.username;
  localStorage.setItem('hc289.visual.'+name(),JSON.stringify(v));
  apply();window.hc289PersonalizeRefresh?.();
@@ -51505,7 +51564,7 @@ async function saveVisual(patch){
  });
  await visualSync;
 }
-function personalization(){const v=visual();window.HC313.setPreferences(v);return '<div class="hcSettingsPage"><h2>Personalización</h2><button type="button" class="btn" data-activity337>Mi actividad · Uso y seguridad</button><p>Color, iluminación y tipografía para tu cuenta.</p>'+window.HC335.soundControl()+'<h3>Color</h3><div class="hc289Swatches">'+Object.entries(colors).map(([id,[label,h]])=>'<button type="button" data-vcolor="'+id+'" aria-pressed="'+(id===v.color)+'"><i style="background:hsl('+h+' 55% 45%)"></i>'+label+'</button>').join('')+'</div><h3>Iluminación</h3><div class="hc289Swatches">'+['light','dark'].map(id=>'<button type="button" data-vmode="'+id+'" aria-pressed="'+(id===v.mode)+'">'+(id==='light'?'☀ Claro':'☾ Oscuro')+'</button>').join('')+'</div>'+window.HC311.fontPicker(fonts,v.font)+window.HC313.settingsMarkup()+'<p>Vista previa: Historia clínica, turnos y resultados. Los colores de alerta clínica se conservan.</p></div>';}
+function personalization(){const v=visual();window.HC313.setPreferences(v);return '<div class="hcSettingsPage"><h2>Personalización</h2>'+(window.seed342Account?'':'<button type="button" class="btn" data-activity337>Mi actividad · Uso y seguridad</button>')+'<p>Color, iluminación y tipografía para tu cuenta.</p>'+window.HC335.soundControl()+'<h3>Color</h3><div class="hc289Swatches">'+Object.entries(colors).map(([id,[label,h]])=>'<button type="button" data-vcolor="'+id+'" aria-pressed="'+(id===v.color)+'"><i style="background:hsl('+h+' 55% 45%)"></i>'+label+'</button>').join('')+'</div><h3>Iluminación</h3><div class="hc289Swatches">'+['light','dark'].map(id=>'<button type="button" data-vmode="'+id+'" aria-pressed="'+(id===v.mode)+'">'+(id==='light'?'☀ Claro':'☾ Oscuro')+'</button>').join('')+'</div>'+window.HC311.fontPicker(fonts,v.font)+window.HC313.settingsMarkup()+'<p>Vista previa: Historia clínica, turnos y resultados. Los colores de alerta clínica se conservan.</p></div>';}
  window.hc289ResetVisual=()=>saveVisual({color:"blue",mode:"dark",font:"default",dateFormat:"dmy",timeFormat:"24h"});
  window.hc289PersonalizeRefresh=()=>{
  const panel=q('#hc289Dialog .hc311Font')?.closest('.hcSettingsPage');
@@ -51577,7 +51636,7 @@ function openMenu(button,more=false){
    }
  }
  if(secondary.length)primary.push(['Más opciones','more']);
- const entries=more?[['Volver a Cuenta','back'],...secondary]:primary;
+ const entries=window.seed342Account?[['Perfil','account'],['Configuración','settings'],['Usuarios','users'],['Institución','conf']]:more?[['Volver a Cuenta','back'],...secondary]:primary;
  const item=([label,id])=>{
    const b=document.createElement('button');
    b.type='button';b.setAttribute('role','menuitem');b.dataset.hc289Menu=id;
@@ -51605,6 +51664,12 @@ menu.addEventListener('click',e=>{const id=e.target.closest('[data-hc289-menu]')
    return;
  }
  const workspace=menuTrigger?.closest('#hc297Workspace');closeMenu();
+ if(window.seed342Account){
+   if(id==='logout')window.seed342Account.leave();
+   else if(id==='conf'||id==='users')window.seed342Account.go(id);
+   else window.hcSettingsOpen(id==='account'?'account':'personalization');
+   return;
+ }
  if(workspace){workspace.hc310Account(id);return;}
  if(id==='booking-alerts'){window.hc296Notifications({fullscreen:!!window.hc289ClientSession});return;}
  if(window.hc289ClientSession){window.hc289ClientAccount(id);return;}if(id==='chat'){proxy('hc232ChatTop');return;}if(id==='outpatient'){proxy('hc289OutpatientTop');return;}if(id==='institution-tele'){proxy('hc292ProTop');return;}if(id==='logout')proxy('btnLogout');else if(id==='shift')proxy('btnWorkShift');else if(id==='license')proxy('hc284LicenseTop');else{window.hcSettingsOpen(id==='settings'?'personalization':id);}});
@@ -51645,27 +51710,27 @@ function decorate(){
  window.HC310?.avatar(q('#hc289PortalAccount'),window.hc289ClientSession?.user);
  const account=q('#btnAccount');
  if(account){
-   const active=session?.localSeed?(findUserByUsername(session.username)||session):U();
+   const active=window.seed342Account?{name:'ADMIN'}:session?.localSeed?(findUserByUsername(session.username)||session):U();
    const who=q('#whoami'), group=q('#hc321MainAccount');
-   const visible=!!session&&account.style.display!=='none';
+   const visible=!!window.seed342Account||!!session&&account.style.display!=='none';
    const candidate=String(active?.name||session?.name||'').trim();
-   const name=candidate.toLowerCase()===String(session?.username||'').toLowerCase()?'':candidate;
+   const name=window.seed342Account?'ADMIN':candidate.toLowerCase()===String(session?.username||'').toLowerCase()?'':candidate;
    if(group.hidden!==!visible)group.hidden=!visible;
    if(who.hidden!==!name)who.hidden=!name;
    if(who.textContent!==name)who.textContent=name;
    window.HC310?.avatar(account,active);
  }
  const settings=q('#hcSettingsModal'),active=q('#hcSettingsNav [data-hcs-section].active')?.dataset.hcsSection;
- if(settings?.classList.contains('show')&&!settings.classList.contains('hc319WorkspaceSettings')&&active==='privacy'&&!q('[data-hc289-secure]')){const b=document.createElement('button');b.dataset.hc289Secure='';b.className='hcSettingsBtn';b.textContent='Huella, rostro o PIN del dispositivo';q('#hcSettingsContent')?.prepend(b);}
+ if(settings?.classList.contains('show')&&!settings.classList.contains('hc319WorkspaceSettings')&&active==='privacy'&&!window.seed342Account&&!q('[data-hc289-secure]')){const b=document.createElement('button');b.dataset.hc289Secure='';b.className='hcSettingsBtn';b.textContent='Huella, rostro o PIN del dispositivo';q('#hcSettingsContent')?.prepend(b);}
  const chat=q('#hc232GlobalChatWindow');if(chat&&!q('#hc289Video')){const b=document.createElement('button');b.id='hc289Video';b.title=b.ariaLabel='Videollamada';b.innerHTML=icon('video');b.onclick=()=>proxy('hc232CallTop');chat.querySelector('.hc232FloatHead,.hc232WindowHead')?.append(b);if(!b.isConnected)chat.prepend(b);}
  document.querySelectorAll('span').forEach(el=>{if(el.childElementCount===0&&el.textContent.trim().toLowerCase()==='sin foto'){el.innerHTML=icon('user');el.setAttribute('aria-label','Sin foto de perfil');}});
- document.querySelectorAll('button:not([data-hc289-icon])').forEach(b=>{if(b.closest('#hc289AccountMenu,#hcSettingsNav,[data-medtab],#hc289Portal')||b.dataset.medtab||b.querySelector('input,select')||b.children.length)return;const label=b.textContent.trim();const match=buttonIcons.find(([re])=>re.test(label));if(!match)return;b.dataset.hc289Icon=match[1];b.title=b.ariaLabel=label;b.innerHTML=icon(match[1])+'<span class="hc308ActionLabel">'+esc(label)+'</span>';});
+ document.querySelectorAll('button:not([data-hc289-icon])').forEach(b=>{if(b.closest('#seed342,#hc289AccountMenu,#hcSettingsNav,[data-medtab],#hc289Portal')||b.dataset.medtab||b.querySelector('input,select')||b.children.length)return;const label=b.textContent.trim();const match=buttonIcons.find(([re])=>re.test(label));if(!match)return;b.dataset.hc289Icon=match[1];b.title=b.ariaLabel=label;b.innerHTML=icon(match[1])+'<span class="hc308ActionLabel">'+esc(label)+'</span>';});
  apply();window.hc289StaffDecorate?.();
  if(session&&!session.localSeed&&!window.hc289ClientSession&&localStorage.getItem(LS.globalAuthToken)&&window.hc297IsProfessional?.(U()))
    window.HC310?.professionalAlerts(U());
 }
 let queued=false;new MutationObserver(records=>{if(records.some(r=>r.type==='childList'&&[...r.addedNodes].some(n=>n.nodeType===1&&!n.closest?.('#hc289AccountMenu,#hc289Toast')))){if(!queued){queued=true;setTimeout(()=>{queued=false;decorate();},100);}}}).observe(document.body,{childList:true,subtree:true});
-setTimeout(decorate,0);
+window.decorateAccount342=decorate;setTimeout(decorate,0);
 })();
 
 
@@ -51943,7 +52008,8 @@ function registrationUsername(value){
   if(!v.includes('@'))return false;
   return /^[a-z0-9][a-z0-9_.+@-]{2,99}$/.test(v)&&(!v.includes('@')||/^[^@\s]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(v))&&!['admin','hospitalito'].includes(v);
 }
-async function signup(){
+window.client342=signup;
+async function signup(onCreated342){
   const photoPanel=(side,label)=>{
     const face=side==='front'?'frente':'dorso',id='hc290Document'+side;
     return '<fieldset class="hc290Document" data-document-side="'+side+'"><legend>'+label+'</legend><p class="hc290PhotoHint">Poné el DNI en horizontal, con buena luz y sin reflejos.</p><div class="hc290PhotoPreview hc316DniFrame" hidden><img alt="Vista previa del '+face+' del DNI"></div><input class="hc290File" id="'+id+'" name="'+(side==='front'?'document':'documentBack')+'" type="file" accept="image/*" data-photo-source="album" aria-label="Elegir foto del '+face+' del DNI"><input class="hc290File" type="file" accept="image/*" capture="environment" data-photo-source="camera" aria-label="Sacar foto del '+face+' del DNI"><input class="hc290File" type="file" data-photo-source="files" aria-label="Buscar foto del '+face+' del DNI en archivos"><div class="hc290PhotoActions"><button type="button" class="hc290Choose" data-pick-document="album">Elegir del álbum</button><button type="button" data-open-camera aria-expanded="false" aria-controls="hc291Camera'+side+'">Usar cámara</button><button type="button" data-dni-rotate hidden aria-label="Girar '+face+' del DNI 90°">Girar foto</button><button type="button" data-remove-document hidden>Eliminar foto</button></div><div id="hc291Camera'+side+'" class="hc291Camera" hidden><video autoplay playsinline muted aria-label="Cámara para el '+face+' del DNI"></video><p data-camera-status role="status" aria-live="polite"></p><div class="hc290PhotoActions"><button type="button" data-take-photo disabled>Sacar foto</button><button type="button" data-pick-document="camera" hidden>Abrir cámara del dispositivo</button><button type="button" data-close-camera>Cerrar cámara</button></div></div><details class="hc291PhotoHelp"><summary>¿No aparece tu foto reciente?</summary><p>Volvé a abrir el álbum y buscá en Recientes o Cámara. Si no aparece, podés buscarla en Archivos o usar la cámara de arriba. Revisá también que el navegador tenga permiso para ver esa foto.</p><button type="button" data-pick-document="files">Buscar en archivos</button></details><p class="hc290PhotoStatus" role="status" aria-live="polite"></p></fieldset>';
@@ -51974,7 +52040,7 @@ async function signup(){
   const observer=new MutationObserver(()=>{if(!el.isConnected)dispose();});observer.observe(document.body,{childList:true});
   const login=()=>{const username=form.elements.username.value.trim().toLowerCase();el.remove();dispose();const user=q('#loginUser'),pass=q('#loginPass');if(user)user.value=username;pass?.focus();};
   el.querySelector('#hc290ExistingLogin').onclick=login;
-  api('directory').then(d=>{if(el.isConnected)form.elements.institutionId.innerHTML+=[...(d.institutions||[])].map(i=>'<option value="'+E(i.id)+'">'+E(i.name)+'</option>').join('');}).catch(()=>{});
+  if(onCreated342){el.querySelector('#hc290ExistingLogin').textContent='Volver a Usuarios';el.querySelector('#hc290ExistingLogin').onclick=()=>{el.remove();dispose()};form.elements.institutionId.disabled=true;form.elements.institutionId.closest('label').hidden=true;}else api('directory').then(d=>{if(el.isConnected)form.elements.institutionId.innerHTML+=[...(d.institutions||[])].map(i=>'<option value="'+E(i.id)+'">'+E(i.name)+'</option>').join('');}).catch(()=>{});
   for(const key of ['name','dni','dob'])form.elements[key].addEventListener('input',()=>{edited.add(key);delete auto[key];form.elements.confirmedData.checked=false;});
   form.elements.dni.addEventListener('input',()=>{form.elements.dni.value=form.elements.dni.value.replace(/\D/g,'').slice(0,9);});
   form.elements.username.addEventListener('input',()=>{form.elements.username.removeAttribute('aria-invalid');form.elements.username.setCustomValidity('');el.querySelector('#hc290UsernameStatus').textContent='';});
@@ -52111,7 +52177,7 @@ async function signup(){
         const canvas=await identityCanvas(photo.file,false,photo.ocrRotation);documents[side]={upright:!!photo.certain,name:'dni-'+(side==='front'?'frente':'dorso')+'.jpg',data:canvas.toDataURL('image/jpeg',.9)};canvas.width=canvas.height=1;}
       values.document=documents.front;values.documentBack=documents.back;
       values.emailProof=await window.hc323VerifyEmail(credentials.username,'register');
-      await api('register',values);created=true;form.elements.password.value='';status.textContent='Cuenta creada. Abriendo tu portal…';
+      if(onCreated342){values.institutionId='';values.token='';}await api('register',values);created=true;form.elements.password.value='';if(onCreated342){el.remove();dispose();await onCreated342();return}status.textContent='Cuenta creada. Abriendo tu portal…';
       try{const auth=await window.hc230AuthRequest('authenticateUser',credentials);if(auth.user?.role!=='cliente')throw Error('Iniciá sesión para continuar.');el.remove();dispose();await window.hc289EnterClient(auth);window.hc289Toast('Tu cuenta está lista. Las fotos del DNI están en Datos personales.');}
       catch{el.querySelector('h2').textContent='Cuenta creada';form.innerHTML='<p class="hc289Full">Tu cuenta se creó correctamente. Iniciá sesión con <strong>'+E(credentials.username)+'</strong> para abrir tu portal.</p><button type="button" id="hc290CreatedLogin" class="hc289Primary hc289Full">Iniciar sesión</button>';el.querySelector('#hc290CreatedLogin').onclick=()=>{el.remove();dispose();const field=q('#loginUser');if(field)field.value=credentials.username;q('#loginPass')?.focus();};}
     }catch(error){
@@ -53119,7 +53185,7 @@ function decorate(){
 }
 document.addEventListener('click',e=>{
  if(e.target.closest?.('[data-hc300-login]')){e.preventDefault();e.stopImmediatePropagation();returnLogin();return;}
- if(e.target.closest?.('[data-hc289-menu=logout],#hc299ShiftLogin,#btnLogout')){e.preventDefault();e.stopImmediatePropagation();returnLogin();return;}
+ if(!window.seed342Account&&e.target.closest?.('[data-hc289-menu=logout],#hc299ShiftLogin,#btnLogout')){e.preventDefault();e.stopImmediatePropagation();returnLogin();return;}
 },true);
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('.hc289Dialog,dialog[open],.hc292Video,.hcSettingsOverlay'))return;const close=q('#hc292Provider [data-hc300-close-profile]');if(close){e.preventDefault();close.click();}},true);
 const previous=typeof syncSessionUI==='function'?syncSessionUI:null;if(previous){const wrapped=function(){const result=previous.apply(this,arguments);decorate();return result;};syncSessionUI=window.syncSessionUI=wrapped;}
@@ -56827,7 +56893,8 @@ let pending=false;
 const observer=new MutationObserver(()=>{if(!pending){pending=true;queueMicrotask(()=>{pending=false;enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();});}});
 observer.observe(document.body,{childList:true,subtree:true});
 function compressSignature(file){return hcPrepareSignatureDataURL(file,true)}
-function professionalSignup(){
+window.pro342=professionalSignup;
+function professionalSignup(onCreated342){
  const el=dialog('Registro de profesional de la salud','<p>Tu cuenta es personal e independiente de las instituciones. Usá tu correo electrónico para confirmar el alta e iniciar sesión. Los permisos institucionales se otorgan por separado.</p><form class="hc289Form hc322Form" data-professional-signup><label class="hc289Full">Apellido y nombre<input name="name" autocomplete="name" required maxlength="150"></label><label>DNI<input name="dni" inputmode="numeric" required pattern="[0-9]{6,8}" maxlength="8"></label><label>CUIL<input name="cuil" inputmode="numeric" required placeholder="XX-XXXXXXXX-X" maxlength="13"></label><label>Correo electrónico<input type="email" name="email" autocomplete="email" required maxlength="100"></label><label>Rol<select name="role" required><option value="">Seleccionar rol</option>'+Object.entries(roles).map(([r,l])=>'<option value="'+r+'">'+E(l)+'</option>').join('')+'</select></label><label>Título profesional<input name="professionalTitle" required maxlength="200"></label><label>Número de matrícula<input name="licenseNumber" required maxlength="160"></label><label>Entidad que otorga la matrícula<input name="licenseIssuer" required maxlength="200"></label><label>Especialidad<input name="specialty" required maxlength="200" placeholder="Ej.: Clínica médica"></label><label>Entidad de consulta de habilitación<input name="verificationEntity" required maxlength="200"></label><label class="hc289Full">Página web oficial de consulta<input type="url" name="verificationWebsite" required maxlength="500" placeholder="https://…"></label><fieldset class="hc289Full"><legend>Sello y firma</legend><p>Elegí una imagen o tomá una foto donde se vean claramente ambos.</p><input name="signatureFile" type="file" accept="image/*"><button type="button" data-remove-photo hidden>Quitar foto</button><img data-sign-preview class="hc322Signature" hidden alt="Vista previa del sello y la firma"><p data-image-status role="status"></p></fieldset><label>Creá tu contraseña<input name="password" type="password" required minlength="10" maxlength="200" autocomplete="new-password"></label><label>Repetí la contraseña<input name="repeat" type="password" required minlength="10" maxlength="200" autocomplete="new-password"></label><label class="hc289Full hc289Check"><input type="checkbox" name="confirmed" required>Declaro que los datos profesionales son propios y correctos. Autorizo su uso para mi cuenta. La declaración no acredita por sí sola la habilitación profesional.</label><button class="hc289Primary hc289Full" type="submit">Crear cuenta profesional</button><p class="hc289Full" data-status role="status"></p></form>');
  const f=q('form',el),status=q('[data-status]',el),preview=q('[data-sign-preview]',el),imgStatus=q('[data-image-status]',el);let signature='',job=0;
  const issuer='Consejo de Médicos de la Provincia de Córdoba',site='https://cmpc.org.ar/';
@@ -56835,7 +56902,7 @@ function professionalSignup(){
  f.elements.signatureFile.onchange=async()=>{const file=f.elements.signatureFile.files?.[0];if(!file)return;const version=++job;signature='';preview.hidden=true;imgStatus.textContent='Preparando imagen…';try{const result=await compressSignature(file);if(version!==job||!el.isConnected)return;signature=result;preview.src=result;preview.hidden=false;q('[data-remove-photo]',el).hidden=false;imgStatus.textContent='Foto lista.';}catch(e){if(version===job)imgStatus.textContent=e.message;}};
  q('[data-remove-photo]',el).onclick=()=>{job++;signature='';f.elements.signatureFile.value='';preview.hidden=true;preview.removeAttribute('src');q('[data-remove-photo]',el).hidden=true;imgStatus.textContent='';};
  f.onsubmit=async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(f)),cuil=data.cuil.replace(/[-\s]/g,'');if(!/^\d{11}$/.test(cuil)||cuil.slice(2,10)!==data.dni.padStart(8,'0')){status.textContent='El DNI debe coincidir con el CUIL.';return;}if(data.password!==data.repeat){status.textContent='Las contraseñas no coinciden.';return;}if(!signature){status.textContent='Agregá la foto del sello y la firma.';return;}if(data.password.includes(cuil)||data.password===data.dni){status.textContent='La contraseña debe ser distinta del CUIL y del DNI.';return;}
-   const button=event.submitter||q('[type=submit]',f);button.disabled=true;status.textContent='Creando tu cuenta…';try{delete data.signatureFile;delete data.repeat;data.email=String(data.email).trim().toLowerCase();const emailProof=await window.hc323VerifyEmail(data.email,'register');await window.hc230AuthRequest('registerProfessional',{professional:{...data,cuil,confirmed:f.elements.confirmed.checked,signature},emailProof});if(!el.isConnected)return;el.remove();q('#loginUser').value=data.email;q('#loginPass').value='';hcLoginMessage('Cuenta creada. Ingresá con tu correo y la contraseña que elegiste.','info');q('#loginPass').focus();}catch(e){if(el.isConnected)status.textContent=e.message;}finally{if(button.isConnected)button.disabled=false;}};
+   const button=event.submitter||q('[type=submit]',f);button.disabled=true;status.textContent='Creando tu cuenta…';try{delete data.signatureFile;delete data.repeat;data.email=String(data.email).trim().toLowerCase();const emailProof=await window.hc323VerifyEmail(data.email,'register');await window.hc230AuthRequest('registerProfessional',{professional:{...data,cuil,confirmed:f.elements.confirmed.checked,signature},emailProof});if(!el.isConnected)return;el.remove();if(onCreated342){await onCreated342(data.email,data.role);return}q('#loginUser').value=data.email;q('#loginPass').value='';hcLoginMessage('Cuenta creada. Ingresá con tu correo y la contraseña que elegiste.','info');q('#loginPass').focus();}catch(e){if(el.isConnected)status.textContent=e.message;}finally{if(button.isConnected)button.disabled=false;}};
 }
 window.HC322ChooseRegistration=patient=>{
  const el=dialog('Registrarme','<p>Seleccioná cómo vas a utilizar Hospitalito.</p><div class="hc322RegistrationChoices"><button type="button" data-patient>Paciente<br><small>Turnos, estudios y atención</small></button><button type="button" data-professional>Profesional de la salud<br><small>Actividad particular y acceso a instituciones</small></button></div>');
@@ -56906,7 +56973,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v341';document.title='Hospitalito · Historia Clínica Digital · v341';
+window.HC_DEMO_VERSION='v342';document.title='Hospitalito · Historia Clínica Digital · v342';
 })();
 
 </script>
@@ -59262,43 +59329,98 @@ body:has(>#sync337) #note336{bottom:calc(68px + env(safe-area-inset-bottom))}
  body .monCard{background:#071526!important;color:#f5f9ff!important;box-shadow:none!important}
  body .monCard.selected{background:#103936!important}
  body .monCard :is(.monBed,.monPatient,.monConfig label,.monConfig summary,.monStatus:not(.online,.error,.demo)){color:#f5f9ff!important}
- body #setup341{--ink341:var(--a-text);--paper341:var(--a-surface);--base341:var(--a-bg);--field341:var(--a-bg);--accent341:var(--a-accent);--muted341:var(--a-muted);background:var(--a-bg)!important;color:var(--a-text)!important}
- body #setup341 :is(header,section){background:var(--a-surface)!important;color:var(--a-text)!important}
- body #setup341 :is(label,h1,h2,p,strong){color:inherit!important}
- body #setup341 button,body #setup341 #badge341{background:var(--a-surface2)!important;color:var(--a-text)!important;-webkit-text-fill-color:currentColor!important}
- body #setup341 :is(button.primary,button[aria-pressed=true]){background:#087360!important;color:white!important}
- body #setup341 :is(input,select,option){background:var(--a-bg)!important;color:var(--a-text)!important;-webkit-text-fill-color:var(--a-text)!important}
 }
 }
-#setup341{width:100%;height:100dvh;max-width:none;max-height:none;inset:0;box-sizing:border-box;border:0;margin:0;padding:0;overflow:auto;font:16px/1.45 system-ui}
-#setup341::backdrop{background:#091626}
-#setup341 header,#setup341 header>div,#setup341 nav,#setup341 .title341,#setup341 .buttons341{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#setup341 header{justify-content:space-between;padding:12px clamp(12px,4vw,60px)}
-#setup341 header strong{font-size:20px;letter-spacing:-.03em}
-#setup341 main{width:min(1120px,94%);margin:20px auto}
-#setup341 nav button{flex:1 1 auto}
-#setup341 .title341{margin:22px 0 14px}
-#setup341 #badge341{margin-left:auto;padding:5px 10px;font-size:13px;border-radius:8px}
-#setup341 h1{font-size:clamp(19px,3vw,26px);margin:0}
-#setup341 section,#setup341 main>[role=status]{max-width:740px;margin:auto}
-#setup341 section{padding:clamp(14px,3vw,32px);border-radius:15px}
-#setup341 h2{font-size:20px;margin:0 0 10px}
-#setup341 p{margin:0 0 16px}
-#setup341 button,#setup341 input,#setup341 select{min-height:44px;font:inherit;border:0;border-radius:9px;padding:9px 13px;box-sizing:border-box}
-#setup341 button{cursor:pointer;font-size:14px;font-weight:650}
-#setup341 [data-back]{background:none!important;font-size:24px;padding:1px 9px}
-#setup341 label{display:grid;gap:6px;font-size:14px;font-weight:600}
-#setup341 input:not([type=checkbox]),#setup341 select{width:100%;min-width:0}
-#setup341 form,#setup341 .grid341{display:grid;gap:16px}
-#setup341 .grid341{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
-#setup341 .sound335{display:flex}
-#setup341 .buttons341,#setup341 [role=status]{margin-top:16px}
-#setup341[data-mode=light]{color-scheme:light}
-#setup341[data-mode=dark]{color-scheme:dark}
-#setup341 .primary{justify-self:start}
-@media(max-width:550px){#setup341 main{margin-top:10px}#setup341 nav{gap:5px}#setup341 nav button{padding:7px;font-size:13px;min-height:38px}#setup341 header{padding:8px}#setup341 .title341{margin:13px 0}#setup341 header strong{font-size:17px}#setup341 .primary{width:100%}}
 #cameras341 section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:8px;margin:16px 0}
 #cameras341 [data-channel]{background:var(--base341);color:var(--ink341);border-radius:10px;display:grid;place-items:center;min-height:110px}
+</style>
+<style id="skin342">
+@layer surfaces341 {
+ @media screen and (forced-colors:none){
+  body #loginWrap{color:var(--ink341)!important;gap:clamp(42px,10vw,166px);padding:clamp(20px,4vw,56px)!important}
+  body #loginWrap>.card{margin:0!important;width:min(420px,100%)!important;background:var(--paper341)!important;color:var(--ink341)!important;box-shadow:0 16px 48px #00183012!important}
+  body #loginWrap :is(label,h3,.hc323RecoveryLink,#device336,.brand342,.brand342 strong){color:var(--ink341)!important;-webkit-text-fill-color:currentColor!important}
+  body #loginWrap .card :is(.hc323RecoveryLink,#device336){background:transparent!important;box-shadow:none!important;text-underline-offset:3px}
+  body #loginWrap #loginForm :is(input,#loginUser,#loginPass){background:var(--field341)!important;color:var(--ink341)!important;-webkit-text-fill-color:var(--ink341)!important;caret-color:var(--ink341)!important}
+  body #loginWrap #loginForm input:autofill{box-shadow:0 0 0 999px var(--field341) inset!important}
+  body #loginWrap .card :is(#hc289RegisterLink,#hc280DeviceLogin){background:var(--control341)!important;color:var(--ink341)!important;-webkit-text-fill-color:currentColor!important}
+  body #loginWrap #loginForm #btnLogin,body #seed342 .btn.primary,body #seed342 .tab.active{background:#08705d!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+  body #loginWrap #loginMessageBox{background:#ffe3e2!important;color:#771d22!important;-webkit-text-fill-color:currentColor!important}
+  body #loginWrap #loginMessageBox.info{background:var(--control341)!important;color:var(--ink341)!important}
+  body #seed342,body #seed342 :is(h2,h3,label,p,small,article,span,strong,b){color:var(--ink341)!important;-webkit-text-fill-color:currentColor!important}
+  body #seed342 .card{background:var(--paper341)!important}
+  body #seed342 :is(.tab,.btn):not(.active,.primary,.danger){background:var(--control341)!important;color:var(--ink341)!important;-webkit-text-fill-color:currentColor!important}
+  body #seed342 .btn.danger{background:#9b3040!important;color:white!important;-webkit-text-fill-color:white!important}
+  body #seed342 .tab:disabled{opacity:.65!important;cursor:default}
+  body #seed342 p.error342{background:#ffdfdd!important;color:#771c22!important}
+  body #seed342 .tab,body #seed342 .btn{font-weight:650!important;white-space:normal!important;line-height:1.25!important}
+  body.seed342Open #loginWrap,body.seed342Open #hcSettingsBackToAccount,body.seed342Open .hc304Mainbar>.hc321MainActions{display:none!important}
+  body.seed342Open .hc304Mainbar #hc321MainAccount,body.seed342Open .hc304Mainbar #btnAccount{display:flex!important}
+  body.seed342Open .hc304Mainbar #whoami{display:block!important;color:var(--ink341)!important}
+  body.seed342Open #hcSettingsModal :is(.hcSettingsPage,.hcSettingsHero,.hcSettingsCard) :is(h2,h3,p,.hcToggleTitle,.hcToggleSub){color:var(--ink341)!important}
+ }
+ @media screen and (hover:hover) and (pointer:fine) and (forced-colors:none){
+  body :is(button,.btn,[role=button],input[type=button],input[type=submit]):not(:disabled,[aria-disabled=true],.exit,[aria-label^="Cerrar"],[title^="Cerrar"],[class*=close i]):hover:not(:active){
+   filter:brightness(1.075)!important
+  }
+  body[data-hc289-mode=light] :is(button,.btn,[role=button],input[type=button],input[type=submit]):not(:disabled,[aria-disabled=true],.exit,[aria-label^="Cerrar"],[title^="Cerrar"],[class*=close i]):hover:not(:active){
+   filter:brightness(.955)!important
+  }
+  @media (prefers-reduced-motion:no-preference){
+   body:not(.hcUiReduceMotion) :where(button,.btn,[role=button]){transition:filter 110ms ease-out}
+  }
+ }
+}
+.brand342{display:grid;place-items:center;gap:18px;flex:0 1 350px;min-width:0}
+.brand342 img{width:clamp(138px,14vw,202px);height:auto;border-radius:22%;box-shadow:0 14px 40px #001d401a}
+.brand342 strong{font-size:clamp(38px,4.25vw,64px);line-height:1.08;letter-spacing:-.045em;font-weight:780}
+#seed342{width:min(1160px,96%);margin:16px auto;min-height:60vh}
+#seed342 .adminMainCard{padding:clamp(12px,2vw,24px);border-radius:14px;min-width:0}
+#seed342 .tabs,#seed342 .actions342,#seed342 .heading342{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+#seed342 .tabs .tab{flex:1 1 auto;min-height:40px;margin:0;padding:9px 12px;border-radius:9px}
+#seed342 .heading342{justify-content:space-between;margin:20px 0 12px}
+#seed342 .heading342 :is(h2,h3){margin:0}
+#seed342 .heading342 span{font-size:14px;font-weight:600;overflow-wrap:anywhere;background:var(--raised341);padding:6px 10px;border-radius:8px}
+#seed342 section p{font-size:15px;line-height:1.5;margin:6px 0 16px}
+#seed342 form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:16px}
+#seed342 form p{grid-column:1/-1}
+#seed342 form label{display:grid;min-width:0;gap:6px;font-size:14px;font-weight:600}
+#seed342 :is(input,select,.btn){border-radius:9px;font-size:15px;min-height:43px;padding:9px 13px;box-sizing:border-box}
+#seed342 :is(input,select){width:100%;min-width:0;font-size:16px}
+#seed342 .btn{width:auto;justify-self:start}
+#seed342 .actions342{margin-top:20px}
+#seed342 .entry342,#seed342 [role=status]:not(:empty){background:var(--raised341);border-radius:10px;padding:16px;margin:10px 0 18px}
+#seed342 [role=status]:empty{display:none}
+#seed342 .people342{display:grid;gap:6px;margin-top:12px}
+#seed342 article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.6fr) auto;gap:8px;align-items:center;background:var(--row341);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere}
+#seed342 article small{display:block;margin-top:3px}
+#seed342 article .small{min-height:36px;font-size:14px}
+#seed342 [data-op=staff-link]{grid-template-columns:1fr 1fr auto}
+@media(max-width:780px){
+ body #loginWrap{flex-direction:column!important;gap:18px!important;padding:16px!important}
+ .brand342{flex:0 0 auto;display:flex;justify-content:center;gap:12px}
+ .brand342 img{width:56px}.brand342 strong{font-size:30px}
+ #seed342{margin:8px auto}
+ #seed342 form,#seed342 [data-op=staff-link]{grid-template-columns:minmax(0,1fr);gap:12px}
+ #seed342 article{grid-template-columns:1fr auto}
+ #seed342 article div:last-child{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+ #seed342 .tabs .tab{font-size:13px;padding:7px 9px}
+ #seed342 .entry342{padding:12px}
+ #seed342 form .btn{width:100%}
+}
+@media(max-height:540px) and (max-width:780px){.brand342 img{width:38px}.brand342 strong{font-size:23px}}
+body.seed342Open #loginWrap{display:none!important}
+@layer surfaces341{
+ body #seed342 .tabs{display:flex!important;flex-flow:row wrap!important;overflow:visible!important;max-height:none!important;white-space:normal!important;gap:6px!important}
+ body #seed342 .tabs>.tab{flex:1 1 auto!important;min-width:0!important;max-width:100%!important}
+ body #seed342 .entry342 :is(input,select){background:var(--paper341)!important}
+ body #seed342 .adminMainCard{border-radius:14px!important}
+ body #seed342 [role=status]:not(:empty){padding:8px 12px;font-size:14px}
+ @media(max-width:780px){
+  body #seed342 .modes342{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}
+  body #seed342 .modes342 .tab{width:100%!important;padding:6px 3px!important}
+ }
+}
 </style>
 </body>
 </html>
