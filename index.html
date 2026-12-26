@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v344 · Historia Clínica Digital</title>
+<title>Hospitalito v345 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -32366,6 +32366,7 @@ function renderMemberDetail(username){
   const btn = document.getElementById("btnOpenChatWithMember");
   if(btn){
     btn.onclick = ()=>{
+      if(window.openChat345&&session?.institutionId){closeAccount();window.openChat345(username);return}
       __accChatWith = username;
       renderChat(username);
       accSetView("chat");
@@ -35649,50 +35650,7 @@ async function admin341(password,restore=null){
   })
  }
  function contacts(box,chat=false){
-  box.innerHTML='<div class="hcSettingsPage comm344"><div class="tools343"><h2>Miembros</h2><button class="btn" data-global>Chat general</button></div><div role="status">Cargando miembros…</div><section></section></div>';
-  const content=box.firstChild,status=content.querySelector('[role=status]'),body=content.querySelector('section'),heading=content.querySelector('h2'),top=content.querySelector('button');
-  const active=()=>content.isConnected&&current()&&box.closest('.show');
-  let members=[],serial=0;
-  function list(){
-   ++serial;heading.textContent='Miembros';top.textContent='Chat general';top.onclick=()=>thread();
-   status.textContent=inst.name;
-   body.innerHTML='<input type="search" aria-label="Buscar miembro" placeholder="Buscar por nombre o rol"><div class="team344"></div>';
-   const input=body.firstChild;
-   input.oninput=()=>{
-    body.lastChild.innerHTML=members.map((m,i)=>[m.name,m.username,roles343[m.role]].join(' ').toLowerCase().includes(input.value.toLowerCase().trim())?'<article><div><b>'+esc(m.name)+'</b><small>'+esc(roles343[m.role]||m.role)+'</small></div><button class="btn" data-peer="'+i+'">Mensaje</button></article>':'').join('')||'<p>Sin miembros para mostrar.</p>'
-   };
-   input.oninput();body.lastChild.onclick=e=>{const b=e.target.closest('[data-peer]');if(b)thread(members[Number(b.dataset.peer)])}
-  }
-  function thread(member){
-   const id=++serial,peer=member?.username||'';
-   heading.textContent=member?.name||'Chat general';top.textContent='Miembros';top.onclick=list;
-   body.innerHTML='<p>'+(peer?'Conversación privada con esta persona.':'Los comunicados llegan al personal de '+esc(inst.name)+'.')+'</p><div class="messages344" role="log"></div><form><label>Mensaje<textarea rows="3" maxlength="8000" required></textarea></label><div class="tools343"><button class="btn primary" type="submit">'+(peer?'Enviar mensaje':'Publicar comunicado')+'</button><button type="button" class="btn">Actualizar</button></div></form>';
-   const msgs=body.querySelector('[role=log]'),f=body.querySelector('form'),input=f.querySelector('textarea'),refresh=f.querySelector('[type=button]');
-   let pending=null,busy=false;
-   async function load(send=false,quiet=false){
-    if(!active()||serial!==id)return;
-    if(busy){if(send)status.textContent='Actualizando la conversación. Volvé a enviar en unos segundos.';return}
-    const text=input.value.trim();if(send&&!text)return;
-    if(send&&(!pending||pending.body!==text))pending={id:crypto.randomUUID(),body:text};
-    busy=true;f.inert=send;top.disabled=send;f.querySelector('[type=submit]').disabled=true;
-    if(!quiet)status.textContent=send?'Enviando…':'Actualizando…';
-    try{
-     const result=await workspace(send?'send':'messages',{peer,...(send?pending:{})});
-     if(!active()||id!==serial)return;
-     const bottom=msgs.scrollHeight-msgs.clientHeight-msgs.scrollTop<32,oldTop=msgs.scrollTop;
-     const markup=result.messages.map(m=>'<article class="'+(m.mine?'own344':'')+'"><small>'+esc(m.sender_name)+' · '+esc(new Date(m.created_at).toLocaleString('es-AR'))+'</small><div>'+esc(m.body)+'</div></article>').join('')||'<p>Todavía no hay mensajes.</p>';
-     if(msgs.innerHTML!==markup){msgs.innerHTML=markup;msgs.scrollTop=send||bottom?msgs.scrollHeight:oldTop}
-     if(send){input.value='';pending=null}
-     status.textContent=send?'Enviado.':inst.name
-    }catch(e){if(active()&&serial===id)status.textContent=e.message}
-    finally{busy=false;f.inert=false;f.querySelector('[type=submit]').disabled=false;if(serial===id)top.disabled=false}
-   }
-   f.onsubmit=e=>{e.preventDefault();load(true)};refresh.onclick=()=>load();
-   const tick=()=>{if(!active()||serial!==id)return;if(!document.hidden)load(false,true);setTimeout(tick,15000)};
-   load();setTimeout(tick,15000)
-  }
-  top.disabled=true;
-  workspace('members').then(r=>{if(!active())return;members=r.members;top.disabled=false;if(chat)thread();else list()}).catch(e=>{status.textContent=e.message})
+   window.chat345(box,{seed:window.seed342Account,siteName:inst.name,workspace,chat,role:r=>roles343[r]||r})
  }
  const panel=q('section'),msg=q('[role=status]');
  const loginWrap=document.getElementById('loginWrap'),account=document.getElementById('btnAccount');
@@ -35792,7 +35750,7 @@ async function admin341(password,restore=null){
  function otherDevice(e){if(e.key===seedKey344&&ticket&&loadJSON(seedKey344,null)?.ticket!==ticket)return leave(true);if((e.key===storeKey||e.key===null)&&localStorage.getItem(storeKey)!==device)leave(true)}
  function leave(expired=false){
   if(!d.isConnected)return;
-  document.getElementById('setupLock344')?.remove();clearTimeout(expiry);window.removeEventListener('storage',otherDevice);
+  window.phone345End?.();document.getElementById('setupLock344')?.remove();clearTimeout(expiry);window.removeEventListener('storage',otherDevice);
   window.hcSettingsClose?.();document.getElementById('hc289AccountMenu').hidden=true;
   const registration=document.querySelector('#hc289Dialog');
   if(registration){registration.hc311Dismiss?.();registration.remove()}
@@ -35803,7 +35761,7 @@ async function admin341(password,restore=null){
   window.hc289ApplyVisual();window.applyAccount342();document.getElementById('loginUser').focus();
   hcLoginMessage(expired?'La autorización de ADMIN venció o cambió el vínculo. Ingresá de nuevo.':'')
  }
- window.seed342Account={leave,go,site,profile,contacts,photo:()=>identity.photo||'',linked:current,touch,unlink:()=>run('unlink'),
+ window.seed342Account={leave,go,site,profile,contacts,phone:(task,args)=>{if(!current())return Promise.reject(Error("Sin vínculo."));return call("phone",{...args,task,site:site()})},photo:()=>identity.photo||'',linked:current,touch,unlink:()=>run('unlink'),
   client:(args,api)=>{if(!current()||args.institutionId!==site())throw Error('Vínculo inactivo.');return api('register',{...args,visit,device})}};last=Date.now();touch();
  window.addEventListener('storage',otherDevice);
  loginWrap.after(d);document.body.classList.add('seed342Open');account.style.display='';
@@ -36109,7 +36067,7 @@ document.addEventListener("click",e=>{
 });
 
 function logout(){
-  document.querySelectorAll('#initial341,#cameras341').forEach(d=>{d.close();d.remove()});reset343();window.HC337.leave();const pendingKey=document.getElementById("hc231NewInstPass");if(pendingKey)pendingKey.value="";
+  document.querySelectorAll('#initial341,#cameras341').forEach(d=>{d.close();d.remove()});window.phone345End?.();reset343();window.HC337.leave();const pendingKey=document.getElementById("hc231NewInstPass");if(pendingKey)pendingKey.value="";
   window.hc280PersistDrafts?.();
   for(const id of ["loginUser","loginPass","loginUsername"])if(document.getElementById(id))document.getElementById(id).value="";
   for(const id of ["evoEditorWrap","ingresoFormWrap","medInv","medPres","medSV","medBAL","labModalContent","medImg","medEpicrisis"])document.getElementById(id)?.replaceChildren();
@@ -47100,7 +47058,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     {group:"Cuenta",id:"privacy",icon:"⌁",label:"Seguridad y privacidad",sub:"Contraseña y privacidad"},
     {group:"Cuenta",id:"signature",icon:"✎",label:"Firma",sub:"Firma y matrícula"},
     {group:"Organización",id:"members",icon:"◎",label:"Miembros",sub:"Perfiles, contactos y mensajes"},
-    {group:"Organización",id:"institutions",icon:"◇",label:"Mis instituciones",sub:"Ámbitos de trabajo"},
+    {group:"Organización",id:"institutions",icon:"◇",label:"Cambiar lugar de atención",sub:"Mis instituciones"},
     {group:"Preferencias",id:"personalization",icon:"◈",label:"Personalización",sub:"Temas y ambientación"},
     {group:"Preferencias",id:"notifications",icon:"◌",label:"Notificaciones",sub:"Estado y avisos"},
     {group:"Preferencias",id:"accessibility",icon:"Aa",label:"Apariencia y accesibilidad",sub:"Contraste y lectura"},
@@ -47305,6 +47263,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     const modal=document.getElementById("hcSettingsModal");
     if(!modal?.classList.contains("show"))return;
     finishMenuDrag();
+    if(document.querySelector("#hcSettingsContent .talk345"))document.getElementById("hcSettingsContent").replaceChildren();
     modal.classList.remove("show","nav-open","nav-hidden","hc289Members","hc319WorkspaceSettings");
     modal.setAttribute("aria-hidden","true");
     document.body.style.overflow=previousOverflow;
@@ -47405,7 +47364,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
   }
   function renderInstitutions(){
     const rows=typeof hcGlobalStoredInstitutions==="function"?hcGlobalStoredInstitutions():[];const current=settingsWorkspace?"":(typeof hcGlobalCurrentInstitutionId==="function"?hcGlobalCurrentInstitutionId():String(session?.institutionId||""));
-    return `<div class="hcSettingsPage">${hero("Mis instituciones","Ámbitos de trabajo habilitados para tu cuenta.")}<div class="hcSettingsCard"><div class="hcSettingsCardTitle">Instituciones disponibles</div><div class="hcSettingsCardSub">Cambiar de institución mantiene la lógica segura ya existente y recarga su censo correspondiente.</div>${rows.length?rows.map(i=>`<div class="hcInstitutionCardNew ${String(i.id)===String(current)?"hcInstitutionCurrent":""}"><div style="flex:1;min-width:0;"><div style="font-weight:850;">${esc(i.name||"Institución")}</div><div class="hcSettingsMuted">${esc(i.role||"")} ${i.description||i.address?`· ${esc(i.description||i.address)}`:""}</div></div>${String(i.id)===String(current)?`<span class="hcSettingsMuted">Actual</span>`:`<button class="hcSettingsBtn" data-hcs-switch-inst="${esc(i.id)}">Abrir</button>`}</div>`).join(""):`<div class="hcSettingsNotice">No hay una lista global disponible en este equipo. Institución actual: <b>${esc(currentInstitutionName())}</b>.</div>`}</div></div>`;
+    return `<div class="hcSettingsPage">${hero("Cambiar lugar de atención","Elegí dónde vas a trabajar.")}<div class="hcSettingsCard"><div class="hcSettingsCardTitle">Instituciones disponibles</div><div class="hcSettingsCardSub">Cambiar de institución mantiene la lógica segura ya existente y recarga su censo correspondiente.</div>${rows.length?rows.map(i=>`<div class="hcInstitutionCardNew ${String(i.id)===String(current)?"hcInstitutionCurrent":""}"><div style="flex:1;min-width:0;"><div style="font-weight:850;">${esc(i.name||"Institución")}</div><div class="hcSettingsMuted">${esc(i.role||"")} ${i.description||i.address?`· ${esc(i.description||i.address)}`:""}</div></div>${String(i.id)===String(current)?`<span class="hcSettingsMuted">Actual</span>`:`<button class="hcSettingsBtn" data-hcs-switch-inst="${esc(i.id)}">Abrir</button>`}</div>`).join(""):`<div class="hcSettingsNotice">No hay una lista global disponible en este equipo. Institución actual: <b>${esc(currentInstitutionName())}</b>.</div>`}</div></div>`;
   }
   function renderSignature(){
     const u=currentUser();
@@ -47475,6 +47434,10 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
       if(id==="agenda")window.hc292Professional(settingsWorkspace.dataset.mode,pane);
       else window.hc296Notifications({target:pane,onOpenVisit:closeSettings});
       return;
+    }
+    if(id==="members"&&(!selectedMember||memberChat)&&session?.role!=="superadmin"){
+      window.hc231ActiveChat="";
+      return window.chat345(box,{viewer:meName(),peer:memberChat||undefined,role:roleLabel,profile:m=>{selectedMember=m.username;memberChat="";renderSection("members")}})
     }
     box.innerHTML=(map[id]||renderAccount)();
     if(id==="members"&&!selectedMember&&!settingsWorkspace&&session&&!session.localSeed&&session.role!=="superadmin"){
@@ -47583,7 +47546,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     if(institutionButton){
       const workspace=settingsWorkspace, rows=hcGlobalStoredInstitutions();
       closeSettings();
-      const id=institutionButton.dataset.hcsSwitchInst;
+      const id=institutionButton.dataset.hcsSwitchInst;window.phone345End?.();
       if(!rows.some(x=>String(x.id)===id)||!await hcGlobalEnterInstitution(id))openSettings("institutions",workspace);
       return;
     }
@@ -48554,8 +48517,8 @@ body.hcSeedTool #hcSettingsBackToAccount{display:none!important}body.hcSeedTool 
 </div>
 
 <div id="hc232CallLobby" class="hc231Modal" aria-hidden="true">
-  <div class="hc231ModalCard"><div class="hc231ModalHead"><h3>Llamadas · Hospitalito</h3><button class="btn small" id="hc232CallLobbyClose">Cerrar</button></div><div class="hc231ModalBody">
-    <div class="hc232CallCreate"><div class="field"><label>Título / motivo</label><input id="hc232CallTitle" value="Ateneo / llamada Hospitalito"></div><div style="display:flex;gap:8px;align-items:center;justify-content:space-between;"><b>Invitar integrantes</b><button class="btn small" id="hc232InviteAll" type="button">Seleccionar todos</button></div><div class="hc232InviteGrid" id="hc232InviteGrid"></div><div style="display:flex;justify-content:flex-end;"><button class="btn primary" id="hc232CreateCall" type="button">Iniciar llamada</button></div></div>
+  <div class="hc231ModalCard"><div class="hc231ModalHead"><h3>Sala de la institución</h3><button class="btn small" id="hc232CallLobbyClose">Cerrar</button></div><div class="hc231ModalBody">
+    <p>Puede entrar cualquier integrante de la institución. Para una llamada privada, abrí el chat de la persona.</p><div class="hc232CallCreate"><div class="field"><label>Título / motivo</label><input id="hc232CallTitle" value="Ateneo / llamada Hospitalito"></div><div style="display:flex;gap:8px;align-items:center;justify-content:space-between;"><b>Invitar integrantes</b><button class="btn small" id="hc232InviteAll" type="button">Seleccionar todos</button></div><div class="hc232InviteGrid" id="hc232InviteGrid"></div><div style="display:flex;justify-content:flex-end;"><button class="btn primary" id="hc232CreateCall" type="button">Iniciar llamada</button></div></div>
     <div class="hrLine"></div><b>Llamadas activas de la institución</b><div id="hc232ActiveCalls"></div>
   </div></div>
 </div>
@@ -48645,7 +48608,9 @@ function renderFloatMessages(rows,mode,peerName=''){const box=$('#hc232ChatMsgs'
 async function refreshGlobalChat(){if(globalBusy||!token()||!inst())return;globalBusy=true;try{const j=await collabReq('globalMessages');globalMsgs=Array.isArray(j.messages)?j.messages:[];if(floatMode.type==='global'&&$('#hc232GlobalChatWindow')?.classList.contains('show'))renderFloatMessages(globalMsgs,'global');}catch(e){console.warn('v232 global chat',e)}finally{globalBusy=false}}
 function chatSelector(){let e=$('#hc283ChatTarget');if(!e){e=document.createElement('select');e.id='hc283ChatTarget';e.setAttribute('aria-label','Conversación');$('#hc232ChatMsgs')?.parentElement?.before(e);e.onchange=()=>openFloatChat(e.value?'direct':'global',e.value)}const peers=mergedDirectory().filter(u=>String(u.username)!==String(session?.username));e.innerHTML='<option value="">General · institución</option>'+peers.map(u=>`<option value="${esc(u.username)}">Privado · ${esc(u.name||u.username)} (${esc(u.role)})</option>`).join('');e.value=floatMode.type==='direct'?floatMode.peer:'';}
 async function refreshFloatDirect(){if(floatMode.type!=='direct'||!floatMode.peer)return;const peer=floatMode.peer;try{const j=await collabReq('directMessages',{peerKey:peerKeyFor(peer)});if(floatMode.type==='direct'&&floatMode.peer===peer&&$('#hc232GlobalChatWindow')?.classList.contains('show'))renderFloatMessages(normalizeSeedMsgs(j.messages),'direct',window.hc231FindMember?.(peer)?.name||peer)}catch(e){console.warn('Chat privado',e)}}
-async function openFloatChat(type='global',peer=''){floatMode={type,peer};const w=$('#hc232GlobalChatWindow');w.classList.add('show');w.classList.remove('minimized');w.setAttribute('aria-hidden','false');await refreshCollabDirectory(false);chatSelector();if(type==='global'){$('#hc232ChatTitle').textContent='Chat general';$('#hc232ChatSub').textContent=session?.institutionName||'Institución';await refreshGlobalChat();renderFloatMessages(globalMsgs,'global')}else{$('#hc232ChatTitle').textContent=window.hc231FindMember?.(peer)?.name||peer;$('#hc232ChatSub').textContent='Conversación privada · institución';await refreshFloatDirect()}setTimeout(()=>$('#hc232ChatInput')?.focus(),30)}
+window.collab345=collabReq;
+window.meeting345=()=>{if(document.getElementById('phone345'))return;window.hcSettingsClose();openCallLobby()};
+async function openFloatChat(type='global',peer=''){if(session&&session.role!=='superadmin')return window.openChat345(type==='direct'?peer:'');floatMode={type,peer};const w=$('#hc232GlobalChatWindow');w.classList.add('show');w.classList.remove('minimized');w.setAttribute('aria-hidden','false');await refreshCollabDirectory(false);chatSelector();if(type==='global'){$('#hc232ChatTitle').textContent='Chat general';$('#hc232ChatSub').textContent=session?.institutionName||'Institución';await refreshGlobalChat();renderFloatMessages(globalMsgs,'global')}else{$('#hc232ChatTitle').textContent=window.hc231FindMember?.(peer)?.name||peer;$('#hc232ChatSub').textContent='Conversación privada · institución';await refreshFloatDirect()}setTimeout(()=>$('#hc232ChatInput')?.focus(),30)}
 async function sendFloatChat(){const inp=$('#hc232ChatInput'),text=String(inp?.value||'').trim();if(!text)return;const target={...floatMode};if(target.type==='global'){await collabReq('sendGlobal',{body:text});inp.value='';await refreshGlobalChat();return}await collabReq('sendDirect',{peerKey:peerKeyFor(target.peer),body:text});inp.value='';await refreshFloatDirect()}
 setInterval(()=>{if(!document.hidden&&$('#hc232GlobalChatWindow')?.classList.contains('show')&&floatMode.type==='direct')refreshFloatDirect()},1800);
 
@@ -48656,7 +48621,7 @@ let calls335=false,nextCalls335=0;
 async function refreshActiveCalls(render=false){if(!session||window.hc280Locked||session.role==='superadmin'||!token()||!inst()||calls335||(!render&&Date.now()<nextCalls335))return;
 const actor=actorKey();calls335=true;try{const j=await callReq('activeCalls');if(!session||actor!==actorKey())return;nextCalls335=Date.now()+4500;activeCalls=Array.isArray(j.calls)?j.calls:[];const badge=$('#hc232CallBadge');if(badge){badge.textContent=String(activeCalls.length);badge.style.display=activeCalls.length?'inline-flex':'none';}if(render)renderCallLobby();const mine=actorKey();const incoming=activeCalls.find(c=>(c.participants||[]).some(p=>p.participant_key===mine&&!p.joined_at&&!p.left_at));if(incoming&&incoming.id!==lastIncomingCall){lastIncomingCall=incoming.id;try{toast?.(`Llamada: ${incoming.title||'Hospitalito'}`);}catch(_){ }}}catch(e){nextCalls335=Date.now()+30000;console.warn('v232 calls',e)}finally{calls335=false}}
 function renderCallLobby(){const grid=$('#hc232InviteGrid');if(grid){const me=actorKey();grid.innerHTML=collabDirectory.filter(x=>x.key!==me).map(x=>`<label class="hc232Invite"><input type="checkbox" name="hc232Invite" value="${esc(x.key)}"><span><b>${esc(x.name)}</b><br><span class="muted">${esc(x.role||'')}</span></span></label>`).join('')||'<div class="muted">No hay otros integrantes disponibles.</div>';}const list=$('#hc232ActiveCalls');if(list)list.innerHTML=activeCalls.length?activeCalls.map(c=>`<div class="hc232ActiveCall"><div><b>${esc(c.title||'Llamada')}</b><div class="muted">${esc(c.created_by_name||'')} · ${(c.participants||[]).filter(p=>p.joined_at&&!p.left_at).length} conectado/s</div></div><button class="btn small primary" data-hc232-join="${esc(c.id)}">Unirme</button></div>`).join(''):'<div class="muted" style="margin-top:8px;">No hay llamadas activas.</div>';}
-async function openCallLobby(){await refreshCollabDirectory(false);await refreshActiveCalls(true);let note=$('#hc283RelayStatus');if(!note){note=document.createElement('div');note.id='hc283RelayStatus';note.className='muted';$('#hc232ActiveCalls')?.before(note)}try{await loadRtcConfig();note.textContent=rtcRelayReady?'Conexión de relevo habilitada para redes móviles y restringidas.':'Conexión directa. Algunas redes requieren habilitar un servidor de relevo.'}catch(e){note.textContent=e.message}$('#hc232CallLobby')?.classList.add('show');$('#hc232CallLobby')?.setAttribute('aria-hidden','false');}
+async function openCallLobby(){if(document.getElementById('phone345'))return;$('#hc232CallLobby').classList.add('show');$('#hc232CallLobby').setAttribute('aria-hidden','false');await refreshCollabDirectory(false);await refreshActiveCalls(true);let note=$('#hc283RelayStatus');if(!note){note=document.createElement('div');note.id='hc283RelayStatus';note.className='muted';$('#hc232ActiveCalls')?.before(note)}try{await loadRtcConfig();note.textContent=rtcRelayReady?'Conexión de relevo habilitada para redes móviles y restringidas.':'Conexión directa. Algunas redes requieren habilitar un servidor de relevo.'}catch(e){note.textContent=e.message}}
 async function createCall(){const invitees=[...document.querySelectorAll('input[name="hc232Invite"]:checked')].map(x=>x.value),title=String($('#hc232CallTitle')?.value||'Ateneo / llamada Hospitalito').trim();try{const j=await callReq('createCall',{title,invitees});$('#hc232CallLobby')?.classList.remove('show');await enterCall(j.call.id);}catch(e){alert(e.message||e)}}
 async function getLocalMedia(){if(callCtx.localStream)return callCtx.localStream;if(!navigator.mediaDevices?.getUserMedia)throw Error('Abrí Hospitalito desde su web segura para usar cámara y micrófono.');let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{width:{ideal:640},height:{ideal:360},frameRate:{ideal:20,max:24}}})}catch(first){if(first.name==='NotAllowedError')throw Error('Permití el acceso a cámara y micrófono en este dispositivo.');try{stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});toast?.('Cámara no disponible: ingresaste con audio.')}catch(e){throw Error('No se pudo acceder al micrófono: '+e.message)}}callCtx.localStream=stream;callCtx.cam=stream.getVideoTracks().some(t=>t.enabled);callCtx.mic=stream.getAudioTracks().some(t=>t.enabled);callCtx.userCam=callCtx.cam;callCtx.userMic=callCtx.mic;callCtx.camAllowed=callCtx.micAllowed=true;return stream;}
 function participantName(key){const p=callCtx.call?.participants?.find(x=>x.participant_key===key);return p?.display_name||collabDirectory.find(x=>x.key===key)?.name||key.replace(/^user:/,'').replace(/^seed:.*/,'Administrador de este equipo');}
@@ -48799,7 +48764,9 @@ function stopCallMedia(stopTracks=true){clearInterval(callCtx.signalTimer);clear
 
 /* -------- Notificaciones accionables -------- */
 let notifMap=new Map();async function renderActionableNotifications(){if(!session||session.localSeed||session.role==='superadmin'||!token())return;try{const j=await authReq('getNotifications',{token:token(),institutionId:inst(),limit:60}),box=$('#hc231NotificationsList');if(!box)return;notifMap=new Map((j.notifications||[]).map(n=>[String(n.id),n]));box.innerHTML=(j.notifications||[]).map(n=>`<button type="button" class="hc231Notification ${n.read_at?'':'unread'}" data-hc232-notif="${esc(n.id)}" style="width:100%;text-align:left;color:inherit;cursor:pointer;"><div class="hc231NotificationTop"><span>${n.kind==='message'?'✉':n.kind==='call'?'📞':n.kind==='contact'?'👤':'●'}</span><div class="hc231NotificationTitle">${esc(n.title||'Notificación')}</div><div class="hc231NotificationTime">${esc(fmtTime(n.created_at))}</div></div><div class="hc231NotificationBody">${esc(n.body||'')}</div></button>`).join('')||'<div class="muted">No hay notificaciones.</div>';}catch(e){console.warn('notif action',e)}}
-async function goNotification(n){try{await authReq('markNotificationsRead',{token:token(),institutionId:inst(),ids:[n.id]});}catch(_){ }$('#hc231NotificationsModal')?.classList.remove('show');if(n.kind==='call'&&n.payload?.callId){enterCall(String(n.payload.callId));return;}if(n.kind==='message'){const peer=n.payload?.fromSeed?'admin':String(n.payload?.from||'');if(peer){window.hcSettingsOpen?.('members');await refreshCollabDirectory(false);setTimeout(()=>{document.querySelector(`[data-hcs-member="${CSS.escape(peer)}"]`)?.click();setTimeout(()=>document.querySelector(`[data-hcs-chat="${CSS.escape(peer)}"]`)?.click(),60)},80);return;}}window.hcSettingsOpen?.('members');}
+async function goNotification(n){try{await authReq('markNotificationsRead',{token:token(),institutionId:inst(),ids:[n.id]});}catch(_){ }$('#hc231NotificationsModal')?.classList.remove('show');if(n.kind==='call'&&n.payload?.callId){enterCall(String(n.payload.callId));return;}if(n.kind==='message'){
+ if(n.payload?.institutionId&&String(n.payload.institutionId)!==inst()){window.hc289Toast?.('Cambiá al lugar de atención del mensaje.');return}
+ return window.openChat345(n.payload?.global?'':n.payload?.fromSeed?'admin':String(n.payload?.from||''))}window.hcSettingsOpen?.('members');}
 
 /* -------- Administrador de este equipo: contraseña institucional + logo -------- */
 let seedInstitutionCache=null;
@@ -49303,7 +49270,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 344;
+  const CURRENT_VERSION = 345;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -50975,7 +50942,7 @@ async function hc285RestoreSeedForUnlock(password){
   saveJSON(LS.session,session);
  }finally{window.HC337.call('logout',{token:answer.token},true).catch(()=>{})}
 }
-function lock(){if(!session||window.hc280Locked)return;window.hc280PersistDrafts?.();window.hc280Locked=true;document.querySelectorAll('#initial341,#cameras341').forEach(d=>{d.close();d.remove()});lockedUser=session.username;lockedInst=session.institutionId;localStorage.setItem(`hc.v280.locked.${lockedUser}`,'1');document.body.classList.add('hc280IsLocked');
+function lock(){if(!session||window.hc280Locked)return;window.hc280PersistDrafts?.();window.phone345End?.();window.hc280Locked=true;document.querySelectorAll('#initial341,#cameras341').forEach(d=>{d.close();d.remove()});lockedUser=session.username;lockedInst=session.institutionId;localStorage.setItem(`hc.v280.locked.${lockedUser}`,'1');document.body.classList.add('hc280IsLocked');
  const root=document.createElement('div');root.id='hc280Lock';root.className='hc280Overlay';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.innerHTML=`<div class="card"><h2>Sesión bloqueada</h2><p>Por seguridad, confirmá tu identidad para continuar. Tu borrador se conservó.</p><p><b>${escHTML(session.name||lockedUser)}</b></p><label for="hc280UnlockPassword">Contraseña</label><input id="hc280UnlockPassword" type="password" autocomplete="current-password"><button class="btn primary" data-unlock-password>${session.localSeed?'Entrar a Administración':'Continuar con contraseña'}</button><button class="btn" data-unlock-device ${secure()&&!session.localSeed?'':'disabled'}>Usar huella, rostro o PIN</button>${session.localSeed&&!localStorage.getItem('hc.deviceBinding.v279')&&!localStorage.getItem(LS.seedAdminToken)?'<p>Entrá a Administración → Institución para vincular este equipo.</p>':''}<p data-security-message role="status"></p><button class="btn" data-lock-exit>Salir</button></div>`;document.body.appendChild(root);document.querySelectorAll('#appMed,#appAdmin,#hc231PlatformPage,#hc284AccountPage').forEach(e=>e.inert=true);
  async function unlock(useDevice){if(busy)return;busy=true;try{setMessage(root,'Verificando…');let a;if(session.localSeed){if(useDevice)throw Error('El administrador local utiliza contraseña.');if(!session.deviceOwner)throw Error('Salí y volvé a ingresar como administrador.');await hc285RestoreSeedForUnlock(q('#hc280UnlockPassword').value);a=null;}else{a=useDevice?await authenticate(lockedUser):await passwordAuth(lockedUser,q('#hc280UnlockPassword').value);if(a.user.username!==lockedUser)throw Error('La cuenta verificada no coincide.');if(!a.user.isGlobalAdmin&&!a.institutions.some(i=>String(i.id)===String(lockedInst)))throw Error('Tu acceso a la institución cambió.');localStorage.setItem(LS.globalAuthToken,a.token);saveJSON(LS.globalAuthUser,a.user);saveJSON(LS.globalAuthInstitutions,a.institutions);session={...session,globalToken:a.token};saveJSON(LS.session,session);}
   window.hc280Locked=false;localStorage.removeItem(`hc.v280.locked.${lockedUser}`);root.remove();document.body.classList.remove('hc280IsLocked');document.querySelectorAll('#appMed,#appAdmin,#hc231PlatformPage,#hc284AccountPage').forEach(e=>e.inert=false);touched();if(session.localSeed&&!hcSeedAdminInstitutionReady()){setAdminTab('conf');hcUpdateSeedAdminAccessUI();}hcBackendEnsureSyncLoop?.();
@@ -50987,7 +50954,7 @@ function checkIdle(){if(!session||document.hidden)return;const name=String(sessi
 ['pointerdown','keydown','input','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,touched,{capture:true,passive:true}));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){touched();checkIdle();}});window.addEventListener('focus',()=>{if(!document.hidden){touched();checkIdle();}});
 window.addEventListener('storage',e=>{if(e.key===`hc.v280.locked.${session?.username}`&&e.newValue==='1'&&localStorage.getItem(e.key)==='1')lock();if(e.key===lastKey())lastActivity=Math.max(lastActivity,Number(e.newValue||0));});
-setInterval(checkIdle,1000);
+setInterval(()=>{checkIdle();window.phone345Check?.()},1000);
 async function openSecurity(){if(!session||session.localSeed)return;const old=q('#hc280Security');if(old){old.remove();return;}const root=document.createElement('div');root.id='hc280Security';root.className='hc280Overlay';root.style.background='rgba(2,12,24,.94)';root.innerHTML=`<div class="card"><h2>Acceso seguro</h2><p>Primero ingresá con tu contraseña. Luego vinculá la huella o el rostro que ya están registrados en este dispositivo. Hospitalito guarda una llave de acceso asociada a tu usuario.</p><details open><summary>Cómo preparar huella y reconocimiento facial</summary><p><b>Celular:</b> configurá huella, Face ID o reconocimiento admitido para llaves de acceso desde los ajustes de seguridad del teléfono. Al vincular, el teléfono solicitará la verificación.</p><p><b>Windows:</b> abrí Configuración → Cuentas → Opciones de inicio de sesión → Windows Hello. Para registrar el rostro se requiere una cámara compatible con Windows Hello; una cámara común no alcanza. También podés utilizar huella o PIN.</p><p>Si el dispositivo no tiene biometría compatible, podés continuar con el PIN del dispositivo o tu contraseña de Hospitalito. Cada equipo se vincula por separado.</p><a href="https://walterrigoni.github.io/hospitalito/" target="_blank" rel="noopener" class="btn small">Abrir la web segura de Hospitalito</a></details><label for="hc280IdleMinutes">Bloquear por inactividad</label><select id="hc280IdleMinutes">${[0,2,5,10,15,30,60].map(n=>`<option value="${n}" ${n===idleMinutes()?'selected':''}>${n?n+' minutos':'Mantener sesión en este dispositivo'}</option>`).join('')}</select><p>${secure()?'Podés activar una llave en este navegador.':'Para activar huella, rostro o PIN, abrí la web segura de Hospitalito.'}</p><label for="hc280EnrollPassword">Confirmar contraseña</label><input id="hc280EnrollPassword" type="password" autocomplete="current-password"><label for="hc280DeviceLabel">Nombre del dispositivo</label><input id="hc280DeviceLabel" placeholder="Ej.: Mi celular" maxlength="80"><button class="btn primary" data-enroll ${secure()?'':'disabled'}>Vincular huella, rostro o PIN de este dispositivo</button><div data-passkey-list></div><p data-security-message role="status"></p><button class="btn" data-security-close>Cerrar</button><button class="btn" data-security-lock>Bloquear ahora</button></div>`;document.body.appendChild(root);
  root.querySelector('[data-security-close]').onclick=()=>root.remove();root.querySelector('[data-security-lock]').onclick=()=>{root.remove();lock();};if(phone341()){q('#hc280IdleMinutes').disabled=true;q('#hc280IdleMinutes').title='El bloqueo automático por inactividad está desactivado en celulares.';}q('#hc280IdleMinutes').onchange=e=>{localStorage.setItem(idleKey(),e.target.value);touched();};
  async function list(){try{const r=await request('hospitalito-passkeys','list',{token:authToken()});const box=root.querySelector('[data-passkey-list]');box.innerHTML='<h3>Mis llaves de acceso</h3>'+r.credentials.map(x=>`<div class="hc280Notice">${escHTML(x.label)} <button type="button" class="btn small" data-revoke="${escHTML(x.id)}">Desactivar</button></div>`).join('');box.querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{try{const a=await passwordAuth(session.username,q('#hc280EnrollPassword').value);await request('hospitalito-passkeys','revoke',{token:a.token,credentialId:b.dataset.revoke});setMessage(root,'Llave desactivada.');await list();}catch(e){setMessage(root,e.message);}});}catch(e){setMessage(root,e.message);}}
@@ -51974,7 +51941,7 @@ function openMenu(button,more=false){
  const primary=[['Perfil','account'],['Notificaciones','notifications'],['Configuración','settings']];
  const secondary=[];
  if(workspace||professional)primary.push(['Cambiar lugar de atención','private-workspaces']);
- else if(!client&&session&&!session.localSeed&&hcGlobalStoredInstitutions().length>1)primary.push(['Cambiar institución','institutions']);
+ else if(!client&&session&&!session.localSeed&&hcGlobalStoredInstitutions().length>1)primary.push(['Cambiar lugar de atención','institutions']);
  if(workspace)primary.push(['Días, horarios y tarifas','agenda']);
  if(!client&&!workspace&&session){
    if(!session.localSeed&&!['observador','superadmin'].includes(session.role))primary.push(['Jornada','shift']);
@@ -52370,7 +52337,12 @@ async function assisted344(saved){
  const scope=window.seed342Account,token=token343(),site=saved.site343||'';
  const active=()=>scope?scope===window.seed342Account&&scope.site()===site:!!token&&token343()===token&&(site?site===String(session?.institutionId||hcGlobalCurrentInstitutionId()):session?.role==='superadmin');
  if(!active())return;
- const el=dialog('Nuevo cliente','<p>Creá una cuenta de portal con el titular. Podrá adjuntar las fotos del DNI desde su perfil cuando lo desee.</p><form id="hc289Signup" class="hc289Form assisted344"><label>Nombre completo<input name="name" autocomplete="off" required maxlength="150"></label><label>DNI<input name="dni" required inputmode="numeric" minlength="6" maxlength="11"></label><label>Fecha de nacimiento<input name="dob" type="date" required></label><label>Correo electrónico<input type="email" name="username" required autocomplete="off"></label><label class="hc289Full">Contraseña elegida por el titular<input type="password" autocomplete="new-password" minlength="10" maxlength="200" name="password" required></label><label class="hc289Full hc289Check"><input type="checkbox" name="confirmedData" required>Confirmo los datos y la autorización del titular.</label><button type="submit" class="hc289Primary">Crear cliente</button><p class="hc289Full" role="status"></p></form>');
+ const el=dialog('Nuevo cliente',"<p class=\"intro345\">Creá el acceso al portal. El titular podrá agregar las fotos del DNI desde su perfil.</p>\n<form id=\"hc289Signup\" class=\"hc289Form assisted344\">\n<label class=\"full345\">Nombre y apellido<input name=\"name\" autocomplete=\"off\" required maxlength=\"150\" placeholder=\"Nombre completo del titular\"></label>\n<label>DNI<input name=\"dni\" required inputmode=\"numeric\" minlength=\"6\" maxlength=\"11\" pattern=\"[0-9]{6,11}\" placeholder=\"Sin puntos\"></label>\n<label>Fecha de nacimiento<input type=\"date\" name=\"dob\" required></label>\n<label class=\"full345\">Correo electrónico<input name=\"username\" type=\"email\" autocomplete=\"off\" required placeholder=\"nombre@correo.com\"><small>El titular recibirá un código para verificar su correo.</small></label>\n<label class=\"full345\">Contraseña elegida por el titular<input type=\"password\" name=\"password\" autocomplete=\"new-password\" required minlength=\"10\" maxlength=\"200\" placeholder=\"Mínimo 10 caracteres\"></label>\n<label class=\"full345 hc289Check\"><input type=\"checkbox\" name=\"confirmedData\" required>Confirmo los datos y la autorización del titular.</label>\n<p role=\"status\" class=\"full345\"></p>\n<div class=\"full345 action345\"><button type=\"button\">Cancelar</button><button type=\"submit\" class=\"hc289Primary\">Crear cliente</button></div></form>\n");
+ el.classList.add('new345');
+ const frame=document.createElement('div');frame.className='client345';frame.append(...el.childNodes);el.append(frame);
+ frame.querySelector('.action345 button').onclick=()=>frame.querySelector('[data-289-close]').click();
+ frame.querySelector('[name=dob]').max=new Date().toLocaleDateString('sv-SE');
+ frame.querySelector('[name=name]').focus();
  const f=el.querySelector('form'),msg=f.querySelector('[role=status]');
  f.onsubmit=async e=>{
   e.preventDefault();if(!active()||f.inert)return;
@@ -57376,7 +57348,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v344';document.title='Hospitalito · Historia Clínica Digital · v344';
+window.HC_DEMO_VERSION='v345';document.title='Hospitalito · Historia Clínica Digital · v345';
 })();
 
 </script>
@@ -57650,7 +57622,7 @@ document.addEventListener('click',event=>{
 function regulateIconButtons(root){
  const buttons=root.matches?.('button')?[root]:root.querySelectorAll?.('button')||[];
  for(const button of buttons){
-   if(button.dataset.hc323Icon||button.closest('.hc320Rich,#hcSettingsSidebar,.hcSettingsNav,#hc289Portal,#hc289AccountMenu,.hc333Sheet')||button.matches('[data-hc320-icon],.hc306RxEdit,[data-hc310-book]')||button.querySelector('input,select,button'))continue;
+   if(button.dataset.hc323Icon||button.closest('.talk345,.new345,#phone345,.hc320Rich,#hcSettingsSidebar,.hcSettingsNav,#hc289Portal,#hc289AccountMenu,.hc333Sheet')||button.matches('[data-hc320-icon],.hc306RxEdit,[data-hc310-book]')||button.querySelector('input,select,button'))continue;
    const action=button.dataset.prAction;
    const icon={pause:'pause',resume:'play','edit-scheduled':'edit','suspend-scheduled':'stop','view-prescription-details':'detail','dose-observation':'observation','intermittent-infusion-observation':'observation'}[action];
    const text=button.textContent.trim();
@@ -60020,5 +59992,410 @@ body #seed342 [data-op=save]{padding:18px;border-radius:14px;background:var(--ra
  }
 }
 </style>
+<style id="layout345">
+@layer surfaces341{
+#hcSettingsModal #hcSettingsContent:has(.talk345){padding:0!important;overflow:hidden!important;container-type:inline-size}
+#hcSettingsModal .talk345{height:100%;width:100%;max-width:none;display:grid;grid-template-columns:clamp(290px,30%,420px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:2px;background:var(--row341)!important;color:var(--ink341)!important}
+#hcSettingsModal .talk345 *,#hc289Dialog.new345 *{box-sizing:border-box;min-width:0;-webkit-text-fill-color:currentColor!important}
+#hcSettingsModal .talk345 :is(button,small,span,div,label,b,article,footer,p,time),#hc289Dialog.new345 :is(label,b,p,h2,small,strong){color:inherit!important}
+#hcSettingsModal .talk345 button{min-height:0!important;margin:0!important;padding:6px!important;display:flex!important;align-items:center;justify-content:center;flex:none;gap:8px;font-size:14px;background:transparent!important;border:0!important;border-radius:12px!important;cursor:pointer}
+#hcSettingsModal .talk345 .ic345{width:40px!important;height:40px!important;border-radius:50%!important}
+#hcSettingsModal .talk345 button:hover{background:var(--row341)!important}
+#hcSettingsModal .talk345 svg{flex-shrink:0}
+#hcSettingsModal .talk345 :is(.people345,.thread345){position:relative;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--paper341)!important}
+#hcSettingsModal .talk345 .people345{padding:12px 10px 0;gap:8px}
+#hcSettingsModal .talk345 :is(.tools345,.bar345,.search345,.find345,.reply345,.add345,form){display:flex;flex:none;gap:6px;align-items:center}
+#hcSettingsModal .talk345 .tools345{justify-content:space-between;padding:0 10px;min-height:32px;font-size:19px}
+#hcSettingsModal .talk345 .tools345 small{font-size:11px;letter-spacing:1px;font-weight:750}
+#hcSettingsModal .talk345 .list345{overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin}
+#hcSettingsModal .talk345 .find345{background:var(--row341)!important;border-radius:22px;padding:0 12px}
+#hcSettingsModal .talk345 :is(input,textarea){background:var(--row341)!important;color:var(--ink341)!important;min-height:40px!important;padding:8px 12px!important;font:inherit!important;border:0!important;flex:auto;width:100%;border-radius:20px!important}
+#hcSettingsModal .talk345 .find345 input{background:transparent!important;padding-left:0!important}
+#hcSettingsModal .talk345 :is(input,textarea)::placeholder,#hc289Dialog.new345 input::placeholder{color:var(--muted341)!important;opacity:.95!important}
+#hcSettingsModal .talk345 .person345{width:100%;padding:10px!important;gap:12px;white-space:normal!important;text-align:left!important}
+#hcSettingsModal .talk345 .person345[aria-pressed=true]{background:var(--raised341)!important}
+#hcSettingsModal .talk345 .person345>svg{opacity:.55;width:17px}
+#hcSettingsModal .talk345 :is(.person345>span:nth-child(2),.name345){flex:1;display:grid!important;text-align:left;gap:3px;justify-content:stretch;justify-items:start}
+#hcSettingsModal .talk345 :is(.name345,.person345) :is(b,small){display:block;font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;max-width:100%}
+#hcSettingsModal .talk345 :is(.name345,.person345) small{font-weight:450;font-size:13px;opacity:.83}
+#hcSettingsModal .talk345 .av345{display:grid;place-items:center;flex:0 0 43px;width:43px;height:43px;overflow:hidden;border-radius:50%;background:#137567!important;color:white!important;font-weight:700;font-size:15px}
+#hcSettingsModal .talk345 [data-tone="1"]{background:#435b9e!important}
+#hcSettingsModal .talk345 [data-tone="2"]{background:#825588!important}
+#hcSettingsModal .talk345 [data-tone="3"]{background:#925238!important}
+#hcSettingsModal .talk345 [data-tone="4"]{background:#18668d!important}
+#hcSettingsModal .talk345 .av345 img{width:100%;height:100%;object-fit:cover}
+#hcSettingsModal .talk345 .bar345{min-height:68px;padding:8px 14px;gap:5px}
+#hcSettingsModal .talk345 .search345{padding:0 16px 8px}
+#hcSettingsModal .talk345 .messages344{display:flex!important;flex-direction:column;flex:1;gap:5px;max-height:none!important;min-height:0!important;overflow:auto;overscroll-behavior:contain;padding:14px clamp(12px,5%,72px);margin:0!important;border-radius:0;background-color:color-mix(in srgb,var(--paper341) 78%,#388678)!important;background-image:radial-gradient(color-mix(in srgb,var(--ink341) 8%,transparent) 1px,transparent 1px)!important;background-size:18px 18px!important}
+#hcSettingsModal .talk345 .line345{display:flex;flex:none}
+#hcSettingsModal .talk345 .mine345{justify-content:flex-end}
+#hcSettingsModal .talk345 .line345 article{flex:0 1 auto;background:var(--paper341)!important;max-width:min(78%,630px);min-width:112px;margin:0!important;padding:9px 13px 5px!important;border-radius:3px 16px 16px 16px;line-height:1.4;overflow-wrap:anywhere;font-size:15px}
+#hcSettingsModal .talk345 .line345 article.own344{background:#096950!important;color:#fff!important;border-radius:16px 3px 16px 16px}
+#hcSettingsModal .talk345 article>div{white-space:pre-wrap}
+#hcSettingsModal .talk345 article>img{max-width:100%;max-height:230px}
+#hcSettingsModal .talk345 footer{display:flex;align-items:center;gap:4px;background:none!important;font-size:11px}
+#hcSettingsModal .talk345 time{margin-left:auto;opacity:.9}
+#hcSettingsModal .talk345 footer .ic345{width:25px!important;height:26px!important;opacity:.8;padding:4px!important}
+#hcSettingsModal .talk345 footer .ic345:hover{background:#8884!important}
+#hcSettingsModal .talk345 footer svg{width:15px}
+#hcSettingsModal .talk345 :is(.empty345,.date345){align-self:center;background:var(--paper341)!important;padding:6px 14px;border-radius:18px;font-size:12px}
+#hcSettingsModal .talk345 .empty345{display:grid;justify-items:center;gap:10px;text-align:center;padding:24px;margin:auto;max-width:320px;font-size:14px}
+#hcSettingsModal .talk345 .empty345 b{font-size:17px}
+#hcSettingsModal .talk345 .empty345 svg{width:36px;height:36px}
+#hcSettingsModal .talk345 .composer345{padding:10px 12px max(10px,env(safe-area-inset-bottom))}
+#hcSettingsModal .talk345 form{margin:0 auto;max-width:980px}
+#hcSettingsModal .talk345 form textarea{resize:none;line-height:23px!important;font-size:16px!important}
+#hcSettingsModal .talk345 .send345{background:#087659!important;color:#fff!important}
+#hcSettingsModal .talk345 .status345:not(:empty){font-size:13px;padding:0 10px 8px}
+#hcSettingsModal .talk345 .emoji345{display:flex;flex-wrap:wrap}
+#hcSettingsModal .talk345 .emoji345 button{font-size:21px}
+#hcSettingsModal .talk345 .reply345{justify-content:space-between;overflow-wrap:anywhere;padding:4px 12px;font-size:13px}
+#hcSettingsModal .talk345 [hidden],#phone345 [hidden]{display:none!important}
+@container(max-width:679px){
+ #hcSettingsModal .talk345{grid-template-columns:100%}
+ #hcSettingsModal .talk345.opened345 .people345,#hcSettingsModal .talk345:not(.opened345) .thread345{display:none!important}
+ #hcSettingsModal .talk345 .bar345{gap:0;padding:6px 4px;min-height:55px}
+ #hcSettingsModal .talk345 .bar345 .ic345{width:35px!important}
+ #hcSettingsModal .talk345 .bar345 .av345{height:34px;width:34px;flex-basis:34px}
+ #hcSettingsModal .talk345 .composer345{padding-inline:5px}
+ #hcSettingsModal .talk345 form{gap:1px}
+ #hcSettingsModal .talk345 [data-do=refresh]{display:none!important}
+}
+#phone345{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;justify-content:center;background:#081923!important;color:white!important}
+#phone345 .screen345{flex:1;min-height:0;position:relative}
+#phone345 video:first-child{width:100%;height:100%;object-fit:contain}
+#phone345 video:last-child{position:absolute;bottom:12px;right:12px;width:23%;max-width:240px;max-height:38%;border-radius:14px;object-fit:cover;transform:scaleX(-1)}
+#phone345 .caller345{position:absolute;top:6%;left:8%;right:8%;display:grid;gap:4px;text-align:center;justify-items:center;text-shadow:0 1px 5px black}
+#phone345 .caller345 *{color:white!important;-webkit-text-fill-color:white!important}
+#phone345 strong{font-size:22px}
+#phone345 .keys345{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 8px max(15px,env(safe-area-inset-bottom))}
+#phone345 .keys345 button{min-height:41px;padding:9px 14px;border-radius:24px;background:#294454!important;color:white!important;-webkit-text-fill-color:white!important;font-size:14px}
+#phone345 .keys345 [data-pick]{background:#05765d!important}
+#phone345 .keys345 [data-end]{background:#b42336!important}
+#phone345.mini345{inset:auto 12px 12px auto;width:min(340px,93vw);height:min(340px,70vh);border-radius:18px;overflow:hidden}
+body #hc289Dialog.new345{display:grid!important;position:fixed!important;inset:0!important;margin:0!important;max-width:none!important;width:100%!important;height:100dvh!important;place-items:center;overflow:auto;padding:14px!important;background:#071926aa!important;backdrop-filter:blur(5px);z-index:2147483640!important}
+body #hc289Dialog.new345 .client345{width:min(620px,100%);padding:clamp(18px,4vw,32px);border-radius:22px;background:var(--paper341)!important;color:var(--ink341)!important}
+body #hc289Dialog.new345 h2{font-size:24px;margin:0!important}
+body #hc289Dialog.new345 .intro345{font-size:14px;line-height:1.5;margin:6px 0 22px;max-width:480px}
+body #hc289Dialog.new345 #hc289Signup{display:grid!important;grid-template-columns:1fr 1fr!important;gap:16px!important;background:transparent!important;padding:0!important}
+body #hc289Dialog.new345 #hc289Signup label{display:grid!important;grid-template-columns:1fr!important;gap:7px;font-size:14px;font-weight:570}
+body #hc289Dialog.new345 #hc289Signup input:not([type=checkbox]){background:var(--field341)!important;color:var(--ink341)!important;width:100%!important;height:46px!important;font-size:16px;border-radius:11px!important;padding:10px 13px!important}
+body #hc289Dialog.new345 #hc289Signup .hc289Check{display:flex!important;align-items:center;gap:10px;font-weight:400}
+body #hc289Dialog.new345 #hc289Signup [type=checkbox]{width:21px!important;height:21px!important;margin:0!important;flex:none}
+body #hc289Dialog.new345 .full345{grid-column:1/-1}
+body #hc289Dialog.new345 #hc289Signup .action345{display:flex;align-items:center;justify-content:flex-end;gap:9px}
+body #hc289Dialog.new345 #hc289Signup button{width:auto!important;margin:0!important;border-radius:12px!important;padding:12px 20px!important;background:var(--row341)!important;color:var(--ink341)!important}
+body #hc289Dialog.new345 #hc289Signup [type=submit]{color:#fff!important;background:#076c54!important;-webkit-text-fill-color:#fff!important}
+body #hc289Dialog.new345 [role=status]:empty{display:none!important}
+body #hc289Dialog.new345 .hc289Close{position:static!important;float:right;width:38px!important;height:38px!important;color:var(--ink341)!important;background:transparent!important}
+@media(max-width:560px){body #hc289Dialog.new345 #hc289Signup{grid-template-columns:1fr!important;gap:12px!important}body #hc289Dialog.new345{padding:8px!important}}
+}
+@layer surfaces341{
+#hcSettingsModal .talk345 :is(.find345,.bar345,form,.tools345){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important}
+#hcSettingsModal .talk345 .composer345 form [hidden],#hcSettingsModal .talk345 .bar345 [hidden],#hcSettingsModal .talk345 [hidden][class],body #phone345 .keys345 [hidden]{display:none!important}
+#hcSettingsModal .talk345 .composer345 form>textarea{box-sizing:border-box!important;min-height:42px!important;height:42px;padding:9px 14px!important;line-height:24px!important}
+body #hc289Dialog.new345 .client345{position:relative!important}
+body #hc289Dialog.new345 .client345 button[data-289-close]{position:absolute!important;inset:13px 12px auto auto!important;transform:none!important;float:none!important;display:grid!important;place-items:center!important;font-size:25px!important;padding:0!important;max-width:38px!important;opacity:.85!important;z-index:2}
+body #hc289Dialog.new345 .intro345{padding-right:15px!important;margin:8px 0 18px!important}
+body #hc289Dialog.new345 #hc289Signup.assisted344 label{gap:6px!important;font-size:14px!important}
+body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important;line-height:1.35!important;font-weight:400}
+}
+@layer surfaces341{
+ #hcSettingsModal #hcSettingsContent:has(.talk345){flex:1 1 0%!important;min-height:0!important}
+ #hcSettingsModal .talk345 .composer345 form button.send345{background:#087659!important;color:#fff!important}
+ #hcSettingsModal .talk345 .composer345 form textarea[data-hc320-plain]{resize:none!important}
+ body #hc289Dialog.new345 .client345 button[data-289-close]{transition:none!important;animation:none!important}
+}
+</style>
+<script>
+// Independent calls use an invitation to one identity, never an open meeting.
+(()=>{
+ const Q=s=>document.querySelector(s), esc=x=>escHTML(String(x||''));
+ const owner=()=>window.seed342Account?.linked()?window.seed342Account:session&&!window.hc280Locked&&!session.localSeed&&session.role!=='superadmin'&&session.institutionId&&token343()?session:null;
+ function context(){
+  const a=owner();if(!a)return null;
+  const seed=a===window.seed342Account,site=seed?a.site():a.institutionId,actor=seed?'admin':a.username,token=seed?'':token343();
+  const live=()=>seed?owner()===a&&site===a.site():owner()?.username===actor&&token===token343()&&site===session?.institutionId;
+  const request=(task,args={})=>seed?a.phone(task,args):setupCall341('phone',{token,site,task,...args});
+  return {live,request,site,actor}
+ }
+ let current,checking=false,next=0;
+ const toast=t=>window.hc289Toast?.(t);
+ function close(c,notify=true){
+  if(!c||c!==current)return;
+  current=null;clearTimeout(c.timer);clearTimeout(c.timeout);clearInterval(c.clock);
+  c.pc?.close();c.stream?.getTracks().forEach(t=>t.stop());
+  c.box.remove();
+  if(notify&&c.invited)c.request('hangup',{id:c.id}).catch(()=>{});
+  next=Date.now()+2500
+ }
+ function view(ctx,peer,video,id,ring){
+  const box=document.createElement('section');box.id='phone345';box.setAttribute('aria-label','Llamada privada');box.setAttribute('role','dialog');
+  box.innerHTML=`<div class="screen345"><video playsinline autoplay></video><div class="caller345"><strong>${esc(peer.name)}</strong><span role="status">${ring?(video?'Videollamada entrante':'Llamada entrante'):'Preparando llamada…'}</span></div><video playsinline muted autoplay></video></div><div class="keys345"><button data-pick>Atender</button><button data-mic>Silenciar</button><button data-cam>Cámara</button><button data-mini>Minimizar</button><button data-end>${ring?'Rechazar':'Colgar'}</button></div>`;
+  document.body.append(box);
+  const q=s=>box.querySelector(s),[remote,local]=box.querySelectorAll('video');
+  const c=current={...ctx,id,box,video,peer,local,remote,ring,invited:ring,info:t=>q('[role=status]').textContent=t};
+  c.active=()=>current===c&&ctx.live()&&!Q('#setupLock344');
+  q('[data-pick]').hidden=!ring;q('[data-cam]').hidden=q('[data-mic]').hidden=true;
+  q('[data-end]').onclick=()=>close(c);
+  q('[data-mini]').onclick=e=>e.currentTarget.textContent=box.classList.toggle('mini345')?'Ampliar':'Minimizar';
+  q('[data-pick]').onclick=e=>{e.currentTarget.hidden=true;q('[data-end]').textContent='Colgar';c.info('Conectando…');connect(c)};
+  for(const [key,kind,on,off] of [['mic','audio','Silenciar','Activar micrófono'],['cam','video','Apagar cámara','Activar cámara']]){
+   const b=q('[data-'+key+']');b.onclick=()=>{const t=c.stream?.getTracks().find(t=>t.kind===kind);if(!t)return;t.enabled=!t.enabled;b.textContent=t.enabled?on:off;b.setAttribute('aria-pressed',String(!t.enabled))}
+  }
+  c.timeout=setTimeout(()=>{if(current===c){close(c);toast('La llamada finalizó sin conexión.')}},55000);
+  return c
+ }
+ async function connect(c){
+  const {box,request,id,ring}=c;
+  try{
+   const [config,inbound]=await Promise.all([request('config'),ring?request('offer',{id}):null]);
+   if(!c.active())return close(c);
+   if(ring&&!inbound?.sdp)throw Error('La llamada ya terminó.');
+   if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Usá un navegador con cámara y micrófono en una conexión segura.');
+   const stream=await navigator.mediaDevices.getUserMedia({video:c.video?{facingMode:'user'}:false,audio:{echoCancellation:true}});
+   if(!c.active()){stream.getTracks().forEach(t=>t.stop());return close(c)}
+   c.stream=stream;c.local.srcObject=stream;c.local.hidden=!c.video;
+   box.querySelector('[data-mic]').hidden=false;box.querySelector('[data-cam]').hidden=!c.video;
+   box.querySelector('[data-cam]').textContent='Apagar cámara';
+   const pc=c.pc=new RTCPeerConnection(config.rtcConfig);
+   stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+   pc.ontrack=ev=>{if(!c.active()||c.remote.srcObject===ev.streams[0])return;c.remote.srcObject=ev.streams[0];c.remote.play().catch(e=>{if(e.name!=='NotAllowedError')return;c.info('Tocá para escuchar');c.box.querySelector('.screen345').onclick=()=>c.remote.play()})};
+   pc.onconnectionstatechange=()=>{
+    if(!c.active())return;
+    if(pc.connectionState==='failed'){close(c);toast('No se pudo conectar la llamada. Revisá la red.')}
+    if(pc.connectionState==='disconnected')c.info('Reconectando…');
+    if(pc.connectionState==='connected'){
+     clearTimeout(c.timeout);const start=Date.now();clearInterval(c.clock);
+     const tick=()=>{if(pc.connectionState==='connected')c.info('En llamada · '+new Date(Date.now()-start).toISOString().slice(11,19))};
+     tick();c.clock=setInterval(tick,1000)
+    }
+   };
+   if(ring)await pc.setRemoteDescription({type:'offer',sdp:inbound.sdp});
+   await pc.setLocalDescription(ring?await pc.createAnswer():await pc.createOffer());
+   if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
+    const t=setTimeout(resolve,8000);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);resolve()}}
+   });
+   if(!c.active())return close(c);
+   const sdp=pc.localDescription.sdp;
+   if(!sdp.includes('a=candidate:'))throw Error('No hay una ruta de conexión para la llamada. Revisá la red.');
+   c.invited=true;
+   const res=await request(ring?'answer':'dial',{id,sdp,peer:c.peer.username,video:c.video});
+   if(!c.active()){request('hangup',{id}).catch(()=>{});return close(c)}
+   if(res.busy){close(c,false);toast('Ya hay una llamada en curso.');return}
+   if(res.ended||(!ring&&!res.id)||(ring&&!res.accepted))throw Error('La llamada ya no está disponible.');
+   c.info(ring?'Conectando…':'Llamando…');
+   let errors=0;
+   async function pulse(){
+    if(!c.active())return close(c);
+    try{
+     const state=await request('pulse',{id,waiting:!pc.remoteDescription});
+     if(!c.active())return close(c);
+     if(state.ended){close(c,false);toast('Llamada finalizada.');return}
+     if(state.sdp&&!pc.remoteDescription){await pc.setRemoteDescription({type:'answer',sdp:state.sdp});c.info('Conectando…')}
+     errors=0
+    }catch(e){if(++errors>=3||e.status===403){close(c);toast('Se interrumpió la llamada.');return}}
+    if(c.active())c.timer=setTimeout(pulse,pc.remoteDescription?3000:1300)
+   }
+   pulse()
+  }catch(e){if(current===c){close(c);toast(e.name==='NotAllowedError'?'Revisá los permisos de cámara y micrófono.':e.message)}}
+ }
+ window.phone345=(peer,video)=>{
+  const ctx=context();if(!ctx||current||Q('#hc232CallWindow.show'))return toast('No se puede iniciar otra llamada en este momento.');
+  connect(view(ctx,peer,video,crypto.randomUUID(),false))
+ };
+ async function check(){
+  if(current){if(!current.active())close(current);return}
+  if(document.hidden||checking||Date.now()<next||Q('#setupLock344,#hc232CallWindow.show,#recover344')||!navigator.onLine)return;
+  const ctx=context();if(!ctx)return;
+  checking=true;next=Date.now()+(Q('.talk345')?7000:12000);
+  try{
+   const a=await ctx.request('ring');
+   if(a.id&&ctx.live()&&!current&&!document.hidden&&!Q('#setupLock344'))view(ctx,{name:a.name},a.video,a.id,true)
+  }catch{next=Date.now()+30000}finally{checking=false}
+ }
+ window.phone345End=()=>close(current);
+ window.addEventListener('pagehide',window.phone345End);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+ window.phone345Check=check
+})();
+(()=>{
+ const E=x=>escHTML(String(x??'')),flat=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const icons={
+  people:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M16 4a3.5 3.5 0 0 1 0 7 M18 14q4 1 4 6',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
+  video:'M4 6h10q2 0 2 2v8q0 2-2 2H4q-2 0-2-2V8q0-2 2-2 M16 10l6-4v12l-6-4',
+  call:'M6 3H4Q2 3 3 8Q6 19 17 21q4 1 4-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5Z',
+  smile:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0 M8 14q4 5 8 0 M9 9h.1M15 9h.1',
+  send:'M3 3l18 9-18 9 3-9z M6 12h15',back:'M20 12H4m7-7-7 7 7 7',reply:'M10 5l-7 6 7 6v-4q7-1 11 5-1-10-11-10z',
+  copy:'M9 9h12v12H9z M5 15H3V3h12v2',close:'M6 6l12 12M6 18 18 6',plus:'M5 12h14 M12 5v14',
+  image:'M3 3h18v18H3z M4 18l7-7 5 5 2-2 3 3 M15 7h1v1h-1z',refresh:'M21 5v6h-6 M20 10A8 8 0 1 0 19 17',
+  chat:'M5 17a9 8 0 1 1 4 2L3 21z M8 10h8M8 14h5'
+ };
+ const svg=k=>`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`;
+ const icon=(k,label,attr='')=>`<button type="button" class="ic345" data-do="${k}" aria-label="${E(label)}" title="${E(label)}" ${attr}>${svg(k)}</button>`;
+ const avatar=m=>{
+  const name=m?.name||m?.username||'',text=name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  return `<span class="av345" data-tone="${name.length%5}">${!m?svg('people'):/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(m.photo)?'<img src="'+m.photo+'" alt="">':E(text)}</span>`
+ };
+ let requested;
+ window.openChat345=(peer='')=>{requested=peer;try{window.hcSettingsOpen('members')}finally{requested=undefined}};
+ window.chat345=(box,opts)=>{
+  const seed=opts.seed,site=seed?seed.site():session?.institutionId,who=seed?'admin':opts.viewer||session?.username,token=seed?'':token343();
+  const scoped=()=>seed?seed===window.seed342Account&&seed.linked()&&site===seed.site():(session?.username||loadJSON(LS.globalAuthUser,{})?.username)===who&&token===token343()&&session?.institutionId===site;
+  const title=opts.siteName||session?.institutionName||'Institución';
+  const auth=(op,p={})=>window.hc230AuthRequest(op,{token,institutionId:site,...p});
+  const role=m=>m?.username==='admin'?'Administración':m?.role?opts.role(m.role)||m.role:'Contacto';
+  const entry=opts.chat?'':opts.peer??requested;
+  const root=document.createElement('div');root.className='talk345 comm344';root.dataset.verbatim='';
+  root.innerHTML=`<aside class="people345">
+   <div class="tools345"><b>Conversaciones</b>${seed?'':icon('plus','Agregar contacto')}</div>
+   <label class="find345">${svg('search')}<input type="search" placeholder="Buscar por nombre o rol" aria-label="Buscar miembro"></label>
+   <div class="add345" hidden><input type="text" placeholder="Usuario" aria-label="Usuario"><button>Agregar</button></div>
+   <button type="button" class="person345 general345">${avatar(null)}<span><b>Chat general</b><small>${E(title)}</small></span></button>
+   <div class="tools345"><small>MIEMBROS <span></span></small>${seed?'':'<button id="hc289Professionals" type="button">Profesionales</button>'}</div>
+   <div class="list345"><p>Cargando miembros…</p></div></aside>
+   <section class="thread345"><div class="bar345"></div><div hidden class="search345"><input type="search" placeholder="Buscar en esta conversación" aria-label="Buscar en esta conversación">${icon('close','Cerrar búsqueda')}</div>
+   <div class="messages344" role="log" aria-live="polite"></div>
+   <div class="composer345"><div class="status345" role="status"></div><div hidden class="emoji345"></div><div class="reply345" hidden></div>
+   <form>${icon('smile','Emojis')}${icon('image','Adjuntar imagen')}<input hidden type="file" accept="image/jpeg,image/png,image/webp"><textarea rows="1" maxlength="8000" data-hc320-plain placeholder="Escribí un mensaje" aria-label="Mensaje"></textarea><button class="ic345 send345" type="submit" aria-label="Enviar mensaje" title="Enviar mensaje">${svg('send')}</button></form></div></section>`;
+  box.replaceChildren(root);
+  const q=s=>root.querySelector(s),isLive=()=>root.isConnected&&root.closest('#hcSettingsModal.show')&&scoped()&&!window.hc280Locked;
+  const head=q('.bar345'),log=q('[role=log]'),list=q('.list345'),status=q('.status345'),form=q('form'),input=q('textarea'),picker=q('.emoji345'),file=q('[type=file]'),find=q('.search345'),preview=q('.reply345'),send=q('[type=submit]');
+  let members=[],peer,selected=null,rows=[],revision=0,timer,fetching=false,serial=0,reply='',pending,busy=false,previous='',first=true;
+  const drafts=new Map(),narrow=()=>root.clientWidth<680;
+  function paintList(){
+   const f=flat(q('.find345 input').value).trim();
+   q('.tools345 small span').textContent=members.length;
+   list.innerHTML=members.map((m,i)=>!flat([m.name,m.username,role(m)].join(' ')).includes(f)?'':`<button type="button" data-peer="${i}" class="person345" aria-pressed="${selected===m.username}">${avatar(m)}<span><b>${E(m.name||m.username)}</b><small>${E(role(m))}</small></span>${svg('chat')}</button>`).join('')||'<p>Sin coincidencias</p>';
+   q('.general345').setAttribute('aria-pressed',String(selected===''))
+  }
+  async function loadPeople(){
+   const r=seed?await opts.workspace('members'):await auth('listContacts');
+   if(!isLive())return;
+   members=(seed?r.members:r.contacts||[]).filter(m=>m.username!==who&&m.username!=='admin');
+   if(!seed&&site)members.unshift({username:'admin',name:'ADMIN',contactScope:'institución'});
+   paintList();
+  }
+  q('.find345 input').oninput=paintList;
+  if(!site)q('.general345').hidden=true;
+  q('.general345').onclick=()=>choose(null);
+  list.onclick=e=>{const b=e.target.closest('[data-peer]');if(b)choose(members[+b.dataset.peer])};
+  if(!seed){
+   const add=q('.add345');
+   q('#hc289Professionals').onclick=()=>document.getElementById('btnProfessionals')?.click();
+   q('[data-do=plus]').onclick=()=>{add.hidden=!add.hidden;if(!add.hidden)add.firstChild.focus()};
+   add.lastChild.onclick=async()=>{if(!add.firstChild.value.trim())return;add.lastChild.disabled=true;
+    try{await auth('addContact',{username:add.firstChild.value.trim()});await loadPeople();add.hidden=true}
+    catch(e){window.hc289Toast?.(e.message)}finally{add.lastChild.disabled=false}}
+  }
+  function size(){input.style.height='auto';input.style.height=Math.min(110,input.scrollHeight)+'px'}
+  function attach(){
+   preview.hidden=!reply&&!file.files.length;preview.innerHTML=E(file.files[0]?.name||reply)+icon('close','Quitar selección');
+   preview.querySelector('button').onclick=()=>{reply='';file.value='';attach()}
+  }
+  function stamp(t){return Number.isFinite(+t)?t.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):''}
+  function draw(force=false){
+   const filter=flat(find.firstChild.value),down=first||force||log.scrollTop+log.clientHeight>=log.scrollHeight-45;
+   let day='',out='';
+   rows.forEach((m,i)=>{
+    const body=String(m.body||m.text||''),mine=m.mine??((m.sender||m.sender_username||m.from)===who),name=m.sender_name||m.sender||peer?.name||'';
+    if(!flat(body).includes(filter))return;
+    const dt=new Date(m.created_at||m.ts),label=stamp(dt)?dt.toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'}):'';
+    if(day!==label){day=label;out+='<div class="date345">'+E(day)+'</div>'}
+    const url=m.attachment?.dataUrl;
+    out+=`<div class="line345 ${mine?'mine345':''}"><article class="${mine?'own344':''}" data-row="${i}">${!peer&&!mine?'<b>'+E(name)+'</b>':''}${/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(url)?'<img alt="Imagen adjunta" src="'+url+'">':''}<div>${E(body)}</div><footer>${icon('reply','Responder')}${icon('copy','Copiar mensaje')}<time>${stamp(dt)}${mine?'<span title="Confirmado por el servidor"> ✓</span>':''}</time></footer></article></div>`
+   });
+   const next=out||`<div class="empty345">${svg('chat')}<b>${filter?'Sin resultados':peer?'Iniciá la conversación':'Chat general'}</b><span>${filter?'Probá con otro término.':peer?'Los mensajes de este chat son privados.':'Los mensajes llegan a los miembros de la institución.'}</span></div>`;
+   if(next!==previous){previous=next;log.innerHTML=next;if(down)log.scrollTop=log.scrollHeight}
+   first=false
+  }
+  log.onclick=async e=>{
+   const b=e.target.closest('[data-do]');if(!b)return;
+   const r=rows[+b.closest('[data-row]').dataset.row];const txt=String(r?.body||r?.text||'Imagen');
+   if(b.dataset.do==='copy'){try{await navigator.clipboard.writeText(txt);window.hc289Toast?.('Mensaje copiado')}catch{status.textContent='Seleccioná el texto para copiarlo.'}}
+   else{reply=txt.replace(/\s+/g,' ').slice(0,110);attach();input.focus()}
+  };
+  async function sync(post=false){
+   const rev=revision,other=selected;
+   if(!isLive()||other===null||busy||(!post&&fetching))return;
+   let body=input.value.trim(),attachment=file.files[0];
+   if(post&&!body&&!attachment)return;
+   if(reply)body='› '+reply+'\n'+body;
+   if(post&&body.length>8000){status.textContent='El mensaje supera los 8000 caracteres.';return}
+   const order=++serial;fetching=true;
+   const valid=()=>isLive()&&rev===revision&&order===serial;
+   if(post){busy=true;form.inert=true;status.textContent='Enviando…'}
+   try{
+    let result;
+    if(seed){
+     if(post&&pending?.body!==body)pending={body,id:crypto.randomUUID()};
+     result=await opts.workspace(post?'send':'messages',{peer:other,...(post?pending:{})})
+    }else{
+     if(post){
+      if(!other)await window.collab345('sendGlobal',{body});
+      else if(other==='admin')await window.collab345('sendDirect',{peerKey:'seed:'+site,body});
+      else{
+       if(attachment&&(attachment.size>120*1024||!/^image\/(png|jpeg|webp)$/.test(attachment.type)))throw Error('Elegí una imagen PNG, JPG o WebP de hasta 120 KB.');
+       await window.hc231SendDirectMessage(other,body,attachment)
+      }
+      if(!valid())return;
+      input.value='';reply='';file.value='';attach();size();status.textContent='Mensaje enviado. Actualizando…'
+     }
+     if(!other&&!site)result={messages:[]};else if(!other||other==='admin')result=await setupCall341('phone',{task:'feed',token,site,peer:other});
+     else result=await auth('getMessages',{withUsername:other})
+    }
+    if(!valid())return;
+    if(post){input.value='';reply='';file.value='';attach();size();pending=null}
+    rows=result.messages||[];draw(post);status.textContent=''
+   }catch(e){if(valid())status.textContent=e.message||'No se pudo actualizar el chat.'}
+   finally{if(rev===revision&&order===serial){fetching=false;busy=false;form.inert=false}}
+  }
+  function choose(m,open=true){
+   if(busy||!isLive())return;
+   if(selected!==null)drafts.set(selected,input.value);
+   clearTimeout(timer);const rev=++revision;
+   form.hidden=false;peer=m;selected=m?.username||'';fetching=false;reply='';file.value='';picker.hidden=find.hidden=true;find.firstChild.value='';pending=null;previous='';first=true;
+   root.classList.toggle('opened345',open);
+   const calls=m&&(seed||m.contactScope==='institución')&&site;
+   head.innerHTML=icon('back','Volver a miembros')+avatar(m)+`<button class="name345" type="button"><b>${E(m?.name||m?.username||'Chat general')}</b><small>${E(m?role(m):title)}</small></button>${calls?icon('video','Videollamada')+icon('call','Llamada de voz'):!m&&site?icon('video',seed?'Elegir a quién llamar':'Sala de la institución'):''}${icon('search','Buscar mensajes')}${icon('refresh','Actualizar mensajes')}`;
+   head.querySelector('.name345').onclick=()=>{
+    if(!m)return;
+    if(opts.profile&&m.username!=='admin')return opts.profile(m);
+    const sub=head.querySelector('small');sub.textContent=sub.textContent===role(m)?'@'+m.username+' · '+title:role(m)
+   };
+   head.onclick=e=>{
+    const a=e.target.closest('[data-do]')?.dataset.do;
+    if(a==='back'&&!busy){root.classList.remove('opened345');if(narrow()){++revision;fetching=false;busy=false;form.inert=false;clearTimeout(timer)}else choose(null,false)}
+    if(a==='search'){find.hidden=!find.hidden;if(!find.hidden)find.firstChild.focus();else{find.firstChild.value='';draw()}}
+    if(a==='refresh')sync();
+    if(a==='video'||a==='call'){if(!isLive())return;if(m)window.phone345(m,a==='video');
+     else if(seed){
+      root.classList.remove('opened345');q('.find345 input').focus();
+      window.hc289Toast?.('Elegí un miembro y tocá la cámara para llamarlo en privado.')
+     }else window.meeting345()}
+   };
+   input.value=drafts.get(selected)||'';size();attach();paintList();log.replaceChildren();status.textContent='Actualizando…';
+   q('[data-do=image]').hidden=!!seed||!m||selected==='admin';send.title=seed&&!m?'Publicar comunicado':'Enviar mensaje';send.setAttribute('aria-label',send.title);
+   const tick=async()=>{if(!isLive()||revision!==rev)return;if(!document.hidden)await sync();if(isLive()&&revision===rev)timer=setTimeout(tick,status.textContent?13000:5000)};
+   tick()
+  }
+  picker.innerHTML=Array.from('🙂😊👍👏🙌✅🙏❤️💪👌👋😄😅😉🤝👀📌🕐').filter(x=>x!=='️').map(x=>`<button type="button">${x}</button>`).join('');
+  picker.onclick=e=>{if(!e.target.closest('button'))return;input.setRangeText(e.target.textContent,input.selectionStart,input.selectionEnd,'end');size();input.focus();picker.hidden=true};
+  q('[data-do=smile]').onclick=()=>picker.hidden=!picker.hidden;
+  q('[data-do=image]').onclick=()=>file.click();file.onchange=attach;
+  input.oninput=size;input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!phone341()){e.preventDefault();sync(true)}};
+  form.onsubmit=e=>{e.preventDefault();sync(true)};
+  find.firstChild.oninput=()=>draw();find.lastChild.onclick=()=>{find.hidden=true;find.firstChild.value='';draw()};
+  loadPeople().then(()=>{
+   if(!isLive())return;
+   const m=members.find(x=>x.username===entry);
+   if(entry&&!m){list.insertAdjacentHTML('afterbegin','<p>Contacto no disponible.</p>');return}
+   if(!site&&!members.length){head.textContent='Agregá un contacto para comenzar.';form.hidden=true;return}
+   if(entry!==undefined||!narrow())choose(m||(!site?members[0]:null)||null,entry!==undefined)
+  }).catch(e=>{if(isLive())list.textContent=e.message})
+ };
+})();
+</script>
 </body>
 </html>

@@ -66,6 +66,28 @@ Deno.serve(async(req:Request)=>{
   const source=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
   const limit=async(k:string,n:number)=>check(await c.rpc('hc337_limit',{p_key:await sha256('setup341/'+k),p_max:n}))===true;
   const rpc=async(op:string,args:any={})=>check(await c.rpc('hc341_setup',{op,args}));
+  if(op==='phone'){
+    const task=String(b.task||''),site=String(b.site||'');
+    if(!['feed','ring','config','dial','offer','answer','pulse','hangup'].includes(task)||!site)return no();
+    const auth=valid(b.visit)&&valid(b.device)?{visit:await sha256(b.visit),device:await sha256(b.device)}:
+      valid(b.token)?{token:await sha256(b.token)}:null;
+    if(!auth)return no();
+    if(['config','dial'].includes(task)&&!await limit('phone/'+(auth.visit||auth.token),35))return slow();
+    const args={...auth,site,id:b.id,peer:String(b.peer||''),video:b.video===true,waiting:b.waiting===true,sdp:String(b.sdp||'')};
+    if(args.sdp.length>100000)return no();
+    const data=check(await c.rpc('hc345_phone',{op:task,args}));
+    if(!data)return no();
+    if(task==='config'){
+ const urls=String(Deno.env.get('HC_TURN_URLS')||'').split(',').map(x=>x.trim()).filter(x=>/^turns?:/.test(x)),secret=Deno.env.get('HC_TURN_SECRET')||'';
+ const iceServers:any[]=[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
+ const cfKey=Deno.env.get('HC_TURN_CF_KEY_ID')||'',cfToken=Deno.env.get('HC_TURN_CF_API_TOKEN')||'';
+ if(cfKey&&cfToken){const res=await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+encodeURIComponent(cfKey)+'/credentials/generate-ice-servers',{method:'POST',headers:{Authorization:'Bearer '+cfToken,'Content-Type':'application/json'},body:JSON.stringify({ttl:3600}),signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error('El servicio de relevo no pudo generar la conexión. Revisá su configuración.');const j=await res.json(),servers=Array.isArray(j.iceServers)?j.iceServers:[];if(!servers.some((x:any)=>(Array.isArray(x.urls)?x.urls:[x.urls]).some((u:any)=>/^turns?:/.test(String(u)))))throw Error('El servicio de relevo devolvió una conexión inválida.');iceServers.push(...servers);}
+ if(urls.length&&secret){const username=String(Math.floor(Date.now()/1000)+3600)+':'+randomHex(12),key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-1'},false,['sign']),sig=new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(username))),credential=btoa(String.fromCharCode(...sig));iceServers.push({urls,username,credential})}
+ return reply({ok:true,relayConfigured:iceServers.length>1,rtcConfig:{iceServers,iceCandidatePoolSize:2}});
+ }
+
+    return reply({ok:true,...data});
+  }
   const sessions=async(op:string,args:any)=>check(await c.rpc('hc344_session',{op,args}));
   const expired=()=>reply({ok:false,error:'La sesión venció o fue revocada.'},401);
   if(op==='resume'||op==='continueAccount'){

@@ -1,0 +1,113 @@
+@layer surfaces341{
+#hcSettingsModal #hcSettingsContent:has(.talk345){padding:0!important;overflow:hidden!important;container-type:inline-size}
+#hcSettingsModal .talk345{height:100%;width:100%;max-width:none;display:grid;grid-template-columns:clamp(290px,30%,420px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:2px;background:var(--row341)!important;color:var(--ink341)!important}
+#hcSettingsModal .talk345 *,#hc289Dialog.new345 *{box-sizing:border-box;min-width:0;-webkit-text-fill-color:currentColor!important}
+#hcSettingsModal .talk345 :is(button,small,span,div,label,b,article,footer,p,time),#hc289Dialog.new345 :is(label,b,p,h2,small,strong){color:inherit!important}
+#hcSettingsModal .talk345 button{min-height:0!important;margin:0!important;padding:6px!important;display:flex!important;align-items:center;justify-content:center;flex:none;gap:8px;font-size:14px;background:transparent!important;border:0!important;border-radius:12px!important;cursor:pointer}
+#hcSettingsModal .talk345 .ic345{width:40px!important;height:40px!important;border-radius:50%!important}
+#hcSettingsModal .talk345 button:hover{background:var(--row341)!important}
+#hcSettingsModal .talk345 svg{flex-shrink:0}
+#hcSettingsModal .talk345 :is(.people345,.thread345){position:relative;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--paper341)!important}
+#hcSettingsModal .talk345 .people345{padding:12px 10px 0;gap:8px}
+#hcSettingsModal .talk345 :is(.tools345,.bar345,.search345,.find345,.reply345,.add345,form){display:flex;flex:none;gap:6px;align-items:center}
+#hcSettingsModal .talk345 .tools345{justify-content:space-between;padding:0 10px;min-height:32px;font-size:19px}
+#hcSettingsModal .talk345 .tools345 small{font-size:11px;letter-spacing:1px;font-weight:750}
+#hcSettingsModal .talk345 .list345{overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin}
+#hcSettingsModal .talk345 .find345{background:var(--row341)!important;border-radius:22px;padding:0 12px}
+#hcSettingsModal .talk345 :is(input,textarea){background:var(--row341)!important;color:var(--ink341)!important;min-height:40px!important;padding:8px 12px!important;font:inherit!important;border:0!important;flex:auto;width:100%;border-radius:20px!important}
+#hcSettingsModal .talk345 .find345 input{background:transparent!important;padding-left:0!important}
+#hcSettingsModal .talk345 :is(input,textarea)::placeholder,#hc289Dialog.new345 input::placeholder{color:var(--muted341)!important;opacity:.95!important}
+#hcSettingsModal .talk345 .person345{width:100%;padding:10px!important;gap:12px;white-space:normal!important;text-align:left!important}
+#hcSettingsModal .talk345 .person345[aria-pressed=true]{background:var(--raised341)!important}
+#hcSettingsModal .talk345 .person345>svg{opacity:.55;width:17px}
+#hcSettingsModal .talk345 :is(.person345>span:nth-child(2),.name345){flex:1;display:grid!important;text-align:left;gap:3px;justify-content:stretch;justify-items:start}
+#hcSettingsModal .talk345 :is(.name345,.person345) :is(b,small){display:block;font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;max-width:100%}
+#hcSettingsModal .talk345 :is(.name345,.person345) small{font-weight:450;font-size:13px;opacity:.83}
+#hcSettingsModal .talk345 .av345{display:grid;place-items:center;flex:0 0 43px;width:43px;height:43px;overflow:hidden;border-radius:50%;background:#137567!important;color:white!important;font-weight:700;font-size:15px}
+#hcSettingsModal .talk345 [data-tone="1"]{background:#435b9e!important}
+#hcSettingsModal .talk345 [data-tone="2"]{background:#825588!important}
+#hcSettingsModal .talk345 [data-tone="3"]{background:#925238!important}
+#hcSettingsModal .talk345 [data-tone="4"]{background:#18668d!important}
+#hcSettingsModal .talk345 .av345 img{width:100%;height:100%;object-fit:cover}
+#hcSettingsModal .talk345 .bar345{min-height:68px;padding:8px 14px;gap:5px}
+#hcSettingsModal .talk345 .search345{padding:0 16px 8px}
+#hcSettingsModal .talk345 .messages344{display:flex!important;flex-direction:column;flex:1;gap:5px;max-height:none!important;min-height:0!important;overflow:auto;overscroll-behavior:contain;padding:14px clamp(12px,5%,72px);margin:0!important;border-radius:0;background-color:color-mix(in srgb,var(--paper341) 78%,#388678)!important;background-image:radial-gradient(color-mix(in srgb,var(--ink341) 8%,transparent) 1px,transparent 1px)!important;background-size:18px 18px!important}
+#hcSettingsModal .talk345 .line345{display:flex;flex:none}
+#hcSettingsModal .talk345 .mine345{justify-content:flex-end}
+#hcSettingsModal .talk345 .line345 article{flex:0 1 auto;background:var(--paper341)!important;max-width:min(78%,630px);min-width:112px;margin:0!important;padding:9px 13px 5px!important;border-radius:3px 16px 16px 16px;line-height:1.4;overflow-wrap:anywhere;font-size:15px}
+#hcSettingsModal .talk345 .line345 article.own344{background:#096950!important;color:#fff!important;border-radius:16px 3px 16px 16px}
+#hcSettingsModal .talk345 article>div{white-space:pre-wrap}
+#hcSettingsModal .talk345 article>img{max-width:100%;max-height:230px}
+#hcSettingsModal .talk345 footer{display:flex;align-items:center;gap:4px;background:none!important;font-size:11px}
+#hcSettingsModal .talk345 time{margin-left:auto;opacity:.9}
+#hcSettingsModal .talk345 footer .ic345{width:25px!important;height:26px!important;opacity:.8;padding:4px!important}
+#hcSettingsModal .talk345 footer .ic345:hover{background:#8884!important}
+#hcSettingsModal .talk345 footer svg{width:15px}
+#hcSettingsModal .talk345 :is(.empty345,.date345){align-self:center;background:var(--paper341)!important;padding:6px 14px;border-radius:18px;font-size:12px}
+#hcSettingsModal .talk345 .empty345{display:grid;justify-items:center;gap:10px;text-align:center;padding:24px;margin:auto;max-width:320px;font-size:14px}
+#hcSettingsModal .talk345 .empty345 b{font-size:17px}
+#hcSettingsModal .talk345 .empty345 svg{width:36px;height:36px}
+#hcSettingsModal .talk345 .composer345{padding:10px 12px max(10px,env(safe-area-inset-bottom))}
+#hcSettingsModal .talk345 form{margin:0 auto;max-width:980px}
+#hcSettingsModal .talk345 form textarea{resize:none;line-height:23px!important;font-size:16px!important}
+#hcSettingsModal .talk345 .send345{background:#087659!important;color:#fff!important}
+#hcSettingsModal .talk345 .status345:not(:empty){font-size:13px;padding:0 10px 8px}
+#hcSettingsModal .talk345 .emoji345{display:flex;flex-wrap:wrap}
+#hcSettingsModal .talk345 .emoji345 button{font-size:21px}
+#hcSettingsModal .talk345 .reply345{justify-content:space-between;overflow-wrap:anywhere;padding:4px 12px;font-size:13px}
+#hcSettingsModal .talk345 [hidden],#phone345 [hidden]{display:none!important}
+@container(max-width:679px){
+ #hcSettingsModal .talk345{grid-template-columns:100%}
+ #hcSettingsModal .talk345.opened345 .people345,#hcSettingsModal .talk345:not(.opened345) .thread345{display:none!important}
+ #hcSettingsModal .talk345 .bar345{gap:0;padding:6px 4px;min-height:55px}
+ #hcSettingsModal .talk345 .bar345 .ic345{width:35px!important}
+ #hcSettingsModal .talk345 .bar345 .av345{height:34px;width:34px;flex-basis:34px}
+ #hcSettingsModal .talk345 .composer345{padding-inline:5px}
+ #hcSettingsModal .talk345 form{gap:1px}
+ #hcSettingsModal .talk345 [data-do=refresh]{display:none!important}
+}
+#phone345{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;justify-content:center;background:#081923!important;color:white!important}
+#phone345 .screen345{flex:1;min-height:0;position:relative}
+#phone345 video:first-child{width:100%;height:100%;object-fit:contain}
+#phone345 video:last-child{position:absolute;bottom:12px;right:12px;width:23%;max-width:240px;max-height:38%;border-radius:14px;object-fit:cover;transform:scaleX(-1)}
+#phone345 .caller345{position:absolute;top:6%;left:8%;right:8%;display:grid;gap:4px;text-align:center;justify-items:center;text-shadow:0 1px 5px black}
+#phone345 .caller345 *{color:white!important;-webkit-text-fill-color:white!important}
+#phone345 strong{font-size:22px}
+#phone345 .keys345{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 8px max(15px,env(safe-area-inset-bottom))}
+#phone345 .keys345 button{min-height:41px;padding:9px 14px;border-radius:24px;background:#294454!important;color:white!important;-webkit-text-fill-color:white!important;font-size:14px}
+#phone345 .keys345 [data-pick]{background:#05765d!important}
+#phone345 .keys345 [data-end]{background:#b42336!important}
+#phone345.mini345{inset:auto 12px 12px auto;width:min(340px,93vw);height:min(340px,70vh);border-radius:18px;overflow:hidden}
+body #hc289Dialog.new345{display:grid!important;position:fixed!important;inset:0!important;margin:0!important;max-width:none!important;width:100%!important;height:100dvh!important;place-items:center;overflow:auto;padding:14px!important;background:#071926aa!important;backdrop-filter:blur(5px);z-index:2147483640!important}
+body #hc289Dialog.new345 .client345{width:min(620px,100%);padding:clamp(18px,4vw,32px);border-radius:22px;background:var(--paper341)!important;color:var(--ink341)!important}
+body #hc289Dialog.new345 h2{font-size:24px;margin:0!important}
+body #hc289Dialog.new345 .intro345{font-size:14px;line-height:1.5;margin:6px 0 22px;max-width:480px}
+body #hc289Dialog.new345 #hc289Signup{display:grid!important;grid-template-columns:1fr 1fr!important;gap:16px!important;background:transparent!important;padding:0!important}
+body #hc289Dialog.new345 #hc289Signup label{display:grid!important;grid-template-columns:1fr!important;gap:7px;font-size:14px;font-weight:570}
+body #hc289Dialog.new345 #hc289Signup input:not([type=checkbox]){background:var(--field341)!important;color:var(--ink341)!important;width:100%!important;height:46px!important;font-size:16px;border-radius:11px!important;padding:10px 13px!important}
+body #hc289Dialog.new345 #hc289Signup .hc289Check{display:flex!important;align-items:center;gap:10px;font-weight:400}
+body #hc289Dialog.new345 #hc289Signup [type=checkbox]{width:21px!important;height:21px!important;margin:0!important;flex:none}
+body #hc289Dialog.new345 .full345{grid-column:1/-1}
+body #hc289Dialog.new345 #hc289Signup .action345{display:flex;align-items:center;justify-content:flex-end;gap:9px}
+body #hc289Dialog.new345 #hc289Signup button{width:auto!important;margin:0!important;border-radius:12px!important;padding:12px 20px!important;background:var(--row341)!important;color:var(--ink341)!important}
+body #hc289Dialog.new345 #hc289Signup [type=submit]{color:#fff!important;background:#076c54!important;-webkit-text-fill-color:#fff!important}
+body #hc289Dialog.new345 [role=status]:empty{display:none!important}
+body #hc289Dialog.new345 .hc289Close{position:static!important;float:right;width:38px!important;height:38px!important;color:var(--ink341)!important;background:transparent!important}
+@media(max-width:560px){body #hc289Dialog.new345 #hc289Signup{grid-template-columns:1fr!important;gap:12px!important}body #hc289Dialog.new345{padding:8px!important}}
+}
+@layer surfaces341{
+#hcSettingsModal .talk345 :is(.find345,.bar345,form,.tools345){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important}
+#hcSettingsModal .talk345 .composer345 form [hidden],#hcSettingsModal .talk345 .bar345 [hidden],#hcSettingsModal .talk345 [hidden][class],body #phone345 .keys345 [hidden]{display:none!important}
+#hcSettingsModal .talk345 .composer345 form>textarea{box-sizing:border-box!important;min-height:42px!important;height:42px;padding:9px 14px!important;line-height:24px!important}
+body #hc289Dialog.new345 .client345{position:relative!important}
+body #hc289Dialog.new345 .client345 button[data-289-close]{position:absolute!important;inset:13px 12px auto auto!important;transform:none!important;float:none!important;display:grid!important;place-items:center!important;font-size:25px!important;padding:0!important;max-width:38px!important;opacity:.85!important;z-index:2}
+body #hc289Dialog.new345 .intro345{padding-right:15px!important;margin:8px 0 18px!important}
+body #hc289Dialog.new345 #hc289Signup.assisted344 label{gap:6px!important;font-size:14px!important}
+body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important;line-height:1.35!important;font-weight:400}
+}
+@layer surfaces341{
+ #hcSettingsModal #hcSettingsContent:has(.talk345){flex:1 1 0%!important;min-height:0!important}
+ #hcSettingsModal .talk345 .composer345 form button.send345{background:#087659!important;color:#fff!important}
+ #hcSettingsModal .talk345 .composer345 form textarea[data-hc320-plain]{resize:none!important}
+ body #hc289Dialog.new345 .client345 button[data-289-close]{transition:none!important;animation:none!important}
+}
