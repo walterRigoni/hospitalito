@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v339 · Historia Clínica Digital</title>
+<title>Hospitalito v340 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -6284,13 +6284,17 @@ function state(text='',cls='',ack=false){
  if(!window.hcGlobalAuthToken?.()||!document.body||!session||session.role==='superadmin'||session.localSeed)return;
  let b=document.getElementById('sync337');
  if(!b){b=document.createElement('button');b.id='sync337';b.type='button';b.title='Volver a consultar la sincronización';b.onclick=()=>window.hc339RetryBoth?.();document.body.append(b)}
+ const censo=document.getElementById('hcMobileCensoBtn');
+ const dock=censo?.closest('.hc321MainActions');
+ const host=dock&&matchMedia('(max-width:760px)').matches&&censo.getClientRects().length?dock:document.body;
+ if(b.parentNode!==host)host.appendChild(b);
  const site=localStorage.getItem('hc.globalAuth.currentInstitution.v180');
  if(ack&&navigator.onLine&&!window.HC335?.blocked?.(typeof selectedPatientId!=='undefined'?selectedPatientId:''))last={at:new Date(),site};
  if(last?.site!==site)last=null;
  const needs=!!window.HC335?.blocked?.(typeof selectedPatientId!=='undefined'?selectedPatientId:'');
  const ok=!!ack&&navigator.onLine&&!needs;
  b.dataset.ok=String(ok);
- b.textContent=(!navigator.onLine?'Sin conexión':needs?'Historia sin verificar':ok?'En línea':/sin enviar|sin conexión|reconectando/.test(text)?'Error · Reintentar':/pendiente|local|envío/.test(text)?'Pendiente':cls==='bad'||cls==='err'||/sin enviar|sin conexión|reconectando/.test(text)?'Error · Reintentar':'Degradado · Por verificar')+' · '+(last?'Última sincronización '+last.at.toLocaleTimeString('es-AR'):'Sin sincronización confirmada');
+ b.textContent=(!navigator.onLine?'Sin conexión':needs?'Historia sin verificar':ok?'En línea':/sin enviar|sin conexión|reconectando/.test(text)?'Error · Reintentar':/pendiente|local|envío/.test(text)?'Pendiente':cls==='bad'||cls==='err'||/sin enviar|sin conexión|reconectando/.test(text)?'Error · Reintentar':'Degradado · Por verificar')+' · '+(last?'Última sincronización '+last.at.toLocaleTimeString('es-AR',{hourCycle:'h23'}):'Sin sincronización confirmada');
 }
 addEventListener('offline',()=>state());addEventListener('online',()=>state());
 document.addEventListener('click',e=>{if(e.target.closest('[data-activity337]'))activity();});
@@ -7510,6 +7514,59 @@ window.HC337={measure,timing,call,activity,leave,state,mfa,esc}
 })();
 </script>
 <script id="hc-v286-diet-helpers">
+// Resolve only by stable link within the same patient's current plan.
+// A read never repairs, deletes or reactivates any saved indication.
+function hc340State(req){
+  if(!req||req.deletedAt||req.deleted||req.suspendedAt||/^(suspended|suspendida|deleted|cancelled|canceled|finished|completed)$/i.test(req.status||''))return 'suspended';
+  return req.active===false||/^(paused|pausada|inactive)$/i.test(req.status||'')?'paused':'active';
+}
+function hc340Diet(item){
+  return !!item&&hcIsFreeTextPrescriptionItem(item)&&
+    (hc286IsDiet(item)||/^nutrici[oó]n\b/i.test(item.drugName||'')||!!item.nutritionStatus);
+}
+function hc340Link(cur,it){
+  if(!hc340Diet(it))return null;
+  const id=String(it.linkedModuleId??'').trim();
+  if(!id&&!it.modulePrescription&&!it.nutritionStatus)return null; // independent free text
+  const matches=id?(cur?.nutritionRequests||[]).filter(r=>r&&String(r.id)===id):[];
+  if(matches.length!==1)return {state:'review'};
+  const request=matches[0],state=hc340State(request);
+  if(state==='suspended')return {state,request};
+  const copies=(cur?.prescripciones?.infusionesContinuas||[]).filter(x=>hc340Diet(x)&&
+    String(x.linkedModuleId??'')===id&&!hcIsDeletedPrescriptionItem(x)&&!hcIsTerminalPrescriptionItem(x)&&x.nutritionStatus!=='suspended');
+  if(copies.length!==1)return {state:'review',request};
+  if(state==='active'&&(it.active===false||it.nutritionStatus==='paused'||it.nutritionStatus==='suspended'||hc340State(it)!=='active'))return {state:'review',request};
+  return {state,request};
+}
+function hc340Current(cur,items,includePaused=false){
+  return items.filter(item=>{
+    const link=hc340Link(cur,item);
+    return !link||link.state==='active'||(includePaused&&link.state==='paused');
+  });
+}
+function hc340Review(cur){
+  const messages=new Set();
+  for(const it of cur?.prescripciones?.infusionesContinuas||[]){
+    if(!hc340Diet(it)||hcIsDeletedPrescriptionItem(it)||hcIsTerminalPrescriptionItem(it))continue;
+    const link=hc340Link(cur,it);
+    if(link?.state==='review')messages.add(String(it.text||it.freeText||it.drugName||'Nutrición'));
+  }
+  for(const req of cur?.nutritionRequests||[]){
+    if(hc340State(req)!=='active')continue;
+    const present=(cur?.prescripciones?.infusionesContinuas||[]).some(row=>
+      hc340Diet(row)&&!hcIsDeletedPrescriptionItem(row)&&!hcIsTerminalPrescriptionItem(row)&&
+      String(row.linkedModuleId??'')===String(req.id)&&row.nutritionStatus!=='suspended');
+    if(!present)messages.add((req.type||'Nutrición')+' · Solicitud sin prescripción vinculada vigente.');
+  }
+  return messages.size?'<aside class="hc340Review" role="alert"><strong>Nutrición · Revisar vínculo</strong><p>Hay diferencias entre la solicitud y la prescripción. Verificá el estado antes de indicar o administrar.</p>'+
+    [...messages].map(msg=>'<div>'+escHTML(msg)+'</div>').join('')+'<button type="button" class="btn small" data-hc340-retry>Reintentar sincronización</button></aside>':'';
+}
+document.addEventListener('click',event=>{
+  const btn=event.target.closest?.('[data-hc340-retry]');
+  if(!btn||btn.disabled)return;
+  btn.disabled=true;
+  Promise.resolve(window.hc339RetryBoth?.()).finally(()=>btn.disabled=false);
+});
 function hc286IsDiet(item){return !!item&&(item.modulePrescription||item.freeTextPrescription)&&/^(nutricion|dieta)$/.test(String(item.drugName||item.nombre||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim());}
 function hc286DietText(item,pid=selectedPatientId){
  const raw=String(item.text||item.freeText||item.preparationText||'').replace(/^(Nutrici[oó]n|Dieta)\s*:\s*/i,'').trim();
@@ -12714,7 +12771,7 @@ function hcEnsurePrescriptionDailySnapshot(patientId, clObj = null){
     pres.dailySnapshots[dayKey] = {
       planDate: dayKey,
       savedAt: isoNowLocalFull(),
-      items: hcClonePrescriptionData(liveItems)
+      items: JSON.parse(liveJSON)
     };
     if(!clObj) setClinical(cl);
     return true;
@@ -12744,7 +12801,7 @@ function patientHasPendingNurseAlertGlobal(patientId, clinicalSnapshot=null, per
   if(hcClearStaleNurseAlertsForPatientItems(items)) changed = true;
   if(changed && persist) setClinical(cl);
 
-  return hcNursePrescriptionTasks(items).length > 0;
+  return hcNursePrescriptionTasks(hc340Current(cur,items)).length > 0;
 }
 
 function renderMedCenso(){
@@ -12828,7 +12885,7 @@ function renderMedCenso(){
       if(hasNurseAlert){
         div.classList.add("hcNursePatientAlert");
         right.classList.add("censoNurseBlink");
-        const pending = hcNursePrescriptionTasks(getClinical()?.[p.id]?.prescripciones?.infusionesContinuas || []);
+        const rec340=getClinical()?.[p.id]; const pending = hcNursePrescriptionTasks(hc340Current(rec340,rec340?.prescripciones?.infusionesContinuas || []));
         div.title = `ALERTA ENFERMERÍA: ${pending.slice(0,3).map(t=>`${t.name}: ${t.label}`).join(" • ") || "actividad pendiente en Prescripciones"}`;
         right.title = div.title;
       }
@@ -13744,6 +13801,8 @@ function hc334ActiveOrders(cur,day=hcCurrentMedicationPlanDate(),now=Date.now())
     if(it.id&&Array.isArray(pres.historial)&&pres.historial.some(h=>h?.id===it.id&&(h.deletedAt||h.suspendedAt||h.finishedAt||h.endedAt||h.completedAt)&&
        Date.parse(h.deletedAt||h.suspendedAt||h.finishedAt||h.endedAt||h.completedAt)>=Date.parse(it.updatedAt||it.createdAt||it.startedAt||'1970-01-01')))return false;
     if(hcIsFreeTextPrescriptionItem(it)){
+      const link=hc340Link(cur,it);
+      if(link)return link.state==='active';
       const req=it.linkedModuleId&&cur.nutritionRequests?.find(r=>String(r.id)===String(it.linkedModuleId));
       return !req||!(req.deletedAt||req.suspendedAt||req.active===false||['paused','suspended'].includes(req.status));
     }
@@ -19120,9 +19179,10 @@ function renderNUT(){
   const p = findPatient(pid); const { cl, cur } = hcEnsureClinicalPatient(pid);
   cur.nutritionRequests = Array.isArray(cur.nutritionRequests) ? cur.nutritionRequests : [];
   cur.nutritionEvolutions = Array.isArray(cur.nutritionEvolutions) ? cur.nutritionEvolutions : [];
-  const reqs = cur.nutritionRequests.filter(x=>!x.deletedAt).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+  const reqs = cur.nutritionRequests.filter(x=>x&&!x.deletedAt&&!x.deleted).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
   const evos = cur.nutritionEvolutions.filter(x=>!x.deletedAt).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
   root.innerHTML = `<div class="labTwoCols"><div class="card moduleTinyCard"><div class="labSectionTitle">Solicitud nutricional</div>${isMedico ? `<div class="field"><label>Tipo</label><select id="nutType">${NUTRITION_TYPES.map(x=>`<option value="${hcEscAttr(x)}">${escHTML(x)}</option>`).join("")}</select></div><div class="field" style="margin-top:8px;"><label>Características</label><div class="imgStudyOptions">${NUTRITION_FEATURES.map(x=>`<label class="imgStudyChoice"><input type="checkbox" data-nut-feature value="${hcEscAttr(x)}"><span>${escHTML(x)}</span></label>`).join("")}</div></div><div class="row" style="margin-top:8px;"><div class="field"><label>Velocidad bomba enteral/parenteral (ml/h)</label><input id="nutRate" type="number" min="0" step="1" placeholder="Ej: 40" /></div><div class="field"><label>Volumen/objetivo diario</label><input id="nutVolume" placeholder="Ej: 1000 ml/día" /></div></div><div class="field" style="margin-top:8px;"><label>Indicaciones / observaciones</label><textarea id="nutNote" class="ta1" placeholder="Motivo clínico y objetivos nutricionales"></textarea></div>${window.hc306NutritionMealsHTML?.()||""}${hc264RequestTimingHTML("nutReq")}<div style="margin-top:8px;"><button class="btn primary" id="btnSaveNutReq" type="button">Guardar solicitud</button></div>` : `<div class="muted" style="font-size:12px;">Solo lectura.</div>`}<div style="margin-top:10px;"><div class="labSectionTitle">Solicitudes</div>${window.hc324NutritionList?.(reqs,isMedico)||""}</div></div><div class="card moduleTinyCard"><div class="labSectionTitle">Nutrición: evolución / contenidos</div>${isNut ? `<div class="field"><label>Evolución o indicación del nutricionista</label><textarea id="nutEvoTxt" placeholder="Tolerancia, cambios de fórmula, objetivos, recomendaciones..."></textarea></div><div style="margin-top:8px;"><button class="btn primary" id="btnSaveNutEvo" type="button">Guardar evolución</button></div>` : `<div class="muted" style="font-size:12px;">Solo el personal de Nutrición puede cargar evoluciones. El médico dispone de lectura.</div>`}<div style="margin-top:10px;">${evos.length ? evos.map(e=>`<div class="moduleListItem"><div class="moduleMeta">${escHTML(dmyhmFromISODateTime(e.createdAt||""))} • ${escHTML(e.createdByName||"—")}</div><div style="white-space:pre-wrap; margin-top:5px;">${escHTML(e.text||"")}</div></div>`).join("") : `<div class="muted" style="font-size:12px;">Sin evoluciones.</div>`}</div></div></div>`;
+  root.insertAdjacentHTML('afterbegin',hc340Review(cur));
   window.hc324MountNutrition?.(root,pid,isMedico,reqs);
   $("#btnSaveNutEvo")?.addEventListener("click", ()=>{ if(!isNut) return alert("Solo el personal de Nutrición puede cargar evoluciones."); const text = ($("#nutEvoTxt")?.value || "").trim(); if(!text) return alert("Escribí una evolución."); cur.nutritionEvolutions.push({id:uid("nutevo"), text, createdAt:isoNowLocalFull(), createdBy:me.username, createdByName:me.name}); cl[pid]=cur; setClinical(cl); hcBackendMarkLocalSavedSoon(); hcBackendScheduleUrgentPush(); logAction(`guardó evolución de Nutrición de ${buildPatientDisplayName(p)}`, pid); renderNUT(); });
 }
@@ -24002,7 +24062,7 @@ function patientHasPendingNurseAlert(patientId){
   const items = (cur?.prescripciones?.infusionesContinuas || []).filter(x => !hcIsDeletedPrescriptionItem(x));
   if(hcClearStaleNurseAlertsForPatientItems(items)) changed = true;
   if(changed) setClinical(cl);
-  return hcNursePrescriptionTasks(items).length > 0;
+  return hcNursePrescriptionTasks(hc340Current(cur,items)).length > 0;
 }
 
 
@@ -24341,7 +24401,7 @@ function patientHasPendingNurseAlert(patientId){
     }).join("");
   }
 
-  function buildPrescriptionIndicationsHTML(allItems, {historicalView = false} = {}){
+  function buildPrescriptionIndicationsHTML(allItems, {historicalView = false,record=null} = {}){
     const role = getCurrentUser()?.role;
     const canEdit = role === "medico" && !historicalView;
     const canAcknowledge = role === "enfermero" && !historicalView;
@@ -24353,8 +24413,9 @@ function patientHasPendingNurseAlert(patientId){
       if(canAcknowledge && item.active === false) continue;
 
       const raw = String(item.text || item.freeText || item.preparationText || "");
-      const description = hc286IsDiet(item) ? hc286DietText(item,selectedPatientId) : raw;
-      const kind = window.hc323NutritionKind(item,description);
+      const link=historicalView?null:hc340Link(record,item);
+      const description=link?.request?window.hc340NutritionText(link.request):hc286IsDiet(item)?hc286DietText(item,selectedPatientId):raw;
+      const kind=link?.request?({'Vía oral':'plate','Nutrición enteral':'enteral','Nutrición parenteral':'parenteral'}[link.request.type]||window.hc323NutritionKind(item,description)):window.hc323NutritionKind(item,description);
       const nutritionLabel = {plate:"Dieta",enteral:"Nutrición enteral",parenteral:"Nutrición parenteral"}[kind];
       const id = escHTML(item.id);
       const pending = canAcknowledge && item.pendingNurseAlert && !nurseAckSuppressesPendingAlert(item);
@@ -24364,7 +24425,7 @@ function patientHasPendingNurseAlert(patientId){
       </label>` : "";
       const editLabel = `Editar ${nutritionLabel || "indicación"}`;
       const edit = canEdit ? `<button type="button" class="btn small hc325RxPencil" data-pr-action="edit-free-text" data-pr-id="${id}" title="${escHTML(editLabel)}" aria-label="${escHTML(editLabel)}">${window.hc323RxButton("Editar","edit")}</button>` : "";
-      const status = item.nutritionStatus==="paused"?"Pausada":item.nutritionStatus==="suspended"?"Suspendida":item.active === false ? "Inactiva" : "Vigente";
+      const status = link?.state==="paused"||item.nutritionStatus==="paused"?"Pausada":item.nutritionStatus==="suspended"?"Suspendida":item.active === false ? "Inactiva" : "Vigente";
 
       if(kind){
         nutritionRows.push(`<div class="prListItem hc323NutritionRow ${pending ? "hcNurseItemAlert" : ""}" data-pr-item-id="${id}">
@@ -24372,7 +24433,7 @@ function patientHasPendingNurseAlert(patientId){
             ${window.hc323RxGlyph(kind,nutritionLabel)}
             <strong>${nutritionLabel}</strong>
             <span class="hc325NutritionDescription">${escHTML(description.startsWith(nutritionLabel+' • ')?description.slice(nutritionLabel.length+3):description)}</span>
-            ${item.active === false ? `<span class="hc325IndicationState">${status}</span>` : ""}
+            ${item.active === false||link?.state==="paused" ? `<span class="hc325IndicationState">${status}</span>` : ""}
             ${acknowledgement}
           </div>
           ${edit}
@@ -25845,7 +25906,10 @@ function patientHasPendingNurseAlert(patientId){
       if(!area || area === "—") return; // sólo internados/ubicados actualmente
       if(serviceFilter !== "TODO" && area.toUpperCase() !== serviceFilter) return;
       const cur = cl[p.id] || {};
-      const items = hc334ActiveOrders(cur,servicePlanDate);
+      const items = hc334ActiveOrders(cur,servicePlanDate).map(item=>{
+        const link=hc340Link(cur,item);
+        return link?.state==='active'?{...item,text:window.hc340NutritionText(link.request)}:item;
+      });
       servicePatients.push({patient:p, area, cama, items});
     });
 
@@ -25854,7 +25918,7 @@ function patientHasPendingNurseAlert(patientId){
     function serviceRxItemText(it){
       if(hcIsFreeTextPrescriptionItem(it)){
         return {
-          title:"Indicación libre",
+          title:hc340Diet(it)?"Nutrición":"Indicación libre",
           detail:String(it.text || it.freeText || it.preparationText || "—"),
           status:it.active === false ? "Inactiva" : "Vigente"
         };
@@ -26218,7 +26282,7 @@ function patientHasPendingNurseAlert(patientId){
     inactiveKeys.add(key);
     return true;
   }).sort((a,b)=>String(b.finishedAt || b.suspendedAt || b.deletedAt || b.archivedAt || b.scheduleEndAt || "").localeCompare(String(a.finishedAt || a.suspendedAt || a.deletedAt || a.archivedAt || a.scheduleEndAt || "")));
-  const visibleItems = isCurrentPlanView ? items.filter(it => !hcIsTerminalPrescriptionItem(it)) : items;
+  const visibleItems = isCurrentPlanView ? hc340Current(cur,items.filter(it => !hcIsTerminalPrescriptionItem(it)),isMedico) : items;
   const nurseTasks = isEnfermero && isCurrentPlanView ? hcNursePrescriptionTasks(visibleItems) : [];
 
   root.innerHTML = `
@@ -26681,7 +26745,8 @@ function patientHasPendingNurseAlert(patientId){
       ${buildCompactScheduledMedicationHTML(visibleItems, { selectedDate: selectedPrescriptionDate, historicalView: !isCurrentPlanView })}
     </div>
 
-    ${buildPrescriptionIndicationsHTML(visibleItems, { historicalView: !isCurrentPlanView })}
+    ${isCurrentPlanView?hc340Review(cur):""}
+    ${buildPrescriptionIndicationsHTML(visibleItems, { historicalView: !isCurrentPlanView,record:cur })}
 
     ${isFarmaceutico ? `
       <div class="card" style="margin-top:10px;">
@@ -28460,9 +28525,25 @@ function patientHasPendingNurseAlert(patientId){
       if(!isMedico || !isCurrentPlanView) return;
       const id = btn.getAttribute("data-pr-id") || "";
       const list = cl2?.[pid]?.prescripciones?.infusionesContinuas || [];
-      const item = list.find(x => x.id === id && hcIsFreeTextPrescriptionItem(x));
-      if(!item) return;
-      if(item.linkedModuleId&&(getClinical()[pid]?.nutritionRequests||[]).some(record=>String(record.id)===String(item.linkedModuleId)&&!record.deletedAt)){medTab="nutricion";renderMed();window.hc324StartNutritionEdit?.(document.getElementById("medNutricion"),pid,item.linkedModuleId);return;}
+      const item = list.find(x => String(x.id)===id && hcIsFreeTextPrescriptionItem(x));
+      if(!item||String(pid)!==String(selectedPatientId))return;
+      const fresh=getClinical()[pid];
+      const live=fresh?.prescripciones?.infusionesContinuas?.find(x=>String(x.id)===id);
+      const link=hc340Link(fresh,live);
+      if(!live||hcIsDeletedPrescriptionItem(live)||hcIsTerminalPrescriptionItem(live)||
+        JSON.stringify(item)!==JSON.stringify(live)||link&& !['active','paused'].includes(link.state)){
+        renderPrescripciones();toast('La indicación cambió. Revisá el plan actualizado.');return;
+      }
+      if(link){
+        const target=document.getElementById('medNutricion');
+        if(!target||!window.hc340CanSwitch(target,pid,link.request.id))return;
+        medTab='nutricion';renderMed();
+        if(!window.hc324StartNutritionEdit?.(target,pid,link.request.id)){
+          toast('La solicitud ya no está disponible para editar. Revisá su estado.');return;
+        }
+        target.querySelector('#nutType')?.scrollIntoView({block:'center'});
+        return;
+      }
       root.dataset.prPanelOpen = "";
       root.dataset.prEditingId = "";
       root.dataset.prFreeTextEditId = item.id;
@@ -32832,7 +32913,7 @@ async function bootWithBackend(){
     return Array.isArray(arr) ? arr.filter(it => !(typeof hcIsDeletedPrescriptionItem === "function" && hcIsDeletedPrescriptionItem(it))) : [];
   }
   function hcPrintPrescripciones(){
-    const items = hcItemsForSelectedPatient();
+    const items = hc340Current(getClinical()?.[selectedPatientId],hcItemsForSelectedPatient());
     const inf = items.filter(it => !(hcIsFreeTextPrescriptionItem && hcIsFreeTextPrescriptionItem(it)) && ((hcIsIntermittentInfusionItem && hcIsIntermittentInfusionItem(it)) || !(hcIsMedicationOrderItem && hcIsMedicationOrderItem(it))));
     const med = items.filter(it => (hcIsMedicationOrderItem && hcIsMedicationOrderItem(it)) && !(hcIsIntermittentInfusionItem && hcIsIntermittentInfusionItem(it)));
     const free = items.filter(it => (hcIsFreeTextPrescriptionItem && hcIsFreeTextPrescriptionItem(it)));
@@ -32927,10 +33008,10 @@ async function bootWithBackend(){
 
   function hcPrintNutrition(){
     const cl = getClinical(); const cur = cl?.[selectedPatientId] || {};
-    const reqs = Array.isArray(cur.nutritionRequests) ? cur.nutritionRequests.filter(x=>!x.deletedAt) : [];
+    const reqs = Array.isArray(cur.nutritionRequests) ? cur.nutritionRequests.filter(x=>x&&hc340State(x)!=="suspended") : [];
     const evos = Array.isArray(cur.nutritionEvolutions) ? cur.nutritionEvolutions.filter(x=>!x.deletedAt) : [];
     const reqRows = reqs.map(r=>`<div style="border-bottom:1px solid #ddd; padding:7px 0;">
-      <b>${hcSafe(r.type || "Nutrición")}</b> ${r.rateMlH ? `• ${hcSafe(r.rateMlH)} ml/h` : ""}
+      <b>${hcSafe(r.type || "Nutrición")}</b> ${hc340State(r)==="paused"?" · Pausada":""} ${r.rateMlH ? `• ${hcSafe(r.rateMlH)} ml/h` : ""}
       <div>${hcSafe((r.features || []).join(", ") || "Sin características")}${r.volume ? " • " + hcSafe(r.volume) : ""}</div>
       ${r.note ? `<div class="pre">${hcSafe(r.note)}</div>` : ""}
       <div class="meta">${hcSafe(hcDtm(r.createdAt))} • ${hcSafe(r.createdByName || "—")}</div>
@@ -43386,14 +43467,40 @@ function hc207TokenKey(inst){return `hc.supabase.v279.sync.${inst}.${hc279ActorK
 function hc207ExpKey(inst){return `hc.supabase.v279.exp.${inst}.${hc279ActorKey()}`;}
 function hc214OutboxKey(inst){return `hc.supabase.v214.outbox.${inst}`;}
 
+// Negotiate only for this page. No credentials or clinical content in the capability flag.
+let gzip340=false;
+async function hc340Wire(body){
+  if(!gzip340||body.action!=='sync'||!body.rows?.length||typeof CompressionStream!=='function')return JSON.stringify(body);
+  const json=JSON.stringify(body.rows);
+  const plain=()=>JSON.stringify(body);
+  if(json.length<65536||json.length>12582912)return plain();
+  try{
+    const source=new Blob([json]);
+    if(source.size>12582912)return plain();
+    const bytes=new Uint8Array(await new Response(source.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    if(bytes.length>3000000||bytes.length*1.5>=source.size)return plain();
+    let binary='';
+    for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+    return JSON.stringify({...body,action:'sync340',rows:undefined,compressedRows:btoa(binary),rowBytes:source.size});
+  }catch{return plain()}
+}
+
 async function hc207Fetch(body,timeoutMs=12000){
+  const actor340=hc279ActorKey(),scope340=hc207Inst();
+  const payload340=await hc340Wire(body);
+  if(body.action==="sync"&&(window.hc280Locked||actor340!==hc279ActorKey()||scope340!==hc207Inst()))throw Error("Cambió la sesión durante el envío.");
+
   const ctl=new AbortController();
   const timer=setTimeout(()=>ctl.abort(),timeoutMs);
   try{
-    const r=await fetch(HC207_FUNCTION_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":HC207_PUBLISHABLE},body:JSON.stringify(body||{}),signal:ctl.signal,cache:"no-store"});
+    const r=await fetch(HC207_FUNCTION_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":HC207_PUBLISHABLE},body:payload340,signal:ctl.signal,cache:"no-store"});
     const text=await r.text();let j={};
     try{j=text?JSON.parse(text):{};}catch(_){throw new Error("Respuesta inválida de Supabase.");}
-    if(!r.ok||!j?.ok)throw new Error(j?.error||`Supabase HTTP ${r.status}`);
+    if(!r.ok||!j?.ok){
+      if(body.action==="sync"&&gzip340&&/Acción no reconocida/i.test(String(j?.error)))gzip340=false;
+      throw new Error(j?.error||`Supabase HTTP ${r.status}`);
+    }
+    if(body.action==="pull"||body.action==="sync")gzip340=j.gzip340===true;
     return j;
   }finally{clearTimeout(timer);}
 }
@@ -44070,7 +44177,7 @@ async function read339(pid,actor,site,fields,key){
   hc221PatientPulling.add(key);
   const slow=setTimeout(()=>{if(visible())window.HC335?.warn(pid,false,'slow')},3000);
   try{
-    const resident=()=>{const data=hc207Local("clinical")?.[pid];return data?JSON.stringify(fields.map(k=>data[k])):""};
+    const resident=()=>localStorage.getItem(LS.clinical)||"";
     const now=Date.now(),prev=resident336;
     const after=prev&&prev.key===key&&prev.raw&&now-prev.full<120000&&prev.raw===resident()?prev.seq:0;
     const r=await hc221PatientReq(pid,fields,after);
@@ -44114,7 +44221,9 @@ document.addEventListener("click",ev=>{
     if(ev.target?.closest?.("#medCenso .censoItem, [data-medtab]")){
       setTimeout(()=>{
         const pid=String(typeof selectedPatientId!=="undefined"?selectedPatientId:"").trim();
-        if(pid)hc221PullPatientClinical(pid,true);
+        const key=JSON.stringify([hc279ActorKey(),hc207Inst(),pid,hc221PatientFields()]);
+        if(pid&&(!resident336||resident336.key!==key||resident336.raw!==localStorage.getItem(LS.clinical)||
+           window.HC335?.blocked?.(pid)||Date.now()-(hc221PatientLastPull.get(key)||0)>=2000))hc221PullPatientClinical(pid,true);
       },90);
     }
   }catch(_){ }
@@ -48638,7 +48747,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 339;
+  const CURRENT_VERSION = 340;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -48867,7 +48976,7 @@ function hcV260SaveAnesthesia(pid,data){
 
 <script id="hc-v267-request-drafts">
 const hc264RequestDrafts=new Map();
-function hc264RequestDraftKey(module,pid){return String(hc207Inst())+"::"+String(pid)+"::"+module;}
+function hc264RequestDraftKey(module,pid){return JSON.stringify([hc207Inst(),session?.username,session?.role,String(pid),module]);}
 function hc264ClearRequestDraft(root,module,pid){hc264RequestDrafts.delete(hc264RequestDraftKey(module,pid));root.dataset.hc264DraftReset="1";}
 function hc264WrapRequestRenderer(base,module,selector,fields){
   return function(){
@@ -48876,7 +48985,8 @@ function hc264WrapRequestRenderer(base,module,selector,fields){
       const previous=root.dataset.hc264DraftKey;
       if(previous && root.dataset.hc264DraftReset!=="1"){
         const values=Array.from(root.querySelectorAll(fields)).map(el=>({id:el.id||"",value:el.value,checked:el.checked,type:el.type,attr:["data-nut-feature","data-kine-req-type","data-hc306-meal","data-hc306-mealtime","data-hc306-mealdiet"].find(name=>el.hasAttribute(name))||"",fieldKey:el.getAttribute("data-hc306-meal")??el.getAttribute("data-hc306-mealtime")??el.getAttribute("data-hc306-mealdiet")}));
-        if(values.length)hc264RequestDrafts.set(previous,values);
+        if(module==='nut'&&root.dataset.hc324NutritionEdit&&previous!==hc264RequestDraftKey(module,pid))hc264RequestDrafts.delete(previous);
+        else if(values.length)hc264RequestDrafts.set(previous,values);
       }
       root.dataset.hc264DraftReset="";
     }
@@ -48889,7 +48999,7 @@ function hc264WrapRequestRenderer(base,module,selector,fields){
       });
       const prefix=module==="nut"?"nutReq":"kineReq";
       const timing=root.querySelector("#"+prefix+"Timing"),date=root.querySelector("#"+prefix+"Date"),time=root.querySelector("#"+prefix+"At");
-      const update=()=>{if(date)date.closest(".field").hidden=!timing?.value||timing.value==="urgent";if(time)time.closest(".field").hidden=timing?.value!=="custom";};
+      const update=()=>{if(date)date.closest(".field").hidden=!timing?.value||timing.value==="urgent"||timing.value==="now";if(time)time.closest(".field").hidden=timing?.value!=="custom";};
       timing?.addEventListener("change",update);update();
     }
     return result;
@@ -50540,7 +50650,7 @@ document.addEventListener('pointerdown',unlockAudio,{passive:true});
 async function playAlarm(force=false){const p=alarmPrefs();if(p.sound){await unlockAudio();if(audio?.state==='running'){for(const delay of [0,.22]){const osc=audio.createOscillator(),gain=audio.createGain(),at=audio.currentTime+delay;osc.frequency.value=880;osc.connect(gain);gain.connect(audio.destination);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.11,at+.01);gain.gain.linearRampToValueAtTime(0,at+.12);osc.start(at);osc.stop(at+.13)}}}if(p.vibrate&&typeof navigator.vibrate==='function')navigator.vibrate([110,100,110]);}
 window.hc283PlayAlarm=playAlarm;
 function alarmSettings(){const p=alarmPrefs();modal('Avisos de enfermería · este dispositivo',`<p>Dos toques breves al recibir una nueva tarea o alarma de prescripciones. Los avisos visuales siguen apareciendo.</p><label><input id="hc283Sound" type="checkbox" ${p.sound?'checked':''}> Sonido</label><label><input id="hc283Vibrate" type="checkbox" ${p.vibrate?'checked':''} ${typeof navigator.vibrate==='function'?'':'disabled'}> Vibración en celular</label><p class="muted">${typeof navigator.vibrate==='function'?'La vibración depende del dispositivo y sus permisos.':'Este navegador no ofrece vibración. Podés usar sonido.'} Activá el sonido tocando la pantalla. Los avisos funcionan mientras Hospitalito está abierto; el navegador puede suspenderlos en segundo plano.</p><div class="hc283Actions"><button class="btn" id="hc283AlarmSave">Guardar preferencias</button><button class="btn" id="hc283AlarmTest">Probar dos toques</button></div>`);const save=()=>localStorage.setItem(alarmKey(),JSON.stringify({sound:$('#hc283Sound').checked,vibrate:$('#hc283Vibrate').checked}));$('#hc283AlarmSave').onclick=()=>{save();$('#hc283Modal').remove()};$('#hc283AlarmTest').onclick=()=>{save();playAlarm(true)}}
-window.hc283NurseSignals=function(){if(session?.role!=='enfermero')return;const scope=alarmKey();if(scope!==alarmScope){alarmScope=scope;try{seenTasks=new Set(JSON.parse(localStorage.getItem(scope+'.seen')||'[]'))}catch{seenTasks=new Set()}}const cl=getClinical(),currentTasks=new Set();for(const adm of getRegistry()){if(adm.active===false)continue;const pid=adm.patientId,items=cl[pid]?.prescripciones?.infusionesContinuas||[];for(const t of hcNursePrescriptionTasks(items)){const item=items.find(x=>x.id===t.itemId)||{},stamp=t.kind==='visto'?item.pendingNurseAt:t.kind==='preparado'||t.kind==='hidratacion'?item.currentPreparedStartedAt||item.currentBagStartedAt:t.label+'|'+hcCurrentMedicationPlanDate();currentTasks.add(`${pid}|${t.itemId}|${t.kind}|${stamp}`)}}const fresh=[...currentTasks].some(k=>!seenTasks.has(k));if(fresh&&Date.now()-lastAlarm>1000){lastAlarm=Date.now();playAlarm()}for(const k of currentTasks)seenTasks.add(k);if(seenTasks.size>2000)seenTasks=new Set([...seenTasks].slice(-1500));try{localStorage.setItem(scope+'.seen',JSON.stringify([...seenTasks]))}catch{}};
+window.hc283NurseSignals=function(){if(session?.role!=='enfermero')return;const scope=alarmKey();if(scope!==alarmScope){alarmScope=scope;try{seenTasks=new Set(JSON.parse(localStorage.getItem(scope+'.seen')||'[]'))}catch{seenTasks=new Set()}}const cl=getClinical(),currentTasks=new Set();for(const adm of getRegistry()){if(adm.active===false)continue;const pid=adm.patientId,items=cl[pid]?.prescripciones?.infusionesContinuas||[];for(const t of hcNursePrescriptionTasks(hc340Current(cl[pid],items))){const item=items.find(x=>x.id===t.itemId)||{},stamp=t.kind==='visto'?item.pendingNurseAt:t.kind==='preparado'||t.kind==='hidratacion'?item.currentPreparedStartedAt||item.currentBagStartedAt:t.label+'|'+hcCurrentMedicationPlanDate();currentTasks.add(`${pid}|${t.itemId}|${t.kind}|${stamp}`)}}const fresh=[...currentTasks].some(k=>!seenTasks.has(k));if(fresh&&Date.now()-lastAlarm>1000){lastAlarm=Date.now();playAlarm()}for(const k of currentTasks)seenTasks.add(k);if(seenTasks.size>2000)seenTasks=new Set([...seenTasks].slice(-1500));try{localStorage.setItem(scope+'.seen',JSON.stringify([...seenTasks]))}catch{}};
 function decorate(){augmentLogo();if(medTab==='hemoterapia')bloodButtons();if(medTab==='consentimientos')consentPanel();if(session?.role==='enfermero'&&!$('#hc283AlarmTop')){const b=document.createElement('button');b.id='hc283AlarmTop';b.className='btn small';b.type='button';b.textContent='Sonido / vibración';b.onclick=alarmSettings;$('#hc231NotifyBtn')?.after(b)}else if(session?.role!=='enfermero')$('#hc283AlarmTop')?.remove();}
 const render=window.renderMed;window.renderMed=renderMed=function(){const r=render.apply(this,arguments);decorate();applyReadOnly();return r};
 for(const name of ['renderMedPanel','renderNUT','renderHEM','renderKINE']){const f=window[name];if(typeof f==='function')window[name]=function(){const r=f.apply(this,arguments);decorate();applyReadOnly();return r}}
@@ -53143,7 +53253,14 @@ function compactRx(){
  });
 }
 const presBase=renderPrescripciones;
-function signature(root){const cl=getClinical();return JSON.stringify([actor(),session?.role,selectedPatientId,q('#medAreaFilter')?.value,root.dataset,selectedPatientId?[cl[selectedPatientId],findPatient(selectedPatientId)]:[cl,getRegistry()],localStorage.getItem(LS.pharmacyDrugs),hcCurrentMedicationPlanDate()]);}
+let raw340=null,revision340=0;
+window.addEventListener('pagehide',()=>{raw340=null;revision340++});
+function signature(root){
+ const raw=localStorage.getItem(LS.clinical);
+ if(raw!==raw340){raw340=raw;revision340++}
+ return JSON.stringify([actor(),session?.role,hc207Inst(),selectedPatientId,q('#medAreaFilter')?.value,root.dataset,revision340,
+    selectedPatientId?findPatient(selectedPatientId):getRegistry(),localStorage.getItem(LS.pharmacyDrugs),hcCurrentMedicationPlanDate()]);
+}
 renderPrescripciones=window.renderPrescripciones=function(){
  const root=q('#medPres');if(!root)return;const next=signature(root);if(!forceRx&&rxRoot===root&&rxSignature===next&&root.childElementCount)return;
  const focus=document.activeElement,focusId=focus?.id,selection=focus?.selectionStart,scroll=root.scrollTop,y=scrollY;
@@ -56621,7 +56738,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v339';document.title='Hospitalito · Historia Clínica Digital · v339';
+window.HC_DEMO_VERSION='v340';document.title='Hospitalito · Historia Clínica Digital · v340';
 })();
 
 </script>
@@ -57322,7 +57439,7 @@ window.hc324MountBalancePeriod=pid=>{
 };
 
 const nutritionLabels={active:'Activa',paused:'Pausada',suspended:'Suspendida'};
-const nutritionState=request=>request.status==='suspended'||request.suspendedAt?'suspended':request.status==='paused'||request.active===false?'paused':'active';
+const nutritionState=hc340State;
 function nutritionCard(request,canEdit){
   const state=nutritionState(request);
   const id=esc(request.id);
@@ -57336,6 +57453,7 @@ window.hc324NutritionList=(requests,canEdit)=>{
   const archived=requests.filter(request=>nutritionState(request)==='suspended');
   return (current.length?current.map(request=>nutritionCard(request,canEdit)).join(''):'<p class="muted">Sin solicitudes activas o pausadas.</p>')+(archived.length?'<details class="hc324History"><summary>Historial de solicitudes suspendidas ('+archived.length+')</summary>'+archived.map(request=>nutritionCard(request,false)).join('')+'</details>':'');
 };
+window.hc340NutritionText=nutritionText;
 function nutritionText(request){
   const components=[request.type,(request.features||[]).join(', '),request.rateMlH?'bomba '+request.rateMlH+' ml/h':'',request.volume,request.note];
   if(request.meals?.length)components.push('Comidas: '+request.meals.map(meal=>[meal.name,meal.time].filter(Boolean).join(' ')+(meal.diet?': '+meal.diet:'')).join('; '));
@@ -57364,6 +57482,7 @@ function updateNutritionPrescription(pid,clinical,current,request,updateText,cre
     item.text=text;item.freeText=text;
   }
   item.updatedAt=time;
+  item.nutritionType=request.type;
   item.nutritionStatus=state;
   item.active=state==='active';
   item.pendingNurseAlert=item.active;
@@ -57395,6 +57514,8 @@ function commitNutrition(pid,draft,existingId,requestedState,expected){
     throw Error('La solicitud ya cambió de estado. Actualizá la historia.');
   const request={...(previous||{id:uid('nutreq'),createdAt:now,createdBy:me.username,createdByName:me.name}),...draft,status:state,active:state==='active',updatedAt:now,updatedBy:me.username,updatedByName:me.name};
   if(state==='suspended'){request.suspendedAt=now;request.suspendedBy=me.username;}
+  if(previous&&previous.type!==request.type)throw Error('Para indicar otra vía, guardá una solicitud nueva.');
+  if(!requestedState)request.selectionVersion340=now;
   if(previous)cur.nutritionRequests[cur.nutritionRequests.indexOf(previous)]=request;
   else cur.nutritionRequests.push(request);
   const changed=updateNutritionPrescription(pid,cl,cur,request,!requestedState,!previous);
@@ -57410,10 +57531,23 @@ function commitNutrition(pid,draft,existingId,requestedState,expected){
   logAction((requestedState?nutritionLabels[state]+': solicitud nutricional':previous?'editó solicitud de Nutrición':'solicitó Nutrición'),pid);
   return changed?'Guardado local en Nutrición y Prescripciones. Verificá el estado de sincronización.':'Guardado local solo en Nutrición. No había indicación vinculada disponible. Verificá Prescripciones y la sincronización.';
 }
+window.hc340CanSwitch=(root,pid,id)=>{
+  if(!root||String(pid)!==String(selectedPatientId))return false;
+  if(root.hc340Dirty&&root.dataset.hc324NutritionPatient===String(pid)){
+    if(root.dataset.hc324NutritionEdit===String(id)){if(medTab!=='nutricion'){medTab='nutricion';renderMed()}root.querySelector('#nutType')?.scrollIntoView({block:'center'});return false}
+    if(!confirm('¿Descartar los cambios sin guardar para editar otra solicitud?'))return false;
+  }
+  root.hc340Dirty=false;
+  hc264ClearRequestDraft(root,'nut',pid);
+  return true;
+};
 window.hc324StartNutritionEdit=(root,pid,id)=>{
   const request=(getClinical()[pid]?.nutritionRequests||[]).find(item=>String(item.id)===String(id)&&!item.deletedAt);
   if(!root||!request||nutritionState(request)==='suspended')return false;
   root.dataset.hc324NutritionEdit=id;
+  root.dataset.hc264DraftReset="";root.hc340Original=JSON.stringify(request);
+  q('.labSectionTitle',root).textContent='Editar · '+request.type;
+  q('#nutType',root).disabled=true;
   root.dataset.hc324NutritionPatient=String(pid);
   q('#nutType',root).value=request.type;
   for(const input of root.querySelectorAll('[data-nut-feature]'))input.checked=request.features?.includes(input.value)||false;
@@ -57447,17 +57581,47 @@ window.hc324MountNutrition=(root,pid,canEdit,requests)=>{
   if(!save)return;
   const cancel=document.createElement('button');
   cancel.type='button';cancel.id='hc324CancelNutEdit';cancel.className='btn small';cancel.hidden=true;cancel.textContent='Cancelar edición';save.after(cancel);
-  cancel.onclick=()=>{delete root.dataset.hc324NutritionEdit;hc264ClearRequestDraft(root,'nut',pid);renderNUT();};
+  cancel.onclick=()=>{root.hc340Dirty=false;delete root.dataset.hc324NutritionEdit;hc264ClearRequestDraft(root,'nut',pid);renderNUT();};
+  const sameOwner=root.dataset.hc324NutritionPatient===String(pid)&&root.hc340Actor===actor&&root.hc340Site===site;
+  if(!sameOwner){
+    delete root.dataset.hc324NutritionEdit;root.hc340Dirty=false;root.hc340Original=null;
+  }
+  root.hc340Actor=actor;root.hc340Site=site;root.dataset.hc324NutritionPatient=String(pid);
   const savedEdit=root.dataset.hc324NutritionEdit;
-  if(savedEdit&&!(root.dataset.hc324NutritionPatient===String(pid)&&window.hc324StartNutritionEdit(root,pid,savedEdit)))delete root.dataset.hc324NutritionEdit;
-  for(const button of root.querySelectorAll('[data-nut-edit]'))button.onclick=()=>window.hc324StartNutritionEdit(root,pid,button.dataset.nutEdit);
+  const type=q('#nutType',root);
+  const mark=()=>root.hc340Dirty=true;
+  for(const input of root.querySelectorAll('#nutType,#nutRate,#nutVolume,#nutNote,#nutReqTiming,#nutReqDate,#nutReqAt,[data-nut-feature],.hc306Meal input')){
+    input.addEventListener('input',mark);input.addEventListener('change',mark);
+  }
+  type.addEventListener('change',()=>{
+    if(type.disabled)return;
+    const oral=type.value==='Vía oral';
+    for(const check of root.querySelectorAll('[data-hc306-meal]'))check.checked=oral&&Number(check.dataset.hc306Meal)<4;
+    if(oral){q('#nutRate',root).value='';}
+  });
+  const original=root.hc340Original;
+  if(savedEdit&&original!==seen.get(savedEdit)){
+    delete root.dataset.hc324NutritionEdit;root.hc340Dirty=false;
+    hc264RequestDrafts.delete(hc264RequestDraftKey('nut',pid));
+    save.disabled=true;cancel.hidden=false;
+    cancel.textContent='Volver a cargar Nutrición';
+    q('.labSectionTitle',root).textContent='La solicitud cambió. Volvé a cargarla antes de editar.';
+  }
+  if(savedEdit&&!save.disabled&&!window.hc324StartNutritionEdit(root,pid,savedEdit))delete root.dataset.hc324NutritionEdit;
+  for(const button of root.querySelectorAll('[data-nut-edit]'))button.onclick=()=>{
+    if(!window.hc340CanSwitch(root,pid,button.dataset.nutEdit))return;
+    if(!window.hc324StartNutritionEdit(root,pid,button.dataset.nutEdit)){renderNUT();toast('Revisá la solicitud actualizada.');return}
+    type.scrollIntoView({block:'center'});
+  };
   for(const button of root.querySelectorAll('[data-nut-status]'))button.onclick=()=>{
     const next=button.dataset.statusNext;
     if(next==='suspended'&&!confirm('¿Suspender esta solicitud de Nutrición y pasarla al historial?'))return;
     try{
       assertContext();
       const result=commitNutrition(pid,{},button.dataset.nutStatus,next,seen.get(button.dataset.nutStatus));
-      if(root.dataset.hc324NutritionEdit===button.dataset.nutStatus)delete root.dataset.hc324NutritionEdit;
+      if(root.dataset.hc324NutritionEdit===button.dataset.nutStatus){
+        delete root.dataset.hc324NutritionEdit;root.hc340Dirty=false;hc264ClearRequestDraft(root,'nut',pid);
+      }
       renderNUT();
       const box=q('.hc334NutStatus',root);if(box)box.textContent=result;
     }catch(error){feedback.textContent=error.message;toast(error.message);}
@@ -57478,17 +57642,19 @@ window.hc324MountNutrition=(root,pid,canEdit,requests)=>{
   priority.addEventListener('change',scheduling);scheduling();
   save.onclick=()=>{
     try{
+      if(!NUTRITION_TYPES.includes(type.value))throw Error('Verificá el tipo de nutrición.');
       if(!priority.value){
         feedback.textContent='Para guardar, elegí la prioridad y programación de la dieta.';
         priority.focus();return;
       }
-      const timing=priority.value==='now'?{priority:'scheduled',timing:'now',scheduledDate:isoNowLocalFull().slice(0,10),scheduledAt:isoNowLocalFull()}:hc264ReadRequestTiming(root,'nutReq');
+      const edited=requests.find(r=>String(r.id)===root.dataset.hc324NutritionEdit);
+      const timing=priority.value==='now'&&edited?.timing==='now'?{priority:edited.priority,timing:'now',scheduledDate:edited.scheduledDate,scheduledAt:edited.scheduledAt}:priority.value==='now'?{priority:'scheduled',timing:'now',scheduledDate:isoNowLocalFull().slice(0,10),scheduledAt:isoNowLocalFull()}:hc264ReadRequestTiming(root,'nutReq');
       const meals=window.hc306ReadNutritionMeals(root);
       if(!meals)return;
       const draft={...timing,meals,type:q('#nutType',root).value,features:[...root.querySelectorAll('[data-nut-feature]:checked')].map(item=>item.value),rateMlH:q('#nutRate',root).value.trim(),volume:q('#nutVolume',root).value.trim(),note:q('#nutNote',root).value.trim()};
       assertContext();
       const result=commitNutrition(pid,draft,root.dataset.hc324NutritionEdit,null,seen.get(root.dataset.hc324NutritionEdit));
-      delete root.dataset.hc324NutritionEdit;
+      delete root.dataset.hc324NutritionEdit;root.hc340Dirty=false;
       hc264ClearRequestDraft(root,'nut',pid);
       renderNUT();
       const message=q('.hc334NutStatus',root);
@@ -58818,7 +58984,22 @@ button:active,[role="button"]:active,.censoItem:active{filter:brightness(.86)}
 @media(max-width:760px){#appMed #medPanel .imgWorkspaceGrid:has(.qCatalog)>.imgViewerCard{order:-1;grid-row:1}#appMed #medPanel .imgWorkspaceGrid:has(.qCatalog){display:flex;flex-direction:column;align-items:stretch;gap:5px}}
 </style>
 <style id="hc339-mobile">
-body:has(#sync337) #note336{bottom:calc(68px + env(safe-area-inset-bottom))}
+.hc340Review{border:1px solid #bb7414;border-radius:8px;margin:6px 0;padding:9px;background:#fff1cc;color:#593106;overflow-wrap:anywhere}
+.hc340Review p{margin:4px 0}
+.hc340Review .btn{margin-top:6px}
+#medNutricion #nutType:disabled{opacity:1}
+#medNutricion #nutType:disabled:focus{outline:none}
+#medNutricion .hc334NutStatus{overflow-wrap:anywhere}
+@media(max-width:540px){
+ body #appMed #medPanel #medPres .hc323NutritionRow .hc325NutritionDetails{display:grid!important;grid-template-columns:minmax(0,1fr)!important;row-gap:3px!important;column-gap:0!important}
+ body #appMed #medPanel #medPres .hc325NutritionDetails :is(strong,.hc325NutritionDescription,.hc325IndicationState,.hc325RxAck){grid-column:1;white-space:normal!important;overflow-wrap:break-word}
+}
+
+body:has(>#sync337) #note336{bottom:calc(68px + env(safe-area-inset-bottom))}
+@media(max-width:760px){
+ body .hc304Mainbar .hc321MainActions #sync337{position:static!important;flex:1 1 140px!important;min-width:0!important;max-width:100%!important;min-height:36px!important;padding:4px 6px!important;font:600 11px/1.3 system-ui!important;white-space:normal!important;background:#682b0b!important;color:white!important;-webkit-text-fill-color:white!important}
+ body .hc304Mainbar .hc321MainActions #sync337[data-ok=true]{background:#075656!important}
+}
 @media(max-width:640px){
  #sync335{display:flex;align-items:center;gap:8px;line-height:1.35}
  #sync335 .btn{flex:none}

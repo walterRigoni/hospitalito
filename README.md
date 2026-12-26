@@ -1,12 +1,19 @@
 # Hospitalito
 
-Sistema Digital de Historia Clínica. Versión actual **v339**.
+Sistema Digital de Historia Clínica. Versión actual **v340**.
 
 - [Abrir Hospitalito](https://walterrigoni.github.io/hospitalito/)
-- [Archivo HTML v339](Hospitalito_v339.html)
+- [Archivo HTML v340](Hospitalito_v340.html)
 - [Guía v307](Hospitalito_v307_guia.md)
 - [Arquitectura del Portal y comprobaciones](PORTAL.md)
 - [Escalas clínicas conservadas](ESCALAS.md)
+
+## Novedades de v340
+
+- Nutrición y Prescripciones verifican el vínculo por solicitud dentro de la historia seleccionada. Las solicitudes suspendidas quedan en el historial y las discrepancias sin resolver se señalan para revisión.
+- Para indicar simultáneamente vía oral, enteral y parenteral, crear una solicitud por vía. El lápiz permite editar la elegida sin cambiar de vía. Cada una se pausa, reactiva o suspende por separado.
+- Se evitan comprobaciones repetidas del mismo plan sin cambios y se comprimen los envíos grandes a la función de sincronización compatible.
+- [Alcance, pruebas y reversión de la versión](v340/pruebas.md)
 
 ## Novedades de v339
 

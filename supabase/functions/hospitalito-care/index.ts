@@ -60,7 +60,7 @@ async function writeClinical(c:any,institutionId:string,input:any){
  const row=normalizeRows([input],institutionId)[0];
  for(let attempt=0;attempt<6;attempt++){
   const q=await c.from('hc336_sync_read').select('payload,revision,deleted,sort_index').eq('institution_id',institutionId).eq('bucket',row.bucket).eq('record_id',row.record_id).maybeSingle();if(q.error)throw q.error;
-  const prev=q.data,next={...row};if(prev&&!next.deleted&&!prev.deleted)next.payload=mergePayload(prev.payload,next.payload);
+  const prev=q.data,next={...row};if(prev&&!next.deleted&&!prev.deleted)next.payload=mergeClinical340(prev.payload,next.payload,row.record_id);
   if(prev&&!!prev.deleted===!!next.deleted&&Number(prev.sort_index||0)===next.sort_index&&canonical(prev.payload)===canonical(next.payload))return 0;
   if(prev){const u=await c.from(TABLE).update({payload:next.payload,deleted:next.deleted,sort_index:next.sort_index,writer:next.writer}).eq('institution_id',institutionId).eq('bucket',row.bucket).eq('record_id',row.record_id).eq('revision',prev.revision).select('revision');if(u.error)throw u.error;if(u.data?.length)return 1;}
   else{const u=await c.from(TABLE).insert(next).select('revision');if(!u.error)return 1;if(u.error.code!=='23505')throw u.error;}
@@ -97,6 +97,49 @@ async function authorizedRows(c:any,institutionId:string,raw:any[],role:string){
  }return out;
 }
 
+// Decode only rows, after the regular sync session, institution and read-only checks.
+// Never take an actor, action, token, lane or institution from the compressed contents.
+async function readRows340(data:any):Promise<any[]>{
+ const expected=data.rowBytes;
+ if(!Number.isSafeInteger(expected)||expected<1||expected>12582912||data.rows!==undefined||
+    typeof data.compressedRows!=='string'||data.compressedRows.length>4000000)throw Error('Envío comprimido inválido.');
+ const bytes=Uint8Array.from(atob(data.compressedRows),c=>c.charCodeAt(0));
+ const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+ const result=new Uint8Array(expected);
+ let pos=0;
+ try{
+   for(;;){
+     const {done,value}=await reader.read();
+     if(done)break;
+     if(pos+value.length>expected)throw Error('Tamaño no válido.');
+     result.set(value,pos);pos+=value.length;
+   }
+   if(pos!==expected)throw Error('Envío incompleto.');
+   const rows=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(result));
+   if(!Array.isArray(rows)||!rows.length||rows.some(r=>!r||typeof r!=='object'||Array.isArray(r)))throw Error('No se recibieron filas.');
+   return rows;
+ }catch{throw Error('No se pudo verificar el envío comprimido.')}
+ finally{await reader.cancel().catch(()=>{});}
+}
+// These two lists describe a complete selection, not an append-only history.
+// Preserve all distinct requests, other fields, tombstones and prior unversioned data.
+function mergeClinical340(previous:any,next:any,recordId:string){
+ const merged=mergePayload(previous,next);
+ if(!recordId.endsWith('::nutritionRequests')||!Array.isArray(merged.value)||!Array.isArray(next?.value)||!Array.isArray(previous?.value))return merged;
+ const key=(r:any)=>String(r?.id??'');
+ const old=new Map<string,any>(),incoming=new Map<string,any>();
+ for(const [list,map] of [[previous.value,old],[next.value,incoming]] as const){
+   for(const row of list)if(key(row))map.set(key(row),map.has(key(row))?null:row);
+ }
+ for(const row of merged.value){
+   const id=key(row),a=old.get(id),b=incoming.get(id);
+   if(!a||!b||(!timeMs(a.selectionVersion340)&&!timeMs(b.selectionVersion340)))continue;
+   const newer=timeMs(a.updatedAt)>timeMs(b.updatedAt)?a:b;
+   for(const field of ['features','meals'])if(Array.isArray(newer[field]))row[field]=newer[field];
+ }
+ return merged;
+}
+
 Deno.serve(async(req:Request)=>{
   if(req.method==='OPTIONS')return new Response('ok',{headers:CORS});
   try{
@@ -124,9 +167,14 @@ Deno.serve(async(req:Request)=>{
       }
       return reply({ok:true,...r.data});}
     if(action==='head')return reply({ok:true,...await head(c,institutionId),syncVersion:16,readOnly:ro});
-    if(action==='pull'){let q=c.from('hc336_sync_read').select(COLS).eq('institution_id',institutionId);if(care)q=q.not('bucket','in','('+BULK.join(',')+')');const buckets=Array.isArray(b.buckets)?Array.from(new Set(b.buckets.map(String).filter((x:string)=>ALLOWED.has(x)))):[];if(buckets.length)q=q.in('bucket',buckets);const {data,error}=await q.order('bucket').order('sort_index');if(error)throw error;return reply({ok:true,rows:data||[],syncSeq:(await head(c,institutionId)).syncSeq,syncVersion:16,filtered:buckets.length>0,buckets,readOnly:ro})}
+    if(action==='pull'){let q=c.from('hc336_sync_read').select(COLS).eq('institution_id',institutionId);if(care)q=q.not('bucket','in','('+BULK.join(',')+')');const buckets=Array.isArray(b.buckets)?Array.from(new Set(b.buckets.map(String).filter((x:string)=>ALLOWED.has(x)))):[];if(buckets.length)q=q.in('bucket',buckets);const {data,error}=await q.order('bucket').order('sort_index');if(error)throw error;return reply({ok:true,rows:data||[],syncSeq:(await head(c,institutionId)).syncSeq,gzip340:true,syncVersion:16,filtered:buckets.length>0,buckets,readOnly:ro})}
     if(action==='changes'){const d=await changes(c,institutionId,Math.max(0,Number(b.afterSeq||0)),Math.min(1000,Math.max(1,Number(b.limit||500))),care);return reply({ok:true,...d,syncVersion:16,incremental:true,readOnly:ro})}
-    if(action==='sync'){if(ro&&Array.isArray(b.rows)&&b.rows.length)throw new Error('Modo Observador: la sesión es de solo lectura.');const submitted=Array.isArray(b.rows)?b.rows:[];if(care&&submitted.some((r:any)=>BULK.includes(r.bucket)))throw Error('Los catálogos se envían por separado.');const written=ro?0:await writeRows(c,institutionId,await authorizedRows(c,institutionId,submitted.map((r:any)=>({...r,writer:s.username})),s.role)),d=await changes(c,institutionId,Math.max(0,Number(b.afterSeq||0)),Math.min(1000,Math.max(1,Number(b.limit||500))),care);return reply({ok:true,...d,written,acknowledged:submitted.map((r:any)=>({bucket:r.bucket,record_id:r.record_id})),syncVersion:16,duplex:true,care,readOnly:ro})}
+    if(action==='sync'||action==='sync340'){
+      if(action==='sync340'){
+        if(ro||s.role==='observador')throw Error('Sesión de solo lectura.');
+        b.rows=await readRows340(b);
+      }
+      if(ro&&Array.isArray(b.rows)&&b.rows.length)throw new Error('Modo Observador: la sesión es de solo lectura.');const submitted=Array.isArray(b.rows)?b.rows:[];if(care&&submitted.some((r:any)=>BULK.includes(r.bucket)))throw Error('Los catálogos se envían por separado.');const written=ro?0:await writeRows(c,institutionId,await authorizedRows(c,institutionId,submitted.map((r:any)=>({...r,writer:s.username})),s.role)),d=await changes(c,institutionId,Math.max(0,Number(b.afterSeq||0)),Math.min(1000,Math.max(1,Number(b.limit||500))),care);return reply({ok:true,...d,written,acknowledged:submitted.map((r:any)=>({bucket:r.bucket,record_id:r.record_id})),gzip340:true,syncVersion:16,duplex:true,care,readOnly:ro})}
     if(action==='upsert'){if(ro)throw new Error('Modo Observador: la sesión es de solo lectura.');const written=await writeRows(c,institutionId,await authorizedRows(c,institutionId,(Array.isArray(b.rows)?b.rows:[]).map((r:any)=>({...r,writer:s.username})),s.role));return reply({ok:true,count:written,...await head(c,institutionId),mergeVersion:12,syncVersion:16})}
     if(action==='deleteClinicalMissing'){if(HC283_ROLE_FIELDS[s.role]||['imagenologo','observador'].includes(s.role)){if(b.allowDelete===true)throw Error('Tu servicio no puede borrar historias clínicas.');return reply({ok:true,deleted:0,protected:true});}if(ro)throw new Error('Modo Observador: la sesión es de solo lectura.');if(b.allowDelete!==true)return reply({ok:true,deleted:0,protected:true});const prefix=String(b.pidPrefix||''),keep=Array.isArray(b.keep)?b.keep.map(String):[],{data,error}=await c.from(TABLE).select('record_id').eq('institution_id',institutionId).eq('bucket','clinical').like('record_id',prefix+'%');if(error)throw error;const missing=(data||[]).map((x:any)=>String(x.record_id)).filter((x:string)=>!keep.includes(x));if(missing.length){const e=(await c.from(TABLE).update({deleted:true,writer:'v232'}).eq('institution_id',institutionId).eq('bucket','clinical').in('record_id',missing)).error;if(e)throw e}return reply({ok:true,deleted:missing.length})}
     if(action==='count'){const {count,error}=await c.from(TABLE).select('*',{count:'exact',head:true}).eq('institution_id',institutionId);if(error)throw error;return reply({ok:true,count:count||0,syncVersion:16,readOnly:ro})}
