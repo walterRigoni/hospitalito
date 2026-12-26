@@ -52,7 +52,7 @@ function cleanProfile(p:any={}){return{
 function publicUser(u:any,role?:string){return{username:String(u?.username||''),name:String(u?.name||u?.username||''),role:String(role||u?.default_role||'medico'),email:String(u?.email||''),...cleanProfile(u?.profile||{}),loginAlias:u?.login_alias||'',professionalAccount:!!u?.professional_registration,active:u?.active!==false,isGlobalAdmin:!!u?.is_global_admin,mustChangePassword:!!u?.must_change_password,createdAt:u?.created_at||'',updatedAt:u?.updated_at||''}}
 async function userRow(c:any,username:string){const {data,error}=await c.from('hc_auth_users').select('*').eq('username',username).maybeSingle();if(error)throw error;if(!data||data.active===false)throw new Error('Usuario no encontrado o inactivo.');return data}
 async function isGlobal(c:any,username:string){try{return !!(await userRow(c,username)).is_global_admin}catch{return false}}
-async function createAuthSession(c:any,username:string){const token=randomHex(),token_hash=await sha256(token),now=new Date(),expires=new Date(now.getTime()+24*3600000);await c.from('hc_auth_sessions').delete().lt('expires_at',now.toISOString());const {error}=await c.from('hc_auth_sessions').insert({token_hash,username,expires_at:expires.toISOString(),last_seen_at:now.toISOString()});if(error)throw error;return{token,expiresAt:expires.toISOString()}}
+async function createAuthSession(c:any,username:string){const token=randomHex(),token_hash=await sha256(token),now=new Date(),expires=new Date(now.getTime()+30*24*3600000);await c.from('hc_auth_sessions').delete().lt('expires_at',now.toISOString());const {error}=await c.from('hc_auth_sessions').insert({token_hash,username,expires_at:expires.toISOString(),last_seen_at:now.toISOString()});if(error)throw error;return{token,expiresAt:expires.toISOString()}}
 async function createSeedSession(c:any,institutionId:string){const token=randomHex(),token_hash=await sha256(token),now=new Date(),expires=new Date(now.getTime()+24*3600000);await c.from('hc_seed_sessions').delete().lt('expires_at',now.toISOString());const {error}=await c.from('hc_seed_sessions').insert({token_hash,institution_id:institutionId,expires_at:expires.toISOString(),last_seen_at:now.toISOString()});if(error)throw error;return{token,expiresAt:expires.toISOString()}}
 async function normalSession(c:any,token:string){if(!token)throw new Error('Sesión vencida. Iniciá sesión nuevamente.');const h=await sha256(token);const {data,error}=await c.from('hc_auth_sessions').select('username,expires_at').eq('token_hash',h).maybeSingle();if(error)throw error;if(!data||Date.parse(data.expires_at)<=Date.now())throw new Error('Sesión vencida. Iniciá sesión nuevamente.');c.from('hc_auth_sessions').update({last_seen_at:new Date().toISOString()}).eq('token_hash',h).then(()=>{});return{kind:'user',username:String(data.username)} as any}
 async function seedSession(c:any,token:string){if(!token)return null;const h=await sha256(token);const {data,error}=await c.from('hc_seed_sessions').select('institution_id,expires_at').eq('token_hash',h).maybeSingle();if(error)throw error;if(!data||Date.parse(data.expires_at)<=Date.now())return null;c.from('hc_seed_sessions').update({last_seen_at:new Date().toISOString()}).eq('token_hash',h).then(()=>{});return{kind:'seed',username:'admin',institutionId:String(data.institution_id)} as any}
@@ -161,6 +161,19 @@ Deno.serve(async(req:Request)=>{
       }));
       if(!updated)throw Error('Este enlace ya se usó o venció. Pedí uno nuevo.');
       return reply({ok:true});
+    }
+    if(action==='registerOffice'){
+      const name=field(b.name,150),dni=field(b.dni,20).replace(/\D/g,''),cuil=cuil322(b.cuil,dni),password=String(b.password||'');
+      if(name.length<3||password.length<10||password.length>160||password.includes(dni))throw Error('Completá tus datos y elegí una contraseña de al menos 10 caracteres sin tu DNI.');
+      const source=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
+      if(!check322(await c.rpc('hc322_register_limit',{p_key:await sha256('office:'+source)})))throw Error('Reintentá más tarde.');
+      const {email}=await verifiedEmail(c,b.email,b.emailProof);
+      const known=check322(await c.from('hc_auth_users').select('username').or('username.eq.'+cuil+',profile->>cuil.eq.'+cuil+',professional_registration->>cuil.eq.'+cuil+',profile->>dni.eq.'+dni+',professional_registration->>dni.eq.'+dni).limit(1));
+      if(known.length||await lookup322(c,email))throw Error('Revisá tu registro. Si ya tenés cuenta, usá el acceso habitual.');
+      const p=await newPassword(password);
+      const ins=await c.from('hc_auth_users').insert({username:email,email,verified_email:email,name,default_role:'administrativo',profile:{dni,cuil},password_salt:p.salt,password_hash:p.hash,password_iterations:p.iterations,active:true,is_global_admin:false,legacy_migrated:true,must_change_password:false});
+      if(ins.error)throw Error('No se pudo registrar la cuenta. Verificá tus datos.');
+      return reply({ok:true})
     }
     if(action==='registerProfessional'){
       const x=b.professional||{},reg=registration322(x),name=field(x.name,150),password=String(x.password||'');

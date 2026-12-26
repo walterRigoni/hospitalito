@@ -43,16 +43,30 @@ function identityError(code:string,message:string){return Object.assign(new Erro
 const literalLike=(value:string)=>value.replace(/[\\%_]/g,c=>'\\'+c);
 function validUsername(username:string){return /^[a-z0-9][a-z0-9_.+@-]{2,99}$/.test(username)&&(!username.includes('@')||/^[^@\s]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(username))&&!['admin','hospitalito'].includes(username);}
 async function register(c:any,b:any,req:Request){
+ let operator:any=null;
+ if(b.assisted===true){
+  const site=text(b.institutionId);
+  if(b.visit&&b.device&&site){
+   const confirmed=ok(await c.rpc('hc344_workspace',{op:'client',args:{site,visit:await hash(String(b.visit)),device:await hash(String(b.device))}}));
+   if(confirmed!==site)throw Error('Verificá la vinculación.');
+   operator={username:'admin'};
+  }else{
+   operator=await actor(c,text(b.token,300),site);
+   if(!operator.global&&(!site||operator.institutionId!==site||!['admin','administrativo'].includes(operator.role)))throw Error('Sin acceso a esta institución.');
+  }
+ }
  const username=text(b.username,101).toLowerCase(),password=String(b.password||''),legal_name=text(b.name,150),dni=text(b.dni,20).replace(/\D/g,''),dob=safeDate(b.dob);
  if(!validUsername(username)||!username.includes('@'))throw identityError('INVALID_USERNAME','Escribí un correo electrónico válido.');
  await verifiedEmail(c,username,b.emailProof);
  if(password.length<10||password.length>200)throw Error('Usá una contraseña de 10 a 200 caracteres.');
  if(!legal_name||!/^\d{6,9}$/.test(dni)||dob>new Date().toISOString().slice(0,10)||dob<'1900-01-01')throw Error('Revisá nombre, DNI y nacimiento.');
  if(b.confirmedData!==true)throw Error('Confirmá tus datos y el uso de las fotos para verificar tu identidad.');
+ if(!operator){
  if(!b.document?.data)throw identityError('MISSING_FRONT','Agregá la foto del frente del DNI.');
  if(!b.documentBack?.data)throw identityError('MISSING_BACK','Agregá también la foto del dorso del DNI.');
  fileData(b.document,true);fileData(b.documentBack,true);
  if(b.document.data===b.documentBack.data)throw Error('Las dos fotos son iguales. Agregá el frente y el dorso del DNI.');
+ }
  const ip=text(req.headers.get('x-forwarded-for')||'unknown',200).split(',')[0];
  const rate=ok(await c.rpc('hc289_rate_hit',{p_key:await hash('signup:'+ip),p_limit:8,p_seconds:3600}));if(!rate)throw Error('Demasiados intentos. Reintentá más tarde.');
  // A username is a literal value: underscores and percent signs are not wildcards.
@@ -61,17 +75,19 @@ async function register(c:any,b:any,req:Request){
  const institutionId=text(b.institutionId);if(institutionId)await institution(c,institutionId);
  const saved:Array<any>=[];let created=false;
  try{
+   if(!operator){
    saved.push(await upload(c,b.document,'identity/'+username+'/front',true));
    saved.push(await upload(c,b.documentBack,'identity/'+username+'/back',true));
    saved[0].upright=b.document.upright===true;
    saved[1].upright=b.documentBack.upright===true;
+   }
    const salt=crypto.getRandomValues(new Uint8Array(16)),iterations=210000,key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
    const derived=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations},key,256);
    ok(await c.from('hc_auth_users').insert({username,name:legal_name,email:username,verified_email:username,default_role:'cliente',profile:{preferences:{showSyncStatus:false}},password_salt:hex(salt),password_hash:hex(new Uint8Array(derived)),password_iterations:iterations,active:false,legacy_migrated:true}));created=true;
    // Keep the original front column for existing accounts and clients. The reverse is server-owned profile metadata.
-   ok(await c.from('hc_portal_clients').insert({username,legal_name,dni,dob,document_path:saved[0].path,profile:{email:username.includes('@')?username:'',identityDocuments:{front:saved[0],back:saved[1]}}}));
+   ok(await c.from('hc_portal_clients').insert({username,legal_name,dni,dob,document_path:operator?"":saved[0].path,profile:{email:username.includes('@')?username:'',identityDocuments:operator?{}:{front:saved[0],back:saved[1]}}}));
    if(institutionId)ok(await c.from('hc_portal_verifications').insert({username,institution_id:institutionId}));
-   await audit(c,{username},'register',institutionId,username,{identity:'pending',documentSides:['front','back']});
+   await audit(c,operator||{username},'register',institutionId,username,{identity:'pending',documentSides:operator?[]:['front','back']});
    ok(await c.from('hc_auth_users').update({active:true}).eq('username',username));
    return{ok:true,username,pending:true};
  }catch(error){
@@ -328,6 +344,27 @@ Deno.serve(async(req:Request)=>{
    await saveRotation(c.storage.from(BUCKET),path,b.turns,b.base);
    await audit(c,a,'rotate_identity',inst,username,{side:b.side,turns:b.turns});
    return response({ok:true});
+ }
+ if(action==='addMyIdentityDocuments'){
+   client(a);
+   const mine=ok(await c.from('hc_portal_clients').select('document_path,profile,updated_at').eq('username',a.username).single());
+   if(mine.document_path||mine.profile?.identityDocuments?.back?.path)throw Error('Ya hay un DNI guardado.');
+   fileData(b.document,true);fileData(b.documentBack,true);
+   if(b.document.data===b.documentBack.data||!b.confirmedData)throw Error('Confirmá las dos caras del DNI.');
+   if(!ok(await c.rpc('hc289_rate_hit',{p_key:await hash('document:'+a.username),p_limit:8,p_seconds:3600})))throw Error('Reintentá más tarde.');
+   const saved:any[]=[];
+   try{
+    saved.push(await upload(c,b.document,'identity/'+a.username+'/front',true));
+    saved.push(await upload(c,b.documentBack,'identity/'+a.username+'/back',true));
+    const profile={...mine.profile,identityDocuments:{front:saved[0],back:saved[1]}};
+    const written=ok(await c.from('hc_portal_clients').update({document_path:saved[0].path,profile,updated_at:new Date().toISOString()}).eq('username',a.username).eq('document_path','').eq('updated_at',mine.updated_at).select('username').maybeSingle());
+    if(!written){await c.storage.from(BUCKET).remove(saved.map(f=>f.path));throw Error('Tu perfil cambió. Volvé a abrirlo.')}
+   }catch(error){
+    if(saved.length===1)await c.storage.from(BUCKET).remove([saved[0].path]);
+    throw error
+   }
+   await audit(c,a,'add_own_identity','',a.username);
+   return response({ok:true})
  }
  if(action==='myIdentityDocuments'){client(a);const result=await identityDocuments(c,a.username);await audit(c,a,'view_own_identity','',a.username);return response(result);}
  if(['clinicalStudyList','clinicalStudyFile','clinicalStudySave','clinicalStudyPublish'].includes(action))return await clinicalStudyAction(c,a,inst,action,b);

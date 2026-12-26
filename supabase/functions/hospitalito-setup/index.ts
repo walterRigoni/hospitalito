@@ -66,6 +66,24 @@ Deno.serve(async(req:Request)=>{
   const source=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
   const limit=async(k:string,n:number)=>check(await c.rpc('hc337_limit',{p_key:await sha256('setup341/'+k),p_max:n}))===true;
   const rpc=async(op:string,args:any={})=>check(await c.rpc('hc341_setup',{op,args}));
+  const sessions=async(op:string,args:any)=>check(await c.rpc('hc344_session',{op,args}));
+  const expired=()=>reply({ok:false,error:'La sesión venció o fue revocada.'},401);
+  if(op==='resume'||op==='continueAccount'){
+    if(!await limit('continue/'+source,180))return slow();
+    if(op==='resume'){
+      if(!valid(b.visit)||!valid(b.ticket))return expired();
+      if(b.unlock===true){
+        if(!await limit('enter/'+source,25))return slow();
+        const gate=await rpc('gate');
+        if(!pass||!gate||!same(await derive(pass,gate.salt),gate.digest))return no()
+      }
+      const args={visit:await sha256(b.visit),ticket:await sha256(b.ticket),device:valid(b.device)?await sha256(b.device):null};
+      return await sessions('resume',args)?reply({ok:true}):expired()
+    }
+    if(!valid(b.token)||!['platform','portal','institution','chooser'].includes(b.kind))return expired();
+    const args={token:await sha256(b.token),username:String(b.username||''),site:String(b.site||''),kind:b.kind,role:String(b.role||'')};
+    return await sessions('account',args)?reply({ok:true}):expired();
+  }
   if(op==='create'||op==='reveal'){
     if(!valid(b.token)||!await limit('platform/'+source,20))return no();
     const owner=await sha256(b.token);
@@ -91,12 +109,14 @@ Deno.serve(async(req:Request)=>{
     if(!await limit('enter/'+source,25))return slow();
     const gate=await rpc('gate');if(!pass||!gate||!same(await derive(pass,gate.salt),gate.digest))return no();
     const token=randomHex();await rpc('start',{visit:await sha256(token)});
-    return reply({ok:true,visit:token});
+    const ticket=randomHex();
+    if(!await sessions('issue',{ticket:await sha256(ticket),visit:await sha256(token),device:valid(b.device)?await sha256(b.device):null,salt:gate.salt}))return no();
+    return reply({ok:true,visit:token,ticket});
   }
   const access=async(op:string,args:any)=>check(await c.rpc('hc343_access',{op,args}));
   if(op==='activity'){
    if(!valid(b.visit)&&!valid(b.token))return no();
-   const ok=await access('activity',valid(b.visit)?{visit:await sha256(b.visit)}:{token:await sha256(b.token)});
+   const ok=valid(b.visit)?await access('activity',{visit:await sha256(b.visit)}):await sessions('account',{token:await sha256(b.token)});
    return ok?reply({ok:true}):reply({ok:false,error:'La autorización venció.'},401);
   }
   if(op==='personal'){
@@ -113,8 +133,19 @@ Deno.serve(async(req:Request)=>{
   }
   if(!valid(b.visit))return no();
   const visit=await sha256(b.visit);
-  if(op==='end'){await rpc('end',{visit});return reply({ok:true})}
+  if(op==='end'){await sessions('end',{visit});return reply({ok:true})}
   if(!await rpc('check',{visit}))return reply({ok:false,error:'Volvé a ingresar en ADMIN para continuar.'},401);
+  if(op.startsWith('workspace-')){
+   const task=op.slice(10);
+   if(!valid(b.device)||!['profile','field','members','messages','send'].includes(task))return no();
+   const device=await sha256(b.device);
+   if(!await limit('workspace/'+device,150))return slow();
+   if(task==='send'&&!await limit('send/'+device,45))return slow();
+   const data=check(await c.rpc('hc344_workspace',{op:task,args:{visit,device,site:String(b.site||''),peer:String(b.peer||''),id:b.id,body:String(b.body||'').trim(),field:b.field,value:b.value,revision:b.revision}}));
+   if(!data)return no();
+   if(data.conflict)return reply({ok:false,error:'El perfil cambió en otro equipo. Volvé a abrirlo para actualizarlo.'},409);
+   return reply({ok:true,...data})
+  }
   if(op.startsWith('people-')){
    if(!valid(b.device))return no();
    const device=await sha256(b.device),action=op.slice(7);
@@ -148,6 +179,7 @@ Deno.serve(async(req:Request)=>{
     const device=randomHex();
     const institution=await rpc('bind',{visit,site:site.id,proof,device:await sha256(device)});
     if(!institution)return no();
+    await sessions('link',{visit,device:await sha256(device)});
     const staffReady=true;
     return reply({ok:true,device,institution,staffReady:staffReady===true});
   }
@@ -167,7 +199,10 @@ Deno.serve(async(req:Request)=>{
     if(!strong(next)||next===pass)return reply({ok:false,error:'Usá una clave distinta de 10 a 160 caracteres con al menos 5 distintos.'},400);
     const salt=randomHex(16),replacement=randomHex();
     const institution=await rpc('change',{visit,device,proof,salt,digest:await derive(next,salt),replacement:await sha256(replacement)});
-    return institution?reply({ok:true,institution,device:replacement}):no();
+    if(!institution)return no();
+    const ticket=randomHex(),gate=await rpc('gate');
+    await sessions('issue',{ticket:await sha256(ticket),visit,device:await sha256(replacement),salt:gate.salt});
+    return reply({ok:true,institution,device:replacement,ticket});
   }
   const patch:any={visit,device,proof,revision:b.revision};
   if(!Number.isSafeInteger(b.revision))return no();

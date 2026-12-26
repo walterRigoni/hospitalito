@@ -1,0 +1,55 @@
+@layer surfaces341{
+ @media screen and (forced-colors:none){
+ body :is(#activate344,#office344),body .panel344,body .panel344 :is(p,h2,h3,label,small),body #seed342 .institution344 :is(dt,dd,h2,small){color:var(--ink341)!important;-webkit-text-fill-color:currentColor!important}
+ body :is(#activate344,#office344){background:var(--paper341)!important}
+ body :is(.panel344,.assisted344,.comm344) :is(input,textarea){background:var(--field341)!important;color:var(--ink341)!important;-webkit-text-fill-color:currentColor!important}
+ body #seed342 .institution344 .btn,body .panel344 .btn.primary,body .comm344 .btn.primary{background:#096955!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+ body .institution344 .mark344{background:#fff!important;color:#075e8c!important}
+ body .comm344 .messages344 .own344{background:#096955!important}
+ body .comm344 .messages344 article.own344 :is(div,small){color:white!important;-webkit-text-fill-color:#fff!important}
+ }
+}
+#activate344,#office344{box-sizing:border-box;max-width:min(94vw,480px);max-height:90dvh;border:0;border-radius:18px;padding:24px;box-shadow:0 18px 60px #07182642}
+#activate344::backdrop,#office344::backdrop{background:#07182699}
+.panel344 form,.panel344 label,.comm344 label,[data-doc344] form:not([hidden]){display:grid;gap:10px;min-width:0}
+.panel344 :is(input,button),.comm344 :is(textarea,input),[data-doc344] input[type=file]{min-height:42px;border-radius:10px;box-sizing:border-box;padding:9px;max-width:100%;min-width:0;font-size:16px}
+.panel344 .tools343,.comm344 .tools343{justify-content:space-between;margin:0 0 8px}
+.panel344 :is(h3,h2,p),.comm344 h2{margin:0}
+[data-doc344] form[hidden]{display:none!important}
+[data-doc344]{margin:12px 0}
+#hcSettingsContent button.quick344,.quick344{float:right;position:relative;z-index:1;width:auto;margin:0 0 5px 6px;font-size:14px;min-height:38px}
+.institution344{display:grid;grid-template-columns:minmax(195px,32%) minmax(0,1fr);gap:clamp(20px,4vw,50px);align-items:center;padding:clamp(16px,3vw,36px);border-radius:18px;background:var(--raised341)}
+.institution344 .mark344{display:grid;place-items:center;min-height:190px;aspect-ratio:1.26;padding:18px;box-sizing:border-box;border-radius:17px;overflow:hidden}
+.institution344 .mark344 img{width:100%;height:100%;object-fit:contain;min-height:0}
+.institution344 .mark344 span{font-size:80px;line-height:1;-webkit-text-fill-color:#075e8c!important}
+.institution344 .fact344{overflow-wrap:anywhere}
+.institution344 .fact344 :is(small,dt){font-weight:600;font-size:14px;opacity:.87}
+.institution344 .fact344 h2{font-size:clamp(21px,2vw,29px);line-height:1.2;margin:5px 0 20px}
+.institution344 .fact344 dd{margin:4px 0 18px;line-height:1.45;font-size:17px}
+body #seed342 [data-op=save]{padding:18px;border-radius:14px;background:var(--raised341)}
+.comm344 .team344 article,.comm344 .messages344 article{padding:12px 14px;border-radius:12px;background:var(--row341);margin:8px 0;overflow-wrap:anywhere}
+.comm344 .team344 article{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.comm344 .team344 small,.comm344 .messages344 small{display:block;margin:4px 0}
+.comm344 .messages344{max-height:38dvh;overflow:auto;overscroll-behavior:contain}
+.comm344 .messages344 article{width:fit-content;max-width:85%;white-space:pre-wrap}
+.comm344 .messages344 .own344{margin-left:auto}
+.comm344 form{margin-top:12px}.comm344 textarea{width:100%;resize:vertical}
+.comm344 .tools343{margin-top:8px}
+@media(max-width:680px){
+ .institution344{grid-template-columns:minmax(0,1fr);gap:18px}
+ .institution344 .mark344{width:100%;height:146px;min-height:0;aspect-ratio:auto}
+ .institution344 .mark344 img{max-height:110px}
+ .institution344 .btn{width:100%!important}
+ #seed342 .heading342 span{max-width:100%}
+ .hc322RegistrationChoices{grid-template-columns:minmax(0,1fr)!important}
+}
+@layer surfaces341{
+ @media screen and (forced-colors:none){
+  body.hc289Visual #loginWrap #loginForm button#btnLogin{
+   background:color-mix(in srgb,var(--hc-theme-accent) 70%,#071b27)!important;color:white!important;-webkit-text-fill-color:white!important
+  }
+  body.hc289Visual[data-hc289-mode=dark] #loginWrap #loginForm button#btnLogin{
+   background:color-mix(in srgb,var(--hc-theme-accent) 50%,#071b27)!important
+  }
+ }
+}

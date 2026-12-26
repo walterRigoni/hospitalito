@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 let scripts=0;for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){if(m[1].trim()){new vm.Script(m[1]);scripts++;}}
 const expectedVersion = 'v' + html.match(/const CURRENT_VERSION = (\d+);/)[1];
-const expectedScripts = {v306:58, v307:59, v308:60, v309:61,v310:62,v311:63,v312:63,v313:64,v314:65,v315:66,v316:67,v317:68,v320:70,v341:78,v342:78,v343:78}[expectedVersion];
+const expectedScripts = {v306:58, v307:59, v308:60, v309:61,v310:62,v311:63,v312:63,v313:64,v314:65,v315:66,v316:67,v317:68,v320:70,v341:78,v342:78,v343:78,v344:79}[expectedVersion];
 assert(html.includes('id="hc-v306-ui"'));assert.equal(scripts,expectedScripts);
 function fn(name){const start=html.indexOf('function '+name+'(');assert(start>=0,name);let depth=0,open=html.indexOf('{',start);for(let i=open;i<html.length;i++){if(html[i]==='{')depth++;if(html[i]==='}'&&!--depth)return html.slice(start,i+1);}throw Error(name);}
 const now=Date.parse('2026-11-21T02:00:00-03:00');class FakeDate extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
@@ -79,7 +79,7 @@ const {chromium}=require('playwright'),http=require('node:http');
   ok('default persistent session',window.hc280Access.idleMinutes()===0);
   window.hc306ChooseMicro('p306');ok('report version selector',document.querySelectorAll('.hc306Dialog input[type=checkbox]').length===2);document.querySelector('.hc306Dialog [data-close]').click();
   localStorage.setItem('hc289.visual.test306',JSON.stringify({color:'default',mode:'light',font:'default'}));window.hc289ApplyVisual();
-  if(["v341","v342","v343"].includes(expectedVersion)){
+  if(["v341","v342","v343","v344"].includes(expectedVersion)){
    const details=document.querySelector('#medPres .hc325NutritionDetails'),title=details.querySelector('strong');
    const bright=c=>{const rgb=c.match(/[0-9.]+/g).map(v=>Number(v)/255).map(v=>v<=0.04045?v/12.92:((v+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722};
    const contrast=e=>{let bg=e;while(bg&&getComputedStyle(bg).backgroundColor==='rgba(0, 0, 0, 0)')bg=bg.parentElement;
@@ -120,13 +120,13 @@ const {chromium}=require('playwright'),http=require('node:http');
  console.log('PASS browser:',checks.join(', '));console.log('page errors:',JSON.stringify(errors));
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(500);
  const layout=await page.evaluate(()=>{document.body.classList.add('hcMobile');const h=document.querySelector('#hc306ClinicalHeader');return {sticky:getComputedStyle(h).position,width:document.documentElement.scrollWidth,viewport:innerWidth,light:document.body.dataset.hc289Mode,logoutVisible:document.querySelector('#btnLogout').getClientRects().length>0};});
- assert.equal(layout.sticky,['v320','v341','v342','v343'].includes(expectedVersion)?'static':'sticky');assert.equal(layout.logoutVisible,false);assert.equal(layout.light,'light');assert(layout.width<=layout.viewport+2,JSON.stringify(layout));console.log('PASS mobile layout',layout);
+ assert.equal(layout.sticky,['v320','v341','v342','v343','v344'].includes(expectedVersion)?'static':'sticky');assert.equal(layout.logoutVisible,false);assert.equal(layout.light,'light');assert(layout.width<=layout.viewport+2,JSON.stringify(layout));console.log('PASS mobile layout',layout);
  await page.evaluate(()=>{const spacer=document.createElement('div');spacer.style.height='2000px';spacer.id='hc306StickyTest';document.querySelector('#medPanel').append(spacer);window.scrollTo(0,450);});
  await page.waitForTimeout(1100);
  const sticky=await page.evaluate(()=>({top:document.querySelector('#hc306ClinicalHeader').getBoundingClientRect().top,bar:document.querySelector('.topbar').getBoundingClientRect().bottom,scroll:scrollY}));
- assert(sticky.scroll>100&&(['v320','v341','v342','v343'].includes(expectedVersion)?sticky.top<sticky.bar-10:Math.abs(sticky.top-sticky.bar)<4),JSON.stringify(sticky));console.log('PASS clinical header scroll behavior',sticky);
+ assert(sticky.scroll>100&&(['v320','v341','v342','v343','v344'].includes(expectedVersion)?sticky.top<sticky.bar-10:Math.abs(sticky.top-sticky.bar)<4),JSON.stringify(sticky));console.log('PASS clinical header scroll behavior',sticky);
  await page.evaluate(()=>window.scrollTo(0,0));
- if(['v320','v341','v342','v343'].includes(expectedVersion)){
+ if(['v320','v341','v342','v343','v344'].includes(expectedVersion)){
   await page.setViewportSize({width:844,height:390});
   const landscape=await page.evaluate(()=>{
    document.body.classList.add('hcMobile','hcMobileLandscape');
