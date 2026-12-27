@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v346 · Historia Clínica Digital</title>
+<title>Hospitalito v347 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -6069,7 +6069,7 @@ window.HCReview=(()=>{
      if(sorted.some((b,i)=>b!==buttons[i])&&buttons.every(b=>b.parentNode===bar))bar.append(...sorted);
    }
  }
- return {remember,tabs,combine,reports,studyPicker,move,validRow,editorValid,age,dni,resolve,patch,search,scope,context,area,issue,check,notify,commit};
+ return {remember,tabs,combine,reports,studyPicker,move,send,validRow,editorValid,age,dni,resolve,patch,search,scope,context,area,issue,check,notify,commit};
 })();
 </script>
 <style>
@@ -6450,7 +6450,7 @@ window.HC337={measure,timing,call,activity,leave,state,mfa,esc}
           <input id="pProvince" />
         </div>
         <div class="field">
-          <label>Fecha/Hora ingreso</label>
+          <label>Ingreso · en blanco se usa la hora de guardado</label>
           <input id="pAdmDate" type="datetime-local" />
         </div>
       </div>
@@ -6525,11 +6525,11 @@ window.HC337={measure,timing,call,activity,leave,state,mfa,esc}
             <div class="guardiaTriageTitleRow">
               <div>
                 <div style="font-weight:1000;">Triage de Guardia</div>
-                <div class="muted" style="font-size:10px; margin-top:2px;">Seleccione el nivel de urgencia antes de recepcionar.</div>
+                <div class="muted" style="font-size:10px; margin-top:2px;">Derivá de inmediato al personal clínico para clasificar al paciente.</div>
               </div>
               <span id="gTriageSelected" class="guardiaTriageBadge triage-sin_clasificar"><span class="guardiaTriageDot"></span>Sin clasificar</span>
             </div>
-            <div class="guardiaTriageOptions" id="gTriageOptions">
+            <div class="guardiaTriageOptions" id="gTriageOptions" style="display:none!important">
               <label class="guardiaTriageOption triage-rojo">
                 <input type="radio" name="gTriage" value="rojo" />
                 <span>ROJO<small>Emergencia · inmediato</small></span>
@@ -6563,7 +6563,7 @@ window.HC337={measure,timing,call,activity,leave,state,mfa,esc}
           </div>
           <div class="row" style="margin-top:8px;">
             <div class="field"><label>Provincia</label><input id="gProvince" /></div>
-            <div class="field"><label>Fecha/Hora de llegada</label><input id="gArrivalAt" type="datetime-local" /></div>
+            <div class="field"><label>Llegada real · en blanco se confirma al guardar</label><input id="gArrivalAt" type="datetime-local" /></div>
           </div>
           <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <button class="btn primary" id="btnGuardiaReceive" type="button">Recepcionar en Guardia</button>
@@ -7122,7 +7122,7 @@ window.HC337={measure,timing,call,activity,leave,state,mfa,esc}
       const photo = photoPattern.test(field.value || '') ? field.value : '';
       return '<span class="hc289Avatar hc314ProfilePhoto">'+(photo?'<img alt="Foto de perfil" src="'+photo+'">':icon('user'))+'</span>';
     }
-    return esc(field.value || 'Sin cargar');
+    return esc(field.value || '');
   }
 
   function profileEditButton(field) {
@@ -7249,6 +7249,7 @@ window.HC337={measure,timing,call,activity,leave,state,mfa,esc}
   function bindProfile(panel, fields, save) {
     const list = panel.querySelector('[data-hc314-profile]');
     if (!list) return;
+    window.social347?.mount(list,fields);
     const message = panel.querySelector('[data-hc314-message]');
     let active = null;
     list.querySelectorAll('[data-hc314-edit]').forEach(button=>{
@@ -11571,7 +11572,7 @@ let medTab = "ingreso";
 
 let editingAdmId = null;
 let editingPatientId = null;
-let moveFromBedId = null;
+let moveFromBedId = null,origin347=null;
 
 /* Evolución */
 let openedEvoIndex = null;     // index en evolucionesFull
@@ -11674,7 +11675,7 @@ function clearInternForm(){
 
   $("#pDx").value = "";
   if($("#pAdmDate")){
-    $("#pAdmDate").value = isoFromNow();
+    $("#pAdmDate").value = "";
     $("#pAdmDate").dataset.manual = "0";
   }
   $("#pArea").value = "";
@@ -11855,13 +11856,13 @@ function renderCensoTable(){
       window.scrollTo({top:0, behavior:"smooth"});
     });
 
-   tr.addEventListener("click", ()=>{
+   tr.addEventListener("click", async ()=>{
   const all = getRegistry();
 
   // si todavía no elegiste origen
   if(!moveFromBedId){
     if(adm){
-      moveFromBedId = b.id;
+      moveFromBedId = b.id;origin347=adm.id;
       $("#admHint").textContent = "Origen seleccionado. Ahora click en otra cama para mover o intercambiar.";
     }
     return;
@@ -11882,40 +11883,31 @@ function renderCensoTable(){
     return;
   }
 
-  // destino libre: mover
-  if(!adm){
-    fromAdm.bedId = b.id;
-
-    const idxFrom = all.findIndex(x=>x.id===fromAdm.id);
-    if(idxFrom >= 0) all[idxFrom] = fromAdm;
-
-    setRegistry(all);
-    moveFromBedId = null;
-    $("#admHint").textContent = "Paciente movido correctamente.";
-    renderAdmin();
-    return;
+  const same=()=>getAdmissionByBedId(moveFromBedId)?.id===origin347 && (getAdmissionByBedId(b.id)?.id||null)===(adm?.id||null);
+  const who=x=>{const p=findPatient(x.patientId);return p?buildPatientDisplayName(p)+" · DNI "+(p.dni||"sin verificar"):"Identidad sin verificar"};
+  const label=id=>beds.find(x=>x.id===id)?.label||id;
+  if(!same()||!confirm((adm?"INTERCAMBIO con "+who(adm):"Traslado a cama libre")+"\\n"+who(fromAdm)+"\\n"+label(moveFromBedId)+" → "+label(b.id))||!same()){
+    moveFromBedId=null;renderAdmin();return toast("Movimiento cancelado. Verificá la ocupación.");
   }
-
-  // destino ocupado: intercambiar
-  const toAdm = adm;
-
-  const fromBedOriginal = fromAdm.bedId;
-  const toBedOriginal = toAdm.bedId;
-
-  fromAdm.bedId = toBedOriginal;
-  toAdm.bedId = fromBedOriginal;
-
-  const idxFrom = all.findIndex(x=>x.id===fromAdm.id);
-  const idxTo   = all.findIndex(x=>x.id===toAdm.id);
-
-  if(idxFrom >= 0) all[idxFrom] = fromAdm;
-  if(idxTo >= 0) all[idxTo] = toAdm;
-
- setRegistry(all);
-moveFromBedId = null;
-$("#admHint").textContent = "Pacientes intercambiados correctamente.";
-renderAdmin();
-return;
+  const from=fromAdm.bedId;
+  const moves=[{bucket:"registry",old:fromAdm,next:{...fromAdm,bedId:b.id}}];
+  if(adm)moves.push({bucket:"registry",old:adm,next:{...adm,bedId:from}});
+  moveFromBedId=null;
+  $("#admHint").textContent="Esperando confirmación del movimiento…";
+  try{
+    await HCReview.send("bed347",moves);
+    const current=getRegistry();
+    for(const {old,next} of moves){
+      const i=current.findIndex(x=>x.id===old.id);
+      if(i<0||![HC336.stable(old),HC336.stable(next)].includes(HC336.stable(current[i])))throw Error("Censo modificado");
+      current[i]=next;
+    }
+    if(hcBackendConfigured()){
+      if(!window.hc336Cache("registry",current))throw Error("Revisá la copia local");
+    }else setRegistry(current);
+    renderAdmin();
+    $("#admHint").textContent=hcBackendConfigured()?"Movimiento confirmado por el servidor.":"Solo en este equipo. Sin confirmación del servidor.";
+  }catch{HCReview.notify("No se pudo verificar el traslado. Actualizá el censo antes de repetir.",true)}
 });
 
 tb.appendChild(tr);
@@ -12100,9 +12092,9 @@ function renderInstitutionHeader(){
   const el = $("#instHdrBar");
   if(!el) return;
   el.innerHTML = `
-    <div class="l1">${escHTML(inst.line1||"Institución (configurar)")}</div>
-    <div class="l2">${escHTML(inst.line2||"")}</div>
-    <div class="l3">${escHTML(inst.line3||"")}</div>
+    <div class="l1">${escHTML(inst.line1&&inst.line1!=="Institución (configurar)"?inst.line1:session?.institutionName||"Institución sin membrete")}</div>
+    <div class="l2">${escHTML(inst.line2==="Sede • Dirección"?"":inst.line2||"")}</div>
+    <div class="l3">${escHTML(inst.line3==="Teléfono • Email • Pie / notas"?"":inst.line3||"")}</div>
   `;
 }
 
@@ -12144,7 +12136,7 @@ function maintainConsultorioDayRollover(force=false){
 
 function setConsultorioCensoDate(value){
   const v = String(value || "").trim() || ((typeof apptTodayISO === "function") ? apptTodayISO() : isoFromNow().slice(0,10));
-  localStorage.setItem(LS.consultorioCensoDate, v);
+  agenda347();date347=v;
   if($("#medConsultDatePicker")) $("#medConsultDatePicker").value = v;
   renderMedCenso();
   if(medTab === "consultorios") renderConsultoriosMedico();
@@ -12258,7 +12250,7 @@ function selectConsultorioAppointment(apptId){
   selectedPatientId = p.id;
   medTab = "consultorios";
   localStorage.setItem(LS.medAreaFilter, "Consultorios");
-  if(appt?.date) localStorage.setItem(LS.consultorioCensoDate, appt.date);
+  if(appt?.date){agenda347();date347=appt.date;}
   if($("#medAreaFilter")) $("#medAreaFilter").value = "Consultorios";
 
   document.querySelectorAll("[data-medtab]").forEach(btn=>{
@@ -12854,7 +12846,7 @@ function renderMedCenso(){
     box.innerHTML = `
       <label for="medConsultDatePicker">Fecha de consultorios</label>
       <input id="medConsultDatePicker" type="date" value="${escHTML(getConsultorioCensoDate())}" />
-      <div class="muted" style="font-size:11px; margin-top:6px;">Se muestran los turnos del día seleccionado.</div>
+      <div class="muted" style="font-size:11px; margin-top:6px;">${getConsultorioCensoDate()===apptTodayISO()?"Hoy":"⚠ Viendo otra fecha"}</div>
     `;
     wrap.appendChild(box);
     const inp = box.querySelector("#medConsultDatePicker");
@@ -12886,6 +12878,7 @@ function renderMedCenso(){
       const right = document.createElement("div");
       right.className = "hcCensusPatient";
       right.textContent = p ? (buildPatientDisplayName(p) || "—") : "— vacío —";
+      if(p?.dni)right.prepend("…"+String(p.dni).slice(-4)+" · ");
       right.title = right.textContent;
       const hasNurseAlert = !!(p && isEnfermero && patientHasPendingNurseAlertGlobal(p.id));
       if(hasNurseAlert){
@@ -13057,13 +13050,7 @@ if(prescripcionesTab){
 /* =========================================================
    Ingreso (texto bonito + lista de ingresos previos SOLO en ingreso)
 ========================================================= */
-const EX_FIS_DEFAULT =
-`Aparato cardiovascular: Primer y segundo ruidos normofonéticos.
-Aparato respiratorio: Murmullo vesicular positivo bilateral, sin ruidos sobreagregados.
-Abdomen: Blando, depresible, no doloroso, ruidos hidroaéreos positivos.
-Genitourinario: Puño-percusión negativa, puntos reno-ureterales negativos.
-Neurológico: Vigil, orientación en tiempo y espacio, sin foco motor ni signos meníngeos.`;
-
+const EX_FIS_DEFAULT = "";
 function buildPrettyIngreso(d){
   const lines = [];
   lines.push("INGRESO");
@@ -13072,7 +13059,8 @@ function buildPrettyIngreso(d){
 
   const talla = d.heightCm ? `${d.heightCm} cm` : "—";
   const peso = d.weightKg ? `${d.weightKg} kg` : "—";
-  const imc = d.bmi ? `${d.bmi} (${bmiClass(d.bmi)})` : "—";
+  const category=bmiCategory347(d.weightKg,d.heightCm,selectedPatientId);
+  const imc = d.bmi ? d.bmi+(category?" ("+category+" · según valor sin redondear)":"") : "—";
   lines.push(`Peso: ${peso} • Talla: ${talla} • IMC: ${imc}`);
   lines.push("");
 
@@ -13200,8 +13188,13 @@ function measureError346(w,h){
  if(String(h??"").trim()&&!calcBMI(50,h))return "Revisá la talla en centímetros. Por ejemplo, para 1,70 m escribí 170.";
  return "";
 }
+function bmiCategory347(w,h,pid){
+  const p=pid&&findPatient(pid);
+  if(!p?.dob||!(Number(calcAge(p.dob))>=20)||!calcBMI(w,h))return "";
+  return bmiClass(Number(String(w).replace(",","."))/(Number(String(h).replace(",","."))/100)**2);
+}
 function bmiClass(bmiStr){
-  const v = parseFloat(bmiStr);
+  const v = Number(bmiStr);
   if(!isFinite(v)) return "";
   if(v < 18.5) return "Bajo peso";
   if(v < 25) return "Normal";
@@ -13464,7 +13457,7 @@ autoGrowTA($("#in_plan"));
     const updateBMI = ()=>{
       const bmi = calcBMI($("#in_weightKg").value, $("#in_heightCm").value);
       $("#in_bmi").value = bmi || "—";
-      $("#in_bmiClass").textContent = bmi ? bmiClass(bmi) : measureError346($("#in_weightKg").value,$("#in_heightCm").value);
+      $("#in_bmiClass").textContent = bmi ? bmiCategory347($("#in_weightKg").value,$("#in_heightCm").value,pid) : measureError346($("#in_weightKg").value,$("#in_heightCm").value);
     };
     $("#in_weightKg").addEventListener("input", updateBMI);
     $("#in_heightCm").addEventListener("input", updateBMI);
@@ -14654,7 +14647,7 @@ function evoRenderEditor(recOrNull){
   wrap.querySelector('#btnAttSCALES').onclick=()=>window.hc306ChooseScales(pid);
   // defaults EF
   const ef = $("#evo_ef");
-  if(ef) ef.value = (recOrNull?.data?.ef || (typeof EX_FIS_DEFAULT!=="undefined" ? EX_FIS_DEFAULT : "Normal."));
+  if(ef) ef.value = (recOrNull?.data?.ef || (typeof EX_FIS_DEFAULT!=="undefined" ? EX_FIS_DEFAULT : ""));
 
 
   // cargar valores si edit
@@ -19572,8 +19565,8 @@ function buildPatientHeaderHTML(){
   return `
   <div class="inst">
     <div class="l1">${escHTML(inst.line1||"")}</div>
-    <div class="l2">${escHTML(inst.line2||"")}</div>
-    <div class="l3">${escHTML(inst.line3||"")}</div>
+    <div class="l2">${escHTML(inst.line2==="Sede • Dirección"?"":inst.line2||"")}</div>
+    <div class="l3">${escHTML(inst.line3==="Teléfono • Email • Pie / notas"?"":inst.line3||"")}</div>
     <div class="meta">Emitido: ${escHTML(nowStr())} • Usuario: ${escHTML(session?.name||session?.username||"")}</div>
   </div>
   <div class="pac">
@@ -19636,8 +19629,8 @@ function buildPrintShellNoPatient(bodyTitle, bodyHTML){
 <body><div class="page">
   <div class="inst">
     <div class="l1">${escHTML(inst.line1||"")}</div>
-    <div class="l2">${escHTML(inst.line2||"")}</div>
-    <div class="l3">${escHTML(inst.line3||"")}</div>
+    <div class="l2">${escHTML(inst.line2==="Sede • Dirección"?"":inst.line2||"")}</div>
+    <div class="l3">${escHTML(inst.line3==="Teléfono • Email • Pie / notas"?"":inst.line3||"")}</div>
     <div class="meta">Emitido: ${escHTML(nowStr())} • Usuario: ${escHTML(session?.name||session?.username||"")}</div>
   </div>
   <div class="docTitle">${escHTML(bodyTitle)}</div>
@@ -22794,7 +22787,7 @@ function renderPrescripciones(){
     return (d * vol) / total;
   }
 
-  if(meta.unidad === "U_h"){
+  if(meta.unidad === "U_h" || meta.unidad === "UI_h"){
     if(unit !== "U" && unit !== "UI") return null;
     return (d * vol) / total;
   }
@@ -22947,6 +22940,27 @@ function hcUpdateInfusionItemFromMlHour(item, meta, nextMlHour){
     : calcDoseFromMlHour(meta, mlh, vol, w, total, unit);
   if(!isFinite(nextDose) || nextDose <= 0) return false;
 
+  const limits={};
+  const genericMin = Number(item?.genericProtocolMinApplied ?? item?.genericProtocol?.minDose ?? meta.rango?.minima ?? 0);
+  limits.min = (item?.genericProtocol?.doseUnit
+    ? hcProtocolRateMlHour(genericMin,item.genericProtocol.doseUnit,w,vol,total,unit)
+    : calcMlHour(meta, genericMin, vol, w, total, unit)) || 0;
+  const genericMax = Number(item?.genericProtocolMaxApplied ?? item?.genericProtocol?.maxDose ?? meta.rango?.maxima ?? 0);
+  limits.max = (item?.genericProtocol?.doseUnit
+    ? hcProtocolRateMlHour(genericMax,item.genericProtocol.doseUnit,w,vol,total,unit)
+    : calcMlHour(meta, genericMax, vol, w, total, unit)) || 0;
+  const adminBounds=hcProtocolRateBounds(item.genericProtocol,vol,total,unit);
+  if(adminBounds.min) limits.min=Math.max(limits.min,adminBounds.min);
+  if(adminBounds.max) limits.max=limits.max>0?Math.min(limits.max,adminBounds.max):adminBounds.max;
+
+  if((Number(item?.genericProtocol?.maxAdminRate)>0&&!adminBounds.max)||(Number(item?.genericProtocol?.minAdminRate)>0&&!adminBounds.min))return false;
+  if(![genericMin,genericMax,limits.min,limits.max,Number(item.minRateMlH??0),Number(item.maxRateMlH??0)].every(x=>Number.isFinite(x)&&x>=0)
+      ||(genericMin>0&&!limits.min)||(genericMax>0&&!limits.max))return false;
+  const min=Math.max(limits.min,Number(item.minRateMlH||0));
+  const max=Math.min(...[limits.max,Number(item.maxRateMlH||0),item.insulinProtocol?8:0].filter(x=>x>0));
+  if(mlh<min||mlh>max)return false;
+  item.minRateMlH=min;
+  item.maxRateMlH=Number.isFinite(max)?max:0;
   item.doseValue = nextDose;
   item.dose = nextDose;
   item.mlHour = mlh;
@@ -22968,17 +22982,6 @@ function hcUpdateInfusionItemFromMlHour(item, meta, nextMlHour){
 
   item.preparationText = hcContinuousPreparationTextFromItem(item, meta);
 
-  const genericMin = Number(item?.genericProtocolMinApplied ?? item?.genericProtocol?.minDose ?? meta.rango?.minima ?? 0);
-  item.minRateMlH = (item?.genericProtocol?.doseUnit
-    ? hcProtocolRateMlHour(genericMin,item.genericProtocol.doseUnit,w,vol,total,unit)
-    : calcMlHour(meta, genericMin, vol, w, total, unit)) || 0;
-  const genericMax = Number(item?.genericProtocolMaxApplied ?? item?.genericProtocol?.maxDose ?? meta.rango?.maxima ?? 0);
-  item.maxRateMlH = (item?.genericProtocol?.doseUnit
-    ? hcProtocolRateMlHour(genericMax,item.genericProtocol.doseUnit,w,vol,total,unit)
-    : calcMlHour(meta, genericMax, vol, w, total, unit)) || 0;
-  const adminBounds=hcProtocolRateBounds(item.genericProtocol,vol,total,unit);
-  if(adminBounds.min) item.minRateMlH=Math.max(item.minRateMlH,adminBounds.min);
-  if(adminBounds.max) item.maxRateMlH=item.maxRateMlH>0?Math.min(item.maxRateMlH,adminBounds.max):adminBounds.max;
   item.updatedAt = isoNowLocalFull();
   return true;
 }
@@ -28320,6 +28323,12 @@ function patientHasPendingNurseAlert(patientId){
         if(adminBounds.min) nextPrescription.minRateMlH=Math.max(Number(nextPrescription.minRateMlH||0),adminBounds.min);
         if(adminBounds.max) nextPrescription.maxRateMlH=Number(nextPrescription.maxRateMlH)>0
           ? Math.min(Number(nextPrescription.maxRateMlH),adminBounds.max) : adminBounds.max;
+        if(ivMode&&!isBolo){
+          const hi=Number(nextPrescription.maxRateMlH),lo=Number(nextPrescription.minRateMlH),rate=Number(nextPrescription.rateMlH??nextPrescription.mlHour);
+          if(![hi,lo,rate].every(Number.isFinite)||rate<=0||rate<lo||(hi>0&&rate>hi)||
+             (!hi&&Number(genericProtocolEvalForSave?.maxDose??drug.rango?.maxima)>0))
+             return alert("Revisá la velocidad y los límites de la infusión antes de guardar.");
+        }
         const savedPrescriptionId = nextPrescription.id;
 
         if(editingPrevious){
@@ -29304,14 +29313,14 @@ Desaparecerá de la lista activa y, si corresponde, quedará registrado el consu
     let nextMlh = Math.max(0, currentMlh + (direction > 0 ? step : -step));
     if(direction > 0 && configuredMaxMlh > 0) nextMlh = Math.min(nextMlh, configuredMaxMlh);
     if(direction < 0 && configuredMinMlh > 0) nextMlh = Math.max(nextMlh, configuredMinMlh);
-    if(nextMlh <= 0 || Math.abs(nextMlh - currentMlh) < 1e-9) return;
+    if(nextMlh <= 0 || (nextMlh-currentMlh)*direction<=0 || Math.abs(nextMlh - currentMlh) < 1e-9) return;
 
     if(item.hemotherapyProduct){
       item.rateMlH=nextMlh;
       item.mlHour=nextMlh;
       item.mlHourLabel=formatDoseValue(nextMlh);
       item.updatedAt=isoNowLocalFull();
-    }else if(!hcUpdateInfusionItemFromMlHour(item, meta, nextMlh)) return;
+    }else if(!hcUpdateInfusionItemFromMlHour(item, meta, nextMlh)) return toast("No se pudo validar la velocidad o los límites de la infusión.");
 
     if((getCurrentUser ? getCurrentUser()?.role : "") === "medico"){
       markNurseAlert(item, "dosis / ml/h");
@@ -30478,10 +30487,12 @@ async function saveAppointmentFromUI(){
   const arr = getAppointments();
   const existing = editingAppointmentId ? arr.find(a => a.id === editingAppointmentId) : null;
   const consultorio = consultorioForDoctorDate(doctorId, date) || String(existing?.consultorio || "").trim();
+  const schedule347=doctorId?getDoctorSchedule(doctorId):null,day347=schedule347?.days?.[String(hcDateAtNoon(date).getDay())];
+  const duration347=Math.max(5,Number(day347?.minutes)||30),start347=hcTimeMinutes(time);
   const occupied = doctorId ? arr.find(a =>
     String(a.doctorId || "") === doctorId &&
     String(a.date || "") === date &&
-    String(a.time || "") === time &&
+    !isGuardiaEpisode(a) && start347<hcTimeMinutes(a.time)+(Number(a.durationMinutes)||duration347)&&hcTimeMinutes(a.time)<start347+duration347 &&
     String(a.status || "turno") !== "cancelado" &&
     String(a.id || "") !== String(existing?.id || "")
   ) : null;
@@ -30489,13 +30500,22 @@ async function saveAppointmentFromUI(){
     return HCReview.issue("apptTime","Ese horario ya está ocupado. Elegí otro.");
   }
   if(editingAppointmentId&&!existing)return HCReview.issue("apptTime","No se encontró el turno original. Actualizá la agenda.");
+  let override347=existing?.scheduleException||null;
+  if(doctorId&&(!existing||existing.date!==date||existing.time!==time||existing.doctorId!==doctorId)){
+    override347=null;
+    if(!day347?.active||schedule347.unavailableDates.includes(date)||start347<hcTimeMinutes(day347.start)||start347+duration347>hcTimeMinutes(day347.end)||(start347-hcTimeMinutes(day347.start))%duration347){
+      const reason=prompt("Fuera de agenda. Motivo para autorizar el turno excepcional de "+duration347+" min");
+      if(!reason?.trim())return HCReview.issue("apptTime","Elegí un turno disponible o justificá la excepción.");
+      override347={by:me?.username,at:isoNowLocalFull(),reason:reason.trim()};
+    }
+  }
   const extra=hcV187CollectAdminExtra();
   const person={...extra,lastName,firstNames,dni,famPhone:phone};
   const known=HCReview.resolve(getPatients(),person,existing?.patientId,"appt");
   if(known===false)return false;
   const patient=HCReview.patch(known||{id:uid("p"),consultorio:true},person);
   const data = {
-    ...existing,...extra,patientId:patient.id,assignmentPending:!doctorId,
+    ...existing,...extra,patientId:patient.id,assignmentPending:!doctorId,durationMinutes:duration347,scheduleException:override347,
     id: existing?.id || uid("appt"),
     date,
     time,
@@ -32250,7 +32270,7 @@ function accSetView(v){
   const title = document.getElementById("accTitle");
   const back  = document.getElementById("btnAccBack");
 
-  if(back) back.style.display = (v==="main") ? "none" : "inline-flex";
+  if(back) back.style.display = "inline-flex";
 
   if(title){
     if(v==="main") title.textContent = "Cuenta";
@@ -32261,6 +32281,7 @@ function accSetView(v){
 }
 
 function accBack(){
+  if(__accView==="main"){closeAccount();window.hcSettingsOpen("account");return;}
   if(__accView === "chat") return accSetView("member");
   if(__accView === "member") return accSetView("members");
   if(__accView === "members") return accSetView("main");
@@ -32650,7 +32671,7 @@ function boot(){
     if(el) el.dataset.manual = "1";
   });
   if($("#pAdmDate") && !$("#pAdmDate").value){
-    $("#pAdmDate").value = isoFromNow();
+    $("#pAdmDate").value = "";
     $("#pAdmDate").dataset.manual = "0";
   }
 
@@ -33577,7 +33598,7 @@ const GUARDIA_TRIAGE_LEVELS = Object.freeze({
   amarillo:{key:"amarillo",label:"Amarillo · Urgente",short:"AMARILLO",description:"Urgente",rank:3},
   verde:{key:"verde",label:"Verde · Menor urgencia",short:"VERDE",description:"Menor urgencia",rank:4},
   azul:{key:"azul",label:"Azul · No urgente",short:"AZUL",description:"No urgente",rank:5},
-  sin_clasificar:{key:"sin_clasificar",label:"Sin clasificar",short:"SIN TRIAGE",description:"Triage pendiente",rank:99}
+  sin_clasificar:{key:"sin_clasificar",label:"Sin clasificar",short:"SIN TRIAGE",description:"Triage pendiente · avisar al equipo clínico",rank:99}
 });
 function normalizeGuardiaTriage(value){
   const key=String(value||"").trim().toLowerCase()
@@ -33634,7 +33655,7 @@ function clearGuardiaForm(){
   if($("#gDob")) $("#gDob").value="";
   if($("#gAge")) $("#gAge").value="—";
   if($("#gSex")) $("#gSex").value="";
-  if($("#gArrivalAt")) $("#gArrivalAt").value=isoFromNow();
+  if($("#gArrivalAt")) $("#gArrivalAt").value="";
   setGuardiaTriageSelection("");
   if($("#btnGuardiaReceive")) $("#btnGuardiaReceive").textContent="Recepcionar en Guardia";
   if($("#guardiaFormState")){ $("#guardiaFormState").textContent="Nueva recepción"; $("#guardiaFormState").className="guardiaStatus waiting"; }
@@ -33659,7 +33680,8 @@ async function saveGuardiaReceptionFromUI(){
   const data = readGuardiaForm();
   if(!data.lastName && !data.firstNames) return alert("Indicá apellido y/o nombres del paciente.");
   if(!data.dni) return alert("Indicá el DNI del paciente.");
-  if(!data.triageLevel) return alert("Seleccioná el color de triage antes de recepcionar al paciente.");
+  if(new Date(data.arrivalAt).getTime()>Date.now())return alert("La hora de llegada no puede estar en el futuro.");
+  if(!editingGuardiaEpisodeId&&!confirm("Confirmá la llegada real: "+data.arrivalAt.replace("T"," ")+" · "+data.lastName+" · DNI "+data.dni))return;
 
   const patients = getPatients();
   const all = getAppointments();
@@ -33683,6 +33705,7 @@ async function saveGuardiaReceptionFromUI(){
     if(!confirm("¿Borrar el teléfono de la ficha?"))return false;
     p.famPhone="";
   }
+  data.triageLevel=normalizeGuardiaTriage(episode?.triageLevel||episode?.triageColor||episode?.triage||"");
   const event336={at:now,by:session?.username,level:data.triageLevel};
   data.famPhone=p.famPhone;
 
@@ -33700,7 +33723,7 @@ async function saveGuardiaReceptionFromUI(){
       triageLevel:data.triageLevel,
       updatedAt:now, updatedBy:session?.username||"", updatedByName:session?.name||session?.username||""
     });
-    if(previousTriage==="sin_clasificar"){
+    if(previousTriage==="sin_clasificar"&&data.triageLevel!==previousTriage){
       episode.triageAssignedAt=episode.triageAssignedAt||now;
       episode.triageAssignedBy=episode.triageAssignedBy||session?.username||"";
       episode.triageAssignedByName=episode.triageAssignedByName||session?.name||session?.username||"";
@@ -33717,7 +33740,8 @@ async function saveGuardiaReceptionFromUI(){
       receivedAt:now, receivedBy:session?.username||"", receivedByName:session?.name||session?.username||"",
       createdAt:now, createdBy:session?.username||"", createdByName:session?.name||session?.username||"", updatedAt:now
     };
-    episode.triageHistory=[event336];all.push(episode);
+    for(const key of Object.keys(episode))if(/^triage(Assigned|Updated)/.test(key))delete episode[key];
+    episode.triageHistory=[];all.push(episode);
   }
   if(!await HCReview.commit("guard",{patients:p,appointments:episode}))return false;
   logAction(`${editingGuardiaEpisodeId ? "Actualizó" : "Recepcionó"} en Guardia Central a ${buildPatientDisplayName(p)} · Triage ${guardiaTriageInfo(data.triageLevel).label}`, p.id);
@@ -33799,9 +33823,9 @@ function prefillInternFromGuardia(id){
   const set=(id,v)=>{const el=$(id);if(el)el.value=v||"";};
   set("#pLast",p.lastName);set("#pFirst",p.firstNames);set("#pDni",p.dni);set("#pDob",p.dob);set("#pSex",p.sex);set("#pOS",p.os);set("#pAff",p.aff);set("#pFamPhone",p.famPhone);
   set("#pStreet",p.street);set("#pStreetNo",p.streetNo);set("#pNeighborhood",p.neighborhood);set("#pCity",p.city);set("#pProvince",p.province);
-  set("#pDx",guardiaOutcomeDetail(item)||item.reason||"");
+  set("#pDx","");
   if($("#pAge")) $("#pAge").value=p.dob?String(calcAge(p.dob)):"—";
-  if($("#pAdmDate")){ $("#pAdmDate").value=isoFromNow(); $("#pAdmDate").dataset.manual="0"; }
+  if($("#pAdmDate")){ $("#pAdmDate").value=""; $("#pAdmDate").dataset.manual="0"; }
   if($("#pArea")) $("#pArea").value="";
   fillBedSelectOnlyFree();
   if($("#btnAdmit")) $("#btnAdmit").textContent="Internar desde Guardia";
@@ -34065,8 +34089,10 @@ renderConsultoriosMedico=function(){
   if(selectedPatientId&&guard){renderGuardiaMedicoUI(guard);return;}
   const filter=($("#medAreaFilter")?.value||"").trim().toUpperCase();
   if(filter==="GUARDIA CENTRAL"){renderGuardiaMedicoList();return;}
+  if($("#medPanelTitle"))$("#medPanelTitle").textContent="Consultorios";
   const selectedAppt=selectedPatientId?findConsultorioAppointmentForPatient(selectedPatientId):null;
   if(selectedPatientId&&selectedAppt){renderAmbulatoryConsultorioUI(selectedAppt);return;}
+  if($("#medPanelTitle"))$("#medPanelTitle").textContent="Consultorios";
   const me=getCurrentUser(),date=getConsultorioCensoDate();
   const arr=getAppointments().filter(a=>!isGuardiaEpisode(a)).filter(a=>String(a.date||"")===date).filter(a=>!a.doctorId||String(a.doctorId)===String(me?.username||"")).filter(a=>String(a.status||"turno")!=="cancelado").sort((a,b)=>{const rank=x=>x.status==="recepcionado"?0:x.status==="turno"?1:x.status==="atendido"?2:3;return rank(a)-rank(b)||String(a.time||"").localeCompare(String(b.time||""));});
   const recepCount=arr.filter(a=>a.status==="recepcionado").length;
@@ -34079,10 +34105,13 @@ function hcV161SaveAmbulatoryEncounter(encounterId,{rerender=true}={}){
   const p=findPatient(selectedPatientId);if(!p)return;
   const me=getCurrentUser(),cl=getClinical(),pid=selectedPatientId;if(!cl[pid])cl[pid]={};
   const prevAmb=cl[pid].ambulatorio||{},data=readAmbulatoryConsultorioForm(prevAmb),consultas=prevAmb.consultas||{},key=String(encounterId||"sin_turno"),nowIso=isoNowLocalFull(),hasAntForm=!!document.getElementById("amb_ap_chips"),evoluciones=Array.isArray(prevAmb.evoluciones)?[...prevAmb.evoluciones]:[],record=getAppointments().find(x=>String(x.id||"")===String(encounterId||""))||null;
-  if(data.motivo||data.evolucion)evoluciones.push({id:uid("amb_evo"),appointmentId:encounterId||"",appointmentDate:record?.date||getConsultorioCensoDate(),appointmentTime:record?.time||"",encounterType:isGuardiaEpisode(record)?"guardia":"consultorio",historyInstitution:record?.historyInstitution||(typeof hc270CurrentInstitution==="function"?((i)=>({id:i.id,name:i.name}))(hc270CurrentInstitution()):undefined),motivo:data.motivo,evolucion:data.evolucion,antecedentesSnapshot:JSON.parse(JSON.stringify(data.antecedentes||{})),medHabSnapshot:data.medHab||"",createdAt:nowIso,createdBy:me?.username||"",createdByName:me?.name||me?.username||""});
+  if(data.evolucion?.trim()||(rerender&&data.motivo?.trim()&&!isGuardiaEpisode(record)))evoluciones.push({id:uid("amb_evo"),appointmentId:encounterId||"",appointmentDate:record?.date||getConsultorioCensoDate(),appointmentTime:record?.time||"",encounterType:isGuardiaEpisode(record)?"guardia":"consultorio",historyInstitution:record?.historyInstitution||(typeof hc270CurrentInstitution==="function"?((i)=>({id:i.id,name:i.name}))(hc270CurrentInstitution()):undefined),motivo:data.motivo,evolucion:data.evolucion,antecedentesSnapshot:JSON.parse(JSON.stringify(data.antecedentes||{})),medHabSnapshot:data.medHab||"",createdAt:nowIso,createdBy:me?.username||"",createdByName:me?.name||me?.username||""});
   cl[pid].ambulatorio={...prevAmb,antecedentes:data.antecedentes,medHab:data.medHab,antecedentesSavedAt:hasAntForm?nowIso:(prevAmb.antecedentesSavedAt||prevAmb.updatedAt||nowIso),antecedentesSavedBy:hasAntForm?(me?.username||""):(prevAmb.antecedentesSavedBy||prevAmb.updatedBy||""),antecedentesSavedByName:hasAntForm?(me?.name||me?.username||""):(prevAmb.antecedentesSavedByName||prevAmb.updatedByName||""),updatedAt:nowIso,updatedBy:me?.username||"",updatedByName:me?.name||me?.username||"",evoluciones,consultas:{...consultas,[key]:{...(consultas[key]||{}),appointmentId:encounterId||"",encounterType:isGuardiaEpisode(record)?"guardia":"consultorio",historyInstitution:record?.historyInstitution||(typeof hc270CurrentInstitution==="function"?((i)=>({id:i.id,name:i.name}))(hc270CurrentInstitution()):undefined),lastMotivo:data.motivo,lastEvolucion:data.evolucion,lastSavedAt:nowIso,lastSavedBy:me?.username||"",lastSavedByName:me?.name||me?.username||""}}};
   setClinical(cl);setAmbAntecedentesEditing(pid,false);logAction(`${isGuardiaEpisode(record)?"Guardó historia de Guardia Central":"Guardó historia ambulatoria"} de ${buildPatientDisplayName(p)}`,pid);renderPatientHeader();
-  if(rerender){if(isGuardiaEpisode(record))renderGuardiaMedicoUI(record);else renderAmbulatoryConsultorioUI(findConsultorioAppointmentForPatient(pid)||{id:encounterId});}
+  if(rerender){if(isGuardiaEpisode(record)){
+    if($("#amb_evolucion"))$("#amb_evolucion").value="";
+    renderGuardiaMedicoUI(record);
+  }else renderAmbulatoryConsultorioUI(findConsultorioAppointmentForPatient(pid)||{id:encounterId});}
 }
 saveAmbulatoryConsultorio=function(encounterId){return hcV161SaveAmbulatoryEncounter(encounterId,{rerender:true});};
 
@@ -34105,6 +34134,12 @@ function saveGuardiaDestination(id){
 }
 
 function renderGuardiaMedicoUI(item){
+  const active347=document.querySelector("#medConsult [data-guard347]");
+  const key347=JSON.stringify([session?.username,session?.institutionId,item?.patientId,item?.id]);
+  const draft347=active347?.dataset.guard347===key347?{
+    destination:$("#guardiaDestinationSelect")?.value||"",detail:$("#guardiaDestinationDetail")?.value||"",
+    evolution:$("#amb_evolucion")?.value||"",reason:$("#amb_motivo")?.value
+  }:null;
   const root=$("#medConsult");if(!root)return;
   const p=selectedPatientId?findPatient(selectedPatientId):null;
   if(!p){root.innerHTML='<div class="muted">Seleccioná un paciente de Guardia Central.</div>';return;}
@@ -34128,6 +34163,7 @@ function renderGuardiaMedicoUI(item){
       </div>`
     : `<div class="card">
         <div class="ambSectionTitle">Nueva evolución de Guardia</div>
+        ${getCurrentUser()?.role==="medico"?`<label>Clasificación clínica <select id="level347"><option value="">Seleccionar prioridad</option>${Object.values(GUARDIA_TRIAGE_LEVELS).filter(t=>t.key!=="sin_clasificar").map(t=>`<option value="${t.key}">${escHTML(t.label)}</option>`).join("")}</select></label><button type="button" class="btn" id="assign347">Registrar clasificación</button>`:""}
         <div class="field"><label>Motivo de consulta</label><textarea id="amb_motivo" class="ta1" placeholder="Motivo de consulta"></textarea></div>
         <div class="field" style="margin-top:10px"><label>Evolución</label><textarea id="amb_evolucion" style="min-height:320px" placeholder="Texto libre de evolución de Guardia Central"></textarea></div>
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -34162,7 +34198,7 @@ function renderGuardiaMedicoUI(item){
         </div>
         <button class="btn small" type="button" id="btnBackGuardiaList">Volver a Guardia Central</button>
       </div>
-      <div class="t2">Recepción: ${escHTML(dmyhmFromISODateTime(item.arrivalAt||""))} • Triage original: ${escHTML(triage.label)} • Estado: ${escHTML(guardiaStatusText(item.status))}</div>
+      <div class="t2">Recepción: ${escHTML(dmyhmFromISODateTime(item.arrivalAt||""))} • Clasificación: <span id="assigned347">${escHTML(triage.label)}</span> • Estado: ${escHTML(guardiaStatusText(item.status))}</div>
     </div>
     <div class="ambGrid">
       <div>${editingLeft?renderAmbAntecedentesEditor(ant,amb):renderAmbAntecedentesText(amb)}</div>
@@ -34183,7 +34219,15 @@ function renderGuardiaMedicoUI(item){
   if(!isSeen){
     if($("#amb_motivo")) $("#amb_motivo").value=motivoDefault;
     if($("#amb_evolucion")) $("#amb_evolucion").value="";
-    if($("#guardiaDestinationDetail")) $("#guardiaDestinationDetail").value=guardiaOutcomeDetail(item);
+    if($("#guardiaDestinationDetail")){
+      $("#guardiaDestinationDetail").dataset.guard347=key347;
+      $("#guardiaDestinationDetail").value=draft347?.detail??guardiaOutcomeDetail(item);
+      if(draft347){
+       $("#guardiaDestinationSelect").value=draft347.destination;
+       $("#amb_evolucion").value=draft347.evolution;
+       $("#amb_motivo").value=draft347.reason??motivoDefault;
+      }
+    }
   }
 
   $("#btnBackGuardiaList")?.addEventListener("click",()=>{
@@ -34199,6 +34243,20 @@ function renderGuardiaMedicoUI(item){
   $("#btnCancelAmbAntecedentesEdit")?.addEventListener("click",()=>{
     setAmbAntecedentesEditing(p.id,false);
     renderGuardiaMedicoUI(item);
+  });
+  $("#assign347")?.addEventListener("click",()=>{
+    const level=$("#level347").value,me=getCurrentUser(),arr=getAppointments(),ep=arr.find(e=>e.id===item.id);
+    if(me?.role!=="medico"||!ep||ep.patientId!==selectedPatientId||guardiaHasDestination(ep)||!level||normalizeGuardiaTriage(level)!==level)return toast("Revisá la atención y la prioridad.");
+    const previous=guardiaTriageInfo(ep).key;
+    if(previous!==triage.key||previous===level)return toast("Verificá la clasificación actual.");
+    const reason=previous!=="sin_clasificar"?prompt("Motivo del cambio de prioridad"):"Primera clasificación";
+    if(!reason?.trim())return;
+    const at=isoNowLocalFull(),by=me.username;
+    ep.triageHistory=[...(ep.triageHistory||[]),{at,by,level,previous,reason}];
+    if(previous==="sin_clasificar")Object.assign(ep,{triageAssignedAt:at,triageAssignedBy:by,triageAssignedByName:me.name||by});
+    Object.assign(ep,{triageLevel:level,triageUpdatedAt:at,triageUpdatedBy:by,triageUpdatedByName:me.name||by,updatedAt:at});
+    setAppointments(arr);renderMedCenso();if($("#assigned347"))$("#assigned347").textContent=guardiaTriageInfo(ep).label;
+    if($("#assign347"))$("#assign347").disabled=true;toast("Clasificación registrada localmente. Verificá la sincronización.");
   });
   $("#btnSaveGuardiaHistory")?.addEventListener("click",()=>hcV161SaveAmbulatoryEncounter(item.id,{rerender:true}));
   $("#btnCopyAmbPatient")?.addEventListener("click",()=>copyAmbulatoryPatientData(item.id));
@@ -35636,7 +35694,7 @@ async function admin341(password,restore=null){
   return loading
  }
  async function profile(box){
-  box.innerHTML='<div class="hcSettingsPage" data-hc314-profile-page><h2>Perfil</h2><div class="hcSettingsGrid"><div class="hcSettingsCard">Cargando perfil…</div></div></div>';
+  box.innerHTML='<div class="hcSettingsPage" data-hc314-profile-page><div class="hcSettingsGrid"><div class="hcSettingsCard">Cargando perfil…</div></div></div>';
   const card=box.querySelector('.hcSettingsCard');
   if(inst){
    try{await hydrate()}catch(e){card.textContent=e.message;return}
@@ -35770,7 +35828,7 @@ async function admin341(password,restore=null){
   window.hc289ApplyVisual();window.applyAccount342();document.getElementById('loginUser').focus();
   hcLoginMessage(expired?'La autorización de ADMIN venció o cambió el vínculo. Ingresá de nuevo.':'')
  }
- window.seed342Account={leave,go,site,profile,contacts,support:args=>call('support',args),phone:(task,args)=>{if(!current())return Promise.reject(Error("Sin vínculo."));return call("phone",{...args,task,site:site()})},photo:()=>identity.photo||'',linked:current,touch,unlink:()=>run('unlink'),
+ window.seed342Account={leave,go,site,profile,contacts,support:args=>call('support',args),social:args=>current()?call('social',{...args,site:site()}):Promise.reject(Error('Sin vínculo.')),phone:(task,args)=>{if(!current())return Promise.reject(Error("Sin vínculo."));return call("phone",{...args,task,site:site()})},photo:()=>identity.photo||'',linked:current,touch,unlink:()=>run('unlink'),
   client:(args,api)=>{if(!current()||args.institutionId!==site())throw Error('Vínculo inactivo.');return api('register',{...args,visit,device})}};last=Date.now();touch();
  window.addEventListener('storage',otherDevice);
  loginWrap.after(d);document.body.classList.add('seed342Open');account.style.display='';
@@ -36667,24 +36725,16 @@ function hcV187CollectAdminExtra(){
   };
 }
 
-/* Una fecha histórica elegida por el médico debe permanecer seleccionada. */
-getConsultorioCensoDate=function(){
-  const today=(typeof apptTodayISO==="function")?apptTodayISO():isoFromNow().slice(0,10);
-  const saved=hcV187Text(localStorage.getItem(LS.consultorioCensoDate));
-  const value=/^\d{4}-\d{2}-\d{2}$/.test(saved)?saved:today;
-  localStorage.setItem(LS.consultorioCensoDate,value);
-  localStorage.setItem(LS.consultorioCensoDayStamp,today);
-  return value;
-};
-maintainConsultorioDayRollover=function(){
-  const today=(typeof apptTodayISO==="function")?apptTodayISO():isoFromNow().slice(0,10);
-  localStorage.setItem(LS.consultorioCensoDayStamp,today);
-  if(!hcV187Text(localStorage.getItem(LS.consultorioCensoDate))){
-    localStorage.setItem(LS.consultorioCensoDate,today);
-  }
-  return false;
-};
-
+let context347="",date347="",session347;
+function agenda347(){
+ const today=apptTodayISO(),key=JSON.stringify([today,session?.username,session?.institutionId,typeof hc207Inst==="function"?hc207Inst():"",session?.startedAt]);
+ if(session347!==session?.globalToken){context347="";session347=session?.globalToken}
+ const changed=context347!==key;
+ if(changed){context347=key;date347=today}
+ return changed
+}
+getConsultorioCensoDate=function(){agenda347();return date347};
+maintainConsultorioDayRollover=function(){return agenda347()};
 /* Atendidos y ausentes siguen en el censo de la fecha seleccionada. */
 consultorioAppointmentIsVisibleInCenso=function(a){
   if(typeof isGuardiaEpisode==="function" && isGuardiaEpisode(a)) return false;
@@ -41091,7 +41141,7 @@ function hcV198ApplyIngresoDraftToDOM(pid){
   set("in_plan",d.plan);
   set("in_bmi",d.bmi||"—");
   const bmiClassEl=document.getElementById("in_bmiClass");
-  if(bmiClassEl) bmiClassEl.textContent=d.bmi?bmiClass(d.bmi):"";
+  if(bmiClassEl) bmiClassEl.textContent=d.bmi?bmiCategory347(d.weightKg,d.heightCm,pid):"";
 
   [["in_ap_chips",d.apList],["in_aq_chips",d.aqList],["in_at_chips",d.atList],["in_al_chips",d.alList]].forEach(([id,list])=>{
     const wanted=new Set(Array.isArray(list)?list:[]);
@@ -47064,7 +47114,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     "violet":{label:"Violeta",hint:"Amatista",bg:"#24193d",surface:"#342650",line:"#725b99",accent:"#a78bfa"}
   };
   const NAV=[
-    {group:"Cuenta",id:"account",icon:"◉",label:"Cuenta y perfil",sub:"Datos personales y profesionales"},
+    {group:"Cuenta",id:"account",icon:"◉",label:"Mi perfil",sub:""},
     {group:"Cuenta",id:"privacy",icon:"⌁",label:"Seguridad y privacidad",sub:"Contraseña y privacidad"},
     {group:"Cuenta",id:"signature",icon:"✎",label:"Firma",sub:"Firma y matrícula"},
     {group:"Organización",id:"members",icon:"◎",label:"Miembros",sub:"Perfiles, contactos y mensajes"},
@@ -47093,7 +47143,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
   let settingsOpener=null;
   let previousOverflow="";
   const narrowSettings=matchMedia("(max-width:900px)");
-  const settingsNav=()=>window.seed342Account?NAV.filter(n=>['account','privacy','personalization','accessibility','support','logout'].includes(n.id)||n.id==='members'&&window.seed342Account.linked()).map(n=>n.id==='account'?{...n,sub:'Administración institucional'}:n.id==='privacy'?{...n,sub:'Clave de vinculación'}:n):settingsWorkspace?WORKSPACE_NAV:NAV.filter(item=>(session?.role!=="admin"||item.id!=="signature")&&(session?.role!=="superadmin"||item.id!=="support"));
+  const settingsNav=()=>window.seed342Account?NAV.filter(n=>['account','privacy','personalization','accessibility','support','logout'].includes(n.id)||n.id==='members'&&window.seed342Account.linked()).map(n=>n.id==='privacy'?{...n,sub:'Clave de vinculación'}:n):settingsWorkspace?WORKSPACE_NAV:NAV.filter(item=>(session?.role!=="admin"||item.id!=="signature")&&(session?.role!=="superadmin"||item.id!=="support"));
   let selectedMember="";
   let memberChat="";
   let pendingSignature=null;
@@ -47292,11 +47342,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     const modal=document.getElementById("hcSettingsModal");
     modal.classList.toggle("hc289Members",currentSection==="members"&&!window.seed342Account);
     buildNav();setTop(currentSection);renderSection(currentSection);
-    if(currentSection==="account"){
-      const button=document.createElement("button");button.type="button";button.className="hcSettingsBtn quick344";button.textContent="Menú de cuenta";
-      button.onclick=()=>window.hc344Menu();document.getElementById("hcSettingsContent").prepend(button)
-    }
-    setSettingsNav(!narrowSettings.matches&&desktopVisible);
+    setSettingsNav(currentSection!=="members"&&!narrowSettings.matches&&desktopVisible);
     document.getElementById("hcSettingsContent").scrollTop=0;
   }
   function hero(title,sub){return `<div class="hcSettingsHero"><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>`;}
@@ -47315,7 +47361,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     queueMicrotask(()=>{
       if(page.querySelector('[data-hc314-profile-page]'))window.HC314.bindProfile(page,fields,(field,value)=>window.HC314.saveAccountField(user,field,value));
     });
-    return `<div class="hcSettingsPage" data-hc314-profile-page><h2>Perfil</h2>
+    return `<div class="hcSettingsPage" data-hc314-profile-page>
       <div class="hcSettingsGrid"><div class="hcSettingsCard">${window.HC314.profileRows(fields)}
         ${settingsWorkspace?"":'<div class="hcSettingsActions"><button type="button" class="hcSettingsBtn hc314Ghost" id="hcsOpenClassicAccount">Abrir Cuenta clásica</button></div>'}
       </div></div></div>`;
@@ -47337,7 +47383,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     if(selectedMember){
       const u=users.find(x=>String(x.username||"")===selectedMember)||window.hc231FindMember?.(selectedMember)||findUserByUsername?.(selectedMember);
       if(!u){selectedMember="";return renderMembers();}
-      if(memberChat===selectedMember)return renderMemberChat(u);
+      if(memberChat===selectedMember&&session?.role!=="superadmin")return renderMemberChat(u);
       const acts=(settingsWorkspace?[]:(getActivity?.()||[])).filter(a=>String(a.user||"")===selectedMember).slice().reverse().slice(0,15);
       return `<div class="hcSettingsPage">${hero("Miembros","Perfil ampliado dentro de la nueva Configuración.")}<div class="hcMemberProfileSurface" style="${memberThemeStyle(u)}">
         <div class="hcMemberProfileHead">${avatarHtml(u)}<div class="hcSettingsMeta"><div class="hcSettingsName">${esc(u.name||u.username)}</div><div class="hcSettingsMuted">@${esc(u.username)} · ${esc(roleLabel(u.role))}</div><div class="hcSettingsMuted" style="margin-top:5px;">Tema personal: ${esc(THEME_DEFS[userTheme(u)]?.label||"Azul oscuro")}</div><div class="hcMemberProfileActions"><button class="hcSettingsBtn" id="hcsMembersBack">← Miembros</button><button class="hcSettingsBtn primary" data-hcs-chat="${esc(u.username)}">Mensajes</button></div></div></div>
@@ -47452,6 +47498,10 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
       return window.chat345(box,{viewer:meName(),peer:memberChat||undefined,role:roleLabel,profile:m=>{selectedMember=m.username;memberChat="";renderSection("members")}})
     }
     box.innerHTML=(map[id]||renderAccount)();
+    if(id==="members"&&session?.role==="superadmin"){
+      box.querySelectorAll("[data-hcs-chat]").forEach(b=>b.remove());
+      box.insertAdjacentHTML("afterbegin","<p>Hospitalito puede consultar el directorio. Los chats son exclusivos del equipo institucional.</p>")
+    }
     if(id==='notifications')window.alerts346(box);
     if(id==="members"&&!selectedMember&&!settingsWorkspace&&session&&!session.localSeed&&session.role!=="superadmin"){
       const button=document.createElement("button");
@@ -47552,7 +47602,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     if(ev.target.closest?.("#hcsChangePassword")){await changePasswordNew();return;}
     const mem=ev.target.closest?.("[data-hcs-member]");if(mem){selectedMember=mem.getAttribute("data-hcs-member")||"";memberChat="";renderSection("members");return;}
     if(ev.target.closest?.("#hcsMembersBack")){selectedMember="";memberChat="";renderSection("members");return;}
-    const chat=ev.target.closest?.("[data-hcs-chat]");if(chat){memberChat=chat.getAttribute("data-hcs-chat")||"";selectedMember=memberChat;renderSection("members");return;}
+    const chat=ev.target.closest?.("[data-hcs-chat]");if(chat){if(session?.role==="superadmin")return toast("Hospitalito no participa en chats institucionales.");memberChat=chat.getAttribute("data-hcs-chat")||"";selectedMember=memberChat;renderSection("members");return;}
     if(ev.target.closest?.("#hcsChatBack")){memberChat="";renderSection("members");return;}
     if(ev.target.closest?.("#hcsChatSend")){await sendMemberChat();return;}
     const institutionButton=ev.target.closest?.("[data-hcs-switch-inst]");
@@ -47845,7 +47895,7 @@ body.hcMobile #hcMobileCensoBtn{background:var(--hc-theme-surface-2) !important;
     const rec={...(old||{}),id,kind:"work_shift",dateLocal:startDate,user:userName(),name:session?.name||userName(),role:session?.role||"",institutionId:String(session?.institutionId||""),institutionDataId:dataInstitution(),institutionName:String(session?.institutionName||""),services,dutyType:duty,startDate,startTime:start,endDate,endTime:end,startDateTime:`${startDate}T${start}:00`,endDateTime:`${endDate}T${end}:00`,crossesMidnight,createdAt:old?.createdAt||now,lastModifiedAt:now,updatedAt:now,ts:now,history:history.slice(-30),message:`Jornada laboral: ${services.join(", ")} · ${shiftLabel(duty)} · ${startDate} ${start} → ${endDate} ${end}.`};
     if(idx>=0)acts[idx]=rec;else acts.push(rec);
     try{setActivity(acts);localStorage.setItem('hc306.shift.'+dataInstitution()+'.'+userName(),JSON.stringify(rec));hcBackendScheduleUrgentPush?.();}catch(e){console.error("v229 jornada",e);return fail("No se pudo guardar la jornada en este dispositivo.");}
-    shiftRequired=false;closeShift();refreshAccountShiftCard();if($("#hc229AccountingModal")?.classList.contains("show"))renderAccounting();
+    context347="";shiftRequired=false;closeShift();refreshAccountShiftCard();if($("#hc229AccountingModal")?.classList.contains("show"))renderAccounting();
     try{toast?.(old?"Jornada actualizada":"Jornada registrada");}catch(_){ }
   }
   function maybePromptWorkShift(reason=""){
@@ -48613,7 +48663,7 @@ function peerKeyFor(username){return username==='admin'?`seed:${inst()}`:`user:$
 function normalizeSeedMsgs(rows){return(rows||[]).map(m=>({id:m.id,from:m.sender==='admin'?'admin':m.sender,text:m.body,ts:m.created_at,created_at:m.created_at,sender_key:m.sender_key}));}
 async function refreshSeedConversation(username,render=false){if(!username||!token())return;try{const j=await collabReq('directMessages',{peerKey:peerKeyFor(username)});seedConv.set(String(username),normalizeSeedMsgs(j.messages));if(render)window.hcSettingsRefreshMembers(username);}catch(e){console.warn('v232 seed chat',e)}}
 window.hc231SendDirectMessage=async(other,text,file)=>{if(String(other)==='admin'||session?.localSeed){if(file)throw Error('Los adjuntos del administrador de este equipo se habilitarán en una versión posterior.');await collabReq('sendDirect',{peerKey:peerKeyFor(String(other)),body:String(text||'')});await refreshSeedConversation(String(other),false);return;}return await oldSendDirect?.(other,text,file);};
-function augmentMembersV232(){const list=$('#hcsMemberList');if(!list||$('#hc232MembersTools'))return;const card=document.createElement('div');card.id='hc232MembersTools';card.className='hcSettingsCard hc232GlobalCard';card.innerHTML=`<div class="hcSettingsCardTitle">Colaboración institucional</div><div class="hcSettingsCardSub">Chat global, conversaciones y llamadas sin salir de la historia clínica.</div><div class="hc232MembersTools"><button class="hcSettingsBtn primary" id="hc232OpenGlobal" type="button">Chat global</button><button class="hcSettingsBtn" id="hc232OpenCalls" type="button">Iniciar / ver llamada</button></div>`;list.parentElement?.insertBefore(card,list);if(session?.localSeed)$('#hc231ContactAdder')?.remove();}
+function augmentMembersV232(){if(session?.role==='superadmin')return;const list=$('#hcsMemberList');if(!list||$('#hc232MembersTools'))return;const card=document.createElement('div');card.id='hc232MembersTools';card.className='hcSettingsCard hc232GlobalCard';card.innerHTML=`<div class="hcSettingsCardTitle">Colaboración institucional</div><div class="hcSettingsCardSub">Chat global, conversaciones y llamadas sin salir de la historia clínica.</div><div class="hc232MembersTools"><button class="hcSettingsBtn primary" id="hc232OpenGlobal" type="button">Chat global</button><button class="hcSettingsBtn" id="hc232OpenCalls" type="button">Iniciar / ver llamada</button></div>`;list.parentElement?.insertBefore(card,list);if(session?.localSeed)$('#hc231ContactAdder')?.remove();}
 
 /* Chat global y chat flotante directo */
 function fmtTime(v){try{return window.HC313.dateTime(new Date(v))}catch{return String(v||'')}}
@@ -48623,7 +48673,7 @@ function chatSelector(){let e=$('#hc283ChatTarget');if(!e){e=document.createElem
 async function refreshFloatDirect(){if(floatMode.type!=='direct'||!floatMode.peer)return;const peer=floatMode.peer;try{const j=await collabReq('directMessages',{peerKey:peerKeyFor(peer)});if(floatMode.type==='direct'&&floatMode.peer===peer&&$('#hc232GlobalChatWindow')?.classList.contains('show'))renderFloatMessages(normalizeSeedMsgs(j.messages),'direct',window.hc231FindMember?.(peer)?.name||peer)}catch(e){console.warn('Chat privado',e)}}
 window.collab345=collabReq;
 window.meeting345=()=>{if(document.getElementById('phone345'))return;window.hcSettingsClose();openCallLobby()};
-async function openFloatChat(type='global',peer=''){if(session&&session.role!=='superadmin')return window.openChat345(type==='direct'?peer:'');floatMode={type,peer};const w=$('#hc232GlobalChatWindow');w.classList.add('show');w.classList.remove('minimized');w.setAttribute('aria-hidden','false');await refreshCollabDirectory(false);chatSelector();if(type==='global'){$('#hc232ChatTitle').textContent='Chat general';$('#hc232ChatSub').textContent=session?.institutionName||'Institución';await refreshGlobalChat();renderFloatMessages(globalMsgs,'global')}else{$('#hc232ChatTitle').textContent=window.hc231FindMember?.(peer)?.name||peer;$('#hc232ChatSub').textContent='Conversación privada · institución';await refreshFloatDirect()}setTimeout(()=>$('#hc232ChatInput')?.focus(),30)}
+async function openFloatChat(type='global',peer=''){if(session?.role==='superadmin')return toast("Los chats son exclusivos del equipo institucional.");if(session&&session.role!=='superadmin')return window.openChat345(type==='direct'?peer:'');floatMode={type,peer};const w=$('#hc232GlobalChatWindow');w.classList.add('show');w.classList.remove('minimized');w.setAttribute('aria-hidden','false');await refreshCollabDirectory(false);chatSelector();if(type==='global'){$('#hc232ChatTitle').textContent='Chat general';$('#hc232ChatSub').textContent=session?.institutionName||'Institución';await refreshGlobalChat();renderFloatMessages(globalMsgs,'global')}else{$('#hc232ChatTitle').textContent=window.hc231FindMember?.(peer)?.name||peer;$('#hc232ChatSub').textContent='Conversación privada · institución';await refreshFloatDirect()}setTimeout(()=>$('#hc232ChatInput')?.focus(),30)}
 async function sendFloatChat(){const inp=$('#hc232ChatInput'),text=String(inp?.value||'').trim();if(!text)return;const target={...floatMode};if(target.type==='global'){await collabReq('sendGlobal',{body:text});inp.value='';await refreshGlobalChat();return}await collabReq('sendDirect',{peerKey:peerKeyFor(target.peer),body:text});inp.value='';await refreshFloatDirect()}
 setInterval(()=>{if(!document.hidden&&$('#hc232GlobalChatWindow')?.classList.contains('show')&&floatMode.type==='direct')refreshFloatDirect()},1800);
 
@@ -48793,8 +48843,8 @@ function roleOpts(v){return [...(v==='cliente'?['cliente']:[]),'medico','enferme
 function renderPlatformAdvanced(){const page=$('#hc231PlatformPage');if(!page||!platformAdvanced)return;let root=$('#hc232PlatformAdvanced');if(!root){root=document.createElement('div');root.id='hc232PlatformAdvanced';root.className='hc232PlatformAdvanced';page.appendChild(root);}const is=platformAdvanced.institutions||[],us=platformAdvanced.users||[],ms=platformAdvanced.memberships||[];root.innerHTML=`<div class="hc231PlatformCard"><h3 style="margin-top:0">Hospitalito · identidad del programa</h3><div class="hc232PlatformForm"><div class="field"><label>Nombre visible</label><input id="hc232ProgramName" value="${esc(platformAdvanced.settings?.programName||'Hospitalito')}"></div><div class="field"><label>Logo de Hospitalito</label><input id="hc232ProgramLogo" type="file" accept="image/*"></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn primary" id="hc232SaveProgramBrand">Guardar identidad del programa</button></div></div><div class="hc231PlatformCard"><h3 style="margin-top:0">Instituciones · edición completa</h3><div class="hc232PlatformGrid">${is.map((x,n)=>`<div class="hc232PlatformInst" data-inst-id="${esc(x.id)}"><div style="display:flex;gap:9px;align-items:center;"><img class="hc232LogoPreview" src="${x.logo_data||''}" alt=""><div><b>${esc(x.display_name||x.name||x.id)}</b><div class="muted">${esc(x.id)} · datos ${esc(x.data_institution_id||x.id)} · ${x.active===false?'desactivada':'activa'}</div></div></div><div class="hc232PlatformForm"><div class="field"><label>Nombre</label><input data-f="name" value="${esc(x.name||'')}"></div><div class="field"><label>Nombre visible</label><input data-f="displayName" value="${esc(x.display_name||'')}"></div><div class="field full"><label>Descripción</label><input data-f="description" value="${esc(x.description||'')}"></div><div class="field"><label>Nueva contraseña institucional</label><input data-f="password" type="password" placeholder="Opcional"></div><div class="field"><label>Logo</label><input data-f="logo" type="file" accept="image/*"></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn" type="button" data-initial341="${esc(x.id)}">Ver clave inicial</button><button class="hcSettingsBtn primary" data-inst-save="${esc(x.id)}">Guardar</button><button class="hcSettingsBtn" data-inst-inspect="${esc(x.id)}">Ver contenido</button><button class="hcSettingsBtn" data-inst-toggle="${esc(x.id)}" data-active="${x.active!==false}">${x.active===false?'Activar':'Desactivar'}</button><button class="hcSettingsBtn hc232Danger" data-inst-delete="${esc(x.id)}">Eliminar definitivamente</button></div><div class="hc232Inspect" data-inst-inspect-box="${esc(x.id)}" style="display:none;"></div></div>`).join('')}</div></div><div class="hc231PlatformCard"><h3 style="margin-top:0">Usuarios · gestión completa</h3><div class="hc232PlatformForm"><div class="field"><label>Usuario nuevo</label><input id="hc232NewUserName"></div><div class="field"><label>Nombre</label><input id="hc232NewUserDisplay"></div><div class="field"><label>Contraseña inicial</label><input id="hc232NewUserPass" type="password"></div><div class="field"><label>Rol inicial</label><select id="hc232NewUserRole">${roleOpts('medico')}</select></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn primary" id="hc232CreateUser">Crear usuario</button></div><div class="hc232PlatformGrid" style="margin-top:12px;">${us.map(u=>`<div class="hc232PlatformUser" data-user="${esc(u.username)}"><b>${esc(u.name||u.username)}</b><div class="muted">@${esc(u.username)} · ${u.active===false?'inactivo':'activo'}</div><div class="hc232PlatformForm"><div class="field"><label>Nombre</label><input data-uf="name" value="${esc(u.name||'')}"></div><div class="field"><label>Email</label><input data-uf="email" value="${esc(u.email||'')}"></div><div class="field"><label>Rol por defecto</label><select data-uf="role">${roleOpts(u.role||'medico')}</select></div><div class="field"><label>Restablecer contraseña</label><input data-uf="password" type="password" placeholder="Opcional"></div></div><div class="hc232PlatformActions"><button class="hcSettingsBtn primary" data-user-save="${esc(u.username)}">Guardar</button><button class="hcSettingsBtn" data-user-access="${esc(u.username)}">Accesos (${ms.filter(m=>m.username===u.username&&m.active!==false).length})</button>${u.username!==session?.username?`<button class="hcSettingsBtn" data-user-toggle="${esc(u.username)}" data-active="${u.active!==false}">${u.active===false?'Activar':'Desactivar'}</button><button class="hcSettingsBtn hc232Danger" data-user-delete="${esc(u.username)}">Eliminar</button>`:''}</div></div>`).join('')}</div></div>`;}
 async function fileData(input,max=650*1024){const f=input?.files?.[0];if(!f)return undefined;if(f.size>max)throw Error('La imagen debe pesar menos de 650 KB.');return await readFileAsDataURL(f)}
 async function editInstitution(id,card){try{const logo=await fileData(card.querySelector('[data-f="logo"]')),payload={token:token(),institutionId:id,name:card.querySelector('[data-f="name"]').value.trim(),displayName:card.querySelector('[data-f="displayName"]').value.trim(),description:card.querySelector('[data-f="description"]').value.trim(),newPassword:card.querySelector('[data-f="password"]').value};if(logo!==undefined)payload.logoData=logo;await authReq('platformUpdateInstitution',payload);toast?.('Institución actualizada');loadPlatformAdvanced();}catch(e){alert(e.message||e)}}
-async function inspectInstitution(id,card){const b=card.querySelector(`[data-inst-inspect-box="${CSS.escape(id)}"]`);try{const j=await authReq('institutionOverview',{token:token(),institutionId:id});b.style.display='block';b.textContent=`Registros por módulo:\n${Object.entries(j.counts||{}).map(([k,v])=>`${k}: ${v}`).join('\n')}\n\nCenso actual:\n${(j.census||[]).map(x=>`${x.area} · ${x.bed} · ${x.patientName}`).join('\n')||'Sin pacientes'}`;}catch(e){b.style.display='block';b.textContent=e.message||e}}
-function openAccessEditor(username){if(platformAdvanced?.users?.find(u=>u.username===username)?.role==='cliente'){window.hc289AdminPortal?.();return;}const is=platformAdvanced?.institutions||[],ms=platformAdvanced?.memberships||[];const html=`<div id="hc232AccessModal" class="hc231Modal show"><div class="hc231ModalCard"><div class="hc231ModalHead"><h3>Accesos · @${esc(username)}</h3><button class="btn small" data-access-close>Cerrar</button></div><div class="hc231ModalBody">${is.map(i=>{const m=ms.find(x=>x.username===username&&x.institution_id===i.id),active=!!m?.active;return `<div class="hcToggleRow"><label style="display:flex;align-items:center;gap:8px;flex:1"><input style="width:auto" type="checkbox" data-ai="${esc(i.id)}" ${active?'checked':''}><span>${esc(i.display_name||i.name||i.id)}</span></label><select data-ar="${esc(i.id)}" style="width:180px">${roleOpts(m?.role||'medico')}</select></div>`}).join('')}<div class="hcSettingsActions"><button class="hcSettingsBtn primary" data-access-save="${esc(username)}">Guardar accesos</button></div></div></div></div>`;document.body.insertAdjacentHTML('beforeend',html);}
+async function inspectInstitution(id,card){const b=card.querySelector(`[data-inst-inspect-box="${CSS.escape(id)}"]`);try{const j=await authReq('institutionOverview',{token:token(),institutionId:id});b.style.display='block';b.textContent=`Registros por módulo:\n${Object.entries(j.counts||{}).map(([k,v])=>`${k}: ${v}`).join('\n')}\n\nCenso actual:\n${Number.isInteger(j.occupied)?j.occupied+" camas ocupadas":"Censo sin confirmar"}`;}catch(e){b.style.display='block';b.textContent=e.message||e}}
+function openAccessEditor(username){if(platformAdvanced?.users?.find(u=>u.username===username)?.role==='cliente'){window.hc289AdminPortal?.();return;}const is=platformAdvanced?.institutions||[],ms=platformAdvanced?.memberships||[];const html=`<div id="hc232AccessModal" class="hc231Modal show"><div class="hc231ModalCard"><div class="hc231ModalHead"><h3>Accesos · @${esc(username)}</h3><button class="btn small" data-access-close>Cerrar</button></div><div class="hc231ModalBody">${is.map(i=>{const m=ms.find(x=>x.username===username&&x.institution_id===i.id),active=!!m?.active;return `<div class="hcToggleRow"><label style="display:flex;align-items:center;gap:8px;flex:1"><input style="width:auto" type="checkbox" data-ai="${esc(i.id)}" ${active?'checked':''}><span>${esc(i.display_name||i.name||i.id)}</span></label><select data-ar="${esc(i.id)}" style="width:180px"><option value="" ${active?'':'selected'} disabled>Elegí un rol</option>${roleOpts(active?m.role:'')}</select></div>`}).join('')}<div class="hcSettingsActions"><button class="hcSettingsBtn primary" data-access-save="${esc(username)}">Guardar accesos</button></div></div></div></div>`;document.body.insertAdjacentHTML('beforeend',html);}
 
 /* Branding público */
 async function applyPublicBrand(){try{const j=await post(AUTH,'publicBranding',{}),s=j.settings||{};const title=$('#hc308BrandName');if(title&&s.programName)title.textContent=String(s.programName)+' · Historia Clínica';if(s.programLogo){let img=$('#hc232ProgramLogoTop');if(!img){img=document.createElement('img');img.id='hc232ProgramLogoTop';img.style.cssText='width:26px;height:26px;object-fit:contain;border-radius:6px;margin-right:4px;';$('.topbar>div:first-child')?.prepend(img);}img.src=s.programLogo;}}catch(_){ }}
@@ -48846,7 +48896,18 @@ document.addEventListener('click',async e=>{
   const utog=e.target.closest('[data-user-toggle]');if(utog){try{await authReq('platformSetUserActive',{token:token(),username:utog.dataset.userToggle,active:utog.dataset.active!=='true'});loadPlatformAdvanced()}catch(x){alert(x.message||x)}return}
   const udel=e.target.closest('[data-user-delete]');if(udel){const u=udel.dataset.userDelete;if(prompt(`Escribí ${u} para eliminar esta cuenta:`)!==u)return;try{await platformReq('deleteUser',{username:u,confirm:u});loadPlatformAdvanced()}catch(x){alert(x.message||x)}return}
   if(e.target.closest('[data-access-close]')){$('#hc232AccessModal')?.remove();return}
-  const asave=e.target.closest('[data-access-save]');if(asave){const u=asave.dataset.accessSave,rows=[...document.querySelectorAll('#hc232AccessModal [data-ai]')];try{for(const cb of rows){const id=cb.dataset.ai,role=document.querySelector(`#hc232AccessModal [data-ar="${CSS.escape(id)}"]`).value;await authReq('platformSetMembership',{token:token(),username:u,institutionId:id,role,active:cb.checked});}$('#hc232AccessModal')?.remove();loadPlatformAdvanced()}catch(x){alert(x.message||x)}return}
+  const asave=e.target.closest('[data-access-save]');if(asave){const u=asave.dataset.accessSave,rows=[...document.querySelectorAll('#hc232AccessModal [data-ai]')];try{
+    const changes=[];
+    for(const cb of rows){
+      const id=cb.dataset.ai,role=cb.closest('.hcToggleRow').querySelector('select').value;
+      const old=platformAdvanced.memberships?.find(x=>x.username===u&&x.institution_id===id);
+      if(!cb.checked&&!old?.active||cb.checked&&old?.active&&role===old.role)continue;
+      if(cb.checked&&!role)return alert('Elegí el rol para '+cb.parentNode.textContent.trim());
+      changes.push({id,role:role||old.role,active:cb.checked,label:cb.parentNode.textContent.trim()});
+    }
+    if(!changes.length||!confirm('@'+u+'\\n'+changes.map(c=>c.label+' · '+(c.active?c.role:'Quitar acceso')).join('\\n')))return;
+    for(const {id,role,active} of changes)await authReq('platformSetMembership',{token:token(),username:u,institutionId:id,role,active});
+    $('#hc232AccessModal')?.remove();loadPlatformAdvanced()}catch(x){alert(x.message||x)}return}
 },true);
 $('#hc232ChatInput')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#hc232ChatSend')?.click()}});
 document.addEventListener('dblclick',e=>{const tile=e.target.closest?.('.hc232VideoTile');if(tile)requestFullscreenElement(tile);});
@@ -49284,7 +49345,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 346;
+  const CURRENT_VERSION = 347;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -49593,6 +49654,7 @@ const hc270State = {
 };
 const HC270_CATEGORIES = {internaciones:"Internaciones",consultorio:"Consultorio",guardia:"Guardia Central",laboratorio:"Laboratorio"};
 const HC270_LABELS = {
+  createdBy:"Registrado por",createdByName:"Profesional",encounterType:"Tipo de atención",appointmentDate:"Fecha de atención",appointmentTime:"Hora de atención",
   ingresoFull:"Ingreso",ingreso:"Ingreso anterior",ingresosPrev:"Ingresos previos",
   evolucionesFull:"Evoluciones médicas",evoluciones:"Evoluciones anteriores",
   prescripciones:"Prescripciones y administración",signosVitales:"Signos vitales",
@@ -51148,7 +51210,11 @@ const token=()=>String((session?.localSeed?localStorage.getItem(LS.seedAdminToke
 async function request(action,p={}){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),20000);try{const r=await fetch(URL,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({action,institutionId:institution(),token:token(),...p}),signal:ctl.signal,cache:'no-store'}),j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'No se pudo guardar.');return j}finally{clearTimeout(t)}}
 window.hc283ServicesRequest=request;
 function safeLogo(x){return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(x||''))?x:''}
-window.hc283BrandHeader=function(print=false){const i=getInst(),logo=safeLogo(i.logoData),pl=safeLogo(i.programLogo)||safeLogo($('#hc232ProgramLogoTop')?.src);return `<div class="hc283Brand" style="display:flex;align-items:center;gap:14px;${print?'color:#111;background:#fff;border:1px solid #444;padding:2px 7px;margin-bottom:4px;':''}">${logo?`<img class="hc283InstitutionLogo" src="${logo}" alt="Logo institucional" style="width:72px;height:36px;object-fit:contain">`:''}<div class="hc283BrandInfo" style="flex:1;min-width:0"><div class="l1" style="font-weight:900">${esc(i.line1)}</div><div class="l2">${esc(i.line2)}</div><div class="l3">${esc(i.line3)}</div></div>${pl?`<img class="hc283ProgramLogo" src="${pl}" alt="Hospitalito" style="width:42px;height:42px;object-fit:contain">`:'<div class="hc283ProgramFallback" aria-label="Hospitalito" style="width:42px;height:42px;background:#0b4ea2;color:#fff;text-align:center;line-height:42px;font:bold 30px/42px Arial;border-radius:7px">✚</div>'}</div>`};
+window.hc283BrandHeader=function(print=false){const i={...getInst()};
+ if(!i.line1||i.line1==="Institución (configurar)")i.line1=session?.institutionName||localStorage.getItem(LS.backendRegistryName)||"Membrete pendiente";
+ if(i.line2==="Sede • Dirección")i.line2="";
+ if(i.line3==="Teléfono • Email • Pie / notas")i.line3="";
+ const logo=safeLogo(i.logoData),pl=safeLogo(i.programLogo)||safeLogo($('#hc232ProgramLogoTop')?.src);return `<div class="hc283Brand" style="display:flex;align-items:center;gap:14px;${print?'color:#111;background:#fff;border:1px solid #444;padding:2px 7px;margin-bottom:4px;':''}">${logo?`<img class="hc283InstitutionLogo" src="${logo}" alt="Logo institucional" style="width:72px;height:36px;object-fit:contain">`:''}<div class="hc283BrandInfo" style="flex:1;min-width:0"><div class="l1" style="font-weight:900">${esc(i.line1)}</div><div class="l2">${esc(i.line2)}</div><div class="l3">${esc(i.line3)}</div></div>${pl?`<img class="hc283ProgramLogo" src="${pl}" alt="Hospitalito" style="width:42px;height:42px;object-fit:contain">`:'<div class="hc283ProgramFallback" aria-label="Hospitalito" style="width:42px;height:42px;background:#0b4ea2;color:#fff;text-align:center;line-height:42px;font:bold 30px/42px Arial;border-radius:7px">✚</div>'}</div>`};
 renderInstitutionHeader=window.renderInstitutionHeader=function(){const e=$('#instHdrBar');if(e)e.innerHTML=hc283BrandHeader(false)};
 buildInstHeaderHTML=window.buildInstHeaderHTML=()=>hc283BrandHeader(true);
 const oldPatientHeader=buildPatientHeaderHTML;buildPatientHeaderHTML=window.buildPatientHeaderHTML=function(){return oldPatientHeader().replace(/<div class="inst">[\s\S]*?<\/div>\s*<div class="pac">/,hc283BrandHeader(true)+'<div class="pac">')};
@@ -51513,7 +51579,14 @@ body.hc286ArchiveOpen #medPanel>.medModuleTabs,body.hc286ArchiveOpen #medPanel>#
    if(f.type==='number')number(values,f.id,f.min,f.max,f.step===1);
   }
  }
- function add(tool){tools.push({...tool,version:tool.version||'1'});}
+ function add(tool){
+  const raw=tool.calculate;
+  tools.push({...tool,version:tool.version||'1',calculate(v){
+    const values={...v};
+    for(const f of tool.fields)if(f.type==='number'&&visible(f,values))values[f.id]=number(values,f.id,f.min,f.max,f.step===1);
+    return raw.call(this,values);
+  }});
+ }
  const total=(parts,max,note,extra=[])=>({score:parts.reduce((n,p)=>n+p[1],0),max,parts,note,extra});
  const sum=(v,ids)=>ids.reduce((n,id)=>n+Number(v[id]),0);
  const band=(value,rows)=>{for(const [limit,points] of rows)if(value<limit)return points;throw Error('Tabla de puntuación incompleta.');};
@@ -52012,7 +52085,15 @@ menu.addEventListener('click',e=>{const id=e.target.closest('[data-hc289-menu]')
  if(window.hc289ClientSession){window.hc289ClientAccount(id);return;}if(id==='chat'){proxy('hc232ChatTop');return;}if(id==='outpatient'){proxy('hc289OutpatientTop');return;}if(id==='institution-tele'){proxy('hc292ProTop');return;}if(id==='logout')proxy('btnLogout');else if(id==='shift')proxy('btnWorkShift');else if(id==='license')proxy('hc284LicenseTop');else{window.hcSettingsOpen(id==='settings'?'personalization':id);}});
 
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#hc289AccountMenu,'+accountSelector))closeMenu();});
+let hold347=0,until347=0;
+document.addEventListener('pointerdown',e=>{
+ const account=e.target.closest(accountSelector);if(!account||e.pointerType==='mouse')return;
+ clearTimeout(hold347);hold347=setTimeout(()=>{if(account.isConnected){openMenu(account);menuPinned=true;until347=Date.now()+1200}},520)
+});
+for(const type of ['pointerup','pointercancel','pointermove'])document.addEventListener(type,()=>clearTimeout(hold347));
+document.addEventListener('contextmenu',e=>{if(e.target.closest(accountSelector))e.preventDefault()});
 document.addEventListener('click',e=>{const account=e.target.closest(accountSelector);if(account){e.preventDefault();e.stopImmediatePropagation();
+ if(Date.now()<until347){until347=0;return}
  clearTimeout(hoverTimer);
  closeMenu();
  const workspace=account.closest('#hc297Workspace');
@@ -52352,7 +52433,7 @@ async function assisted344(saved){
  const scope=window.seed342Account,token=token343(),site=saved.site343||'';
  const active=()=>scope?scope===window.seed342Account&&scope.site()===site:!!token&&token343()===token&&(site?site===String(session?.institutionId||hcGlobalCurrentInstitutionId()):session?.role==='superadmin');
  if(!active())return;
- const el=dialog('Nuevo cliente',"<p class=\"intro345\">Creá el acceso al portal. El titular podrá agregar las fotos del DNI desde su perfil.</p>\n<form id=\"hc289Signup\" class=\"hc289Form assisted344\">\n<label class=\"full345\">Nombre y apellido<input name=\"name\" autocomplete=\"off\" required maxlength=\"150\" placeholder=\"Nombre completo del titular\"></label>\n<label>DNI<input name=\"dni\" required inputmode=\"numeric\" minlength=\"6\" maxlength=\"11\" pattern=\"[0-9]{6,11}\" placeholder=\"Sin puntos\"></label>\n<label>Fecha de nacimiento<input type=\"date\" name=\"dob\" required></label>\n<label class=\"full345\">Correo electrónico<input name=\"username\" type=\"email\" autocomplete=\"off\" required placeholder=\"nombre@correo.com\"><small>El titular recibirá un código para verificar su correo.</small></label>\n<label class=\"full345\">Contraseña elegida por el titular<input type=\"password\" name=\"password\" autocomplete=\"new-password\" required minlength=\"10\" maxlength=\"200\" placeholder=\"Mínimo 10 caracteres\"></label>\n<label class=\"full345 hc289Check\"><input type=\"checkbox\" name=\"confirmedData\" required>Confirmo los datos y la autorización del titular.</label>\n<p role=\"status\" class=\"full345\"></p>\n<div class=\"full345 action345\"><button type=\"button\">Cancelar</button><button type=\"submit\" class=\"hc289Primary\">Crear cliente</button></div></form>\n");
+ const el=dialog('Nuevo cliente',"<p class=\"intro345\">Creá el acceso al portal. El titular podrá agregar las fotos del DNI desde su perfil.</p>\n<form id=\"hc289Signup\" class=\"hc289Form assisted344\">\n<label class=\"full345\">Nombre y apellido<input name=\"name\" autocomplete=\"off\" required maxlength=\"150\" placeholder=\"Nombre completo del titular\"></label>\n<label>DNI<input name=\"dni\" required inputmode=\"numeric\" minlength=\"6\" maxlength=\"11\" pattern=\"[0-9]{6,11}\" placeholder=\"Sin puntos\"></label>\n<label>Fecha de nacimiento<input type=\"date\" name=\"dob\" required></label>\n<label class=\"full345\">Correo electrónico<input name=\"username\" type=\"email\" autocomplete=\"off\" required placeholder=\"nombre@correo.com\"><small>El titular recibirá un enlace para verificar su correo. Puede llegar en inglés.</small></label>\n<label class=\"full345\">Contraseña elegida por el titular<input type=\"password\" name=\"password\" autocomplete=\"new-password\" required minlength=\"10\" maxlength=\"200\" placeholder=\"Mínimo 10 caracteres\"></label>\n<label class=\"full345 hc289Check\"><input type=\"checkbox\" name=\"confirmedData\" required>Confirmo los datos y la autorización del titular.</label>\n<p role=\"status\" class=\"full345\"></p>\n<div class=\"full345 action345\"><button type=\"button\">Cancelar</button><button type=\"submit\" class=\"hc289Primary\">Crear cliente</button></div></form>\n");
  el.classList.add('new345');
  const frame=document.createElement('div');frame.className='client345';frame.append(...el.childNodes);el.append(frame);
  frame.querySelector('.action345 button').onclick=()=>frame.querySelector('[data-289-close]').click();
@@ -52795,10 +52876,10 @@ async function clientAccount(section){
  ];
  const documents='<section class="hc314ProfileExtra"><h3>Fotos de mi DNI</h3><p id="hc290MyDocumentStatus" role="status"></p><div id="hc290MyDocuments" class="hc290DocumentGallery"></div></section>';
  const verifications=(me?.verifications||[]).map(v=>'<p>'+E(directory.institutions.find(i=>i.id===v.institution_id)?.name||v.institution_id)+' · '+E(({pending:'Pendiente',verified:'Verificada',rejected:'Rechazada',revoked:'Revocada'})[v.status])+'</p>').join('');
- const el=panel('Perfil','<button type="button" class="btn quick344">Menú de cuenta</button>'+window.HC314.profileRows(fields)+'<p class="hc289Notice">Los cambios de identidad requieren una nueva revisión institucional.</p>'+
+ const el=panel('Mi perfil',window.HC314.profileRows(fields)+'<p class="hc289Notice">Los cambios de identidad requieren una nueva revisión institucional.</p>'+
    (!client?'<p role="status">No se pudieron cargar tus datos personales. <button type="button" class="hc314Ghost" data-reload-profile>Reintentar</button></p>':'')+
    documents+'<section class="hc314ProfileExtra"><h3>Verificaciones por institución</h3>'+(verifications||'<p>Sin verificaciones registradas.</p>')+'</section>');
- el.querySelector('.quick344').onclick=()=>window.hc344Menu();const retry=el.querySelector('[data-reload-profile]');
+ const retry=el.querySelector('[data-reload-profile]');
  if(retry)retry.onclick=()=>window.hc289ClientAccount('account');
  loadPersonalDocuments(el);
  window.HC314.bindProfile(el,fields,async(field,value)=>{
@@ -57366,7 +57447,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v346';document.title='Hospitalito · Historia Clínica Digital · v346';
+window.HC_DEMO_VERSION='v347';document.title='Hospitalito · Historia Clínica Digital · v347';
 })();
 
 </script>
@@ -57559,7 +57640,7 @@ function appointmentDay(doctor,date,schedule){
    const from=hcTimeMinutes(day.start),until=hcTimeMinutes(day.end),duration=Math.max(5,Number(day.minutes)||30);
    for(let minute=from;minute+duration<=until;minute+=duration){
      const time=hcMinutesTime(minute);
-     if(!appointments.some(appt=>appt.time===time))slots.push({time});
+     if(!appointments.some(a=>minute<hcTimeMinutes(a.time)+(Number(a.durationMinutes)||duration)&&hcTimeMinutes(a.time)<minute+duration))slots.push({time});
    }
  }
  return {slots:slots.sort((a,b)=>String(a.time).localeCompare(String(b.time))),blocked,room:day?.consultorio||''};
@@ -57640,7 +57721,7 @@ document.addEventListener('click',event=>{
 function regulateIconButtons(root){
  const buttons=root.matches?.('button')?[root]:root.querySelectorAll?.('button')||[];
  for(const button of buttons){
-   if(button.dataset.hc323Icon||button.closest('.talk345,.new345,#phone345,.hc320Rich,#hcSettingsSidebar,.hcSettingsNav,#hc289Portal,#hc289AccountMenu,.hc333Sheet')||button.matches('[data-hc320-icon],.hc306RxEdit,[data-hc310-book]')||button.querySelector('input,select,button'))continue;
+   if(button.id==='hc229ShiftSave'||button.dataset.hc323Icon||button.closest('.talk345,.new345,#phone345,.hc320Rich,#hcSettingsSidebar,.hcSettingsNav,#hc289Portal,#hc289AccountMenu,.hc333Sheet')||button.matches('[data-hc320-icon],.hc306RxEdit,[data-hc310-book]')||button.querySelector('input,select,button'))continue;
    const action=button.dataset.prAction;
    const icon={pause:'pause',resume:'play','edit-scheduled':'edit','suspend-scheduled':'stop','view-prescription-details':'detail','dose-observation':'observation','intermittent-infusion-observation':'observation'}[action];
    const text=button.textContent.trim();
@@ -59558,6 +59639,7 @@ window.HC335=(()=>{
      const payload={trialDays:Number(f.trial.value),trialStart:startDate,amountCents:Math.round(amount*100),title:f.title.value,notes:f.notes.value,enabled:f.enabled.checked,autoRestrict:f.mode.value==='auto',graceDays:Number(f.grace.value),serviceState:f.state.value};
      if(!inst&&!user&&!f.reference.value.trim()){status.textContent='Completá el identificador o vinculá un usuario.';return}
      if(payload.enabled&&(!amount||!f.account.value||!f.notes.value.trim())){status.textContent='Faltan la tarifa, la cuenta o las condiciones del acuerdo.';return}
+     if(!c&&!confirm("Esta ficha crea un contrato e inicia el período de prueba el "+f.start.value+" por "+f.trial.value+" días. ¿Autorizar el inicio?"))return;
      const summary=[f.name.value,payload.serviceState==='active'?'Servicio habilitado':'Suspensión manual',payload.autoRestrict?'Control automático por mora':'Control manual',payload.enabled?money(payload.amountCents)+' / mes desde '+day(add(startDate,payload.trialDays*1)):'Sin cobro'].join(' · ');
      if(!confirm(summary+(payload.enabled&&Date.parse(add(startDate,payload.trialDays))<Date.now()?'\nSe incluirán períodos vencidos desde el fin de la prueba.':'')+'\n¿Guardar estos cambios?'))return;
      const body={id:c?.id,revision:c?.revision,institutionId:inst?id:null,username:user,accountId:f.account.value,customer:{kind,name:f.name.value,reference:f.reference.value,contact:f.contact.value,address:f.address.value,offer:f.offer?.value||''},payload};
@@ -60273,7 +60355,7 @@ body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important
    <div class="tools345"><b>Conversaciones</b>${seed?'':icon('plus','Agregar contacto')}</div>
    <label class="find345">${svg('search')}<input type="search" placeholder="Buscar por nombre o rol" aria-label="Buscar miembro"></label>
    <div class="add345" hidden><input type="text" placeholder="Usuario" aria-label="Usuario"><button>Agregar</button></div>
-   <button type="button" class="person345 general345">${avatar(null)}<span><b>Chat general</b><small>${E(title)}</small></span></button>
+   <button type="button" class="person345 general345">${avatar(null)}<span><b>Chat general</b><small>Comunicados · ${E(title)}</small></span></button>
    <div class="tools345"><small>MIEMBROS <span></span></small>${seed?'':'<button id="hc289Professionals" type="button">Profesionales</button>'}</div>
    <div class="list345"><p>Cargando miembros…</p></div></aside>
    <section class="thread345"><div class="bar345"></div><div hidden class="search345"><input type="search" placeholder="Buscar en esta conversación" aria-label="Buscar en esta conversación">${icon('close','Cerrar búsqueda')}</div>
@@ -60285,6 +60367,26 @@ body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important
   const head=q('.bar345'),log=q('[role=log]'),list=q('.list345'),status=q('.status345'),form=q('form'),input=q('textarea'),picker=q('.emoji345'),file=q('[type=file]'),find=q('.search345'),preview=q('.reply345'),send=q('[type=submit]');
   let members=[],peer,selected=null,rows=[],revision=0,timer,fetching=false,serial=0,reply='',pending,busy=false,previous='',first=true;
   const drafts=new Map(),narrow=()=>root.clientWidth<680;
+  const seen347=new Set(),proof347=new Map();
+  async function receipts347(rev,confirm){
+   const ids=rows.filter(m=>m.id&&(seed?m.mine:m.sender_name==='ADMIN'&&!m.mine)).map(m=>m.id).slice(-100);
+   if(!ids.length||selected!==''||!isLive())return;
+   const fresh=ids.filter(k=>!seen347.has(k));
+   if(!confirm&&!seed&&!fresh.length)return;
+   try{
+    const data=await social347.service({site,task:confirm?'confirm':seed?'status':'delivered',ids:confirm?[confirm]:ids});
+    if(revision!==rev||!isLive())return;
+    for(const r of data.receipts||[]){proof347.set(r.message,r);seen347.add(r.message)}
+    draw(false)
+   }catch{if(confirm&&isLive())status.textContent='Sin confirmación de lectura. Reintentá o usá el canal de contingencia.'}
+  }
+  function receipt347(m,i){
+   if(selected!==''||!m.id)return '';
+   const r=proof347.get(m.id);
+   if(seed&&m.mine)return '<small>Enviado · '+(r?.received||0)+' entregados · '+(r?.confirmed||0)+' lecturas confirmadas</small>';
+   if(!seed&&m.sender_name==='ADMIN'&&!m.mine)return r?.mine?'<small>Lectura confirmada</small>':'<button type="button" data-receipt="'+i+'">Confirmar lectura</button>';
+   return ''
+  }
   function paintList(){
    const f=flat(q('.find345 input').value).trim();
    q('.tools345 small span').textContent=members.length;
@@ -60295,15 +60397,31 @@ body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important
    const r=seed?await opts.workspace('members'):await auth('listContacts');
    if(!isLive())return;
    members=(seed?r.members:r.contacts||[]).filter(m=>m.username!==who&&m.username!=='admin');
+   if(site){
+    try{
+     const active=await social347.service({task:'directory',site});
+     if(!isLive())return;
+     if(Array.isArray(active?.pending)){
+       const hidden=new Set(active.pending);
+       members=members.filter(m=>!hidden.has(m.username));
+       q('.tools345 small').firstChild.textContent='ACTIVOS · ';
+       let pending=root.querySelector('.pending347');
+       if(!pending){pending=document.createElement('small');pending.className='pending347';q('.list345').before(pending)}
+       pending.textContent=hidden.size?'Activación pendiente · '+hidden.size+(seed?' · '+active.pending.join(', '):''):''
+     }
+    }catch{}
+   }
    if(!seed&&site)members.unshift({username:'admin',name:'ADMIN',contactScope:'institución'});
    paintList();
   }
   q('.find345 input').oninput=paintList;
   if(!site)q('.general345').hidden=true;
   q('.general345').onclick=()=>choose(null);
-  list.onclick=e=>{const b=e.target.closest('[data-peer]');if(b)choose(members[+b.dataset.peer])};
+  list.onclick=e=>{const b=e.target.closest('[data-peer]');if(b){const m=members[+b.dataset.peer];if(e.target.closest('.av345'))return social347.view(m,role(m),site);choose(m)}};
   if(!seed){
    const add=q('.add345');
+   add.addEventListener('focusout',e=>{if(!add.contains(e.relatedTarget))setTimeout(()=>{if(!add.contains(document.activeElement))add.hidden=true},100)});
+   root.addEventListener('pointerdown',e=>{if(!e.target.closest('.add345,[data-do=plus]'))add.hidden=true});
    q('#hc289Professionals').onclick=()=>document.getElementById('btnProfessionals')?.click();
    q('[data-do=plus]').onclick=()=>{add.hidden=!add.hidden;if(!add.hidden)add.firstChild.focus()};
    add.lastChild.onclick=async()=>{if(!add.firstChild.value.trim())return;add.lastChild.disabled=true;
@@ -60325,17 +60443,20 @@ body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important
     const dt=new Date(m.created_at||m.ts),label=stamp(dt)?dt.toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'}):'';
     if(day!==label){day=label;out+='<div class="date345">'+E(day)+'</div>'}
     const url=m.attachment?.dataUrl;
-    out+=`<div class="line345 ${mine?'mine345':''}"><article class="${mine?'own344':''}" data-row="${i}">${!peer&&!mine?'<b>'+E(name)+'</b>':''}${/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(url)?'<img alt="Imagen adjunta" src="'+url+'">':''}<div>${E(body)}</div><footer>${icon('reply','Responder')}${icon('copy','Copiar mensaje')}<time>${stamp(dt)}${mine?'<span title="Confirmado por el servidor"> ✓</span>':''}</time></footer></article></div>`
+    out+=`<div class="line345 ${mine?'mine345':''}"><article class="${mine?'own344':''}" data-row="${i}">${!peer&&!mine?'<b>'+E(name)+'</b>':''}${/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(url)?'<img alt="Imagen adjunta" src="'+url+'">':''}<div>${E(body)}</div>${receipt347(m,i)}<footer>${icon('reply','Responder')}${icon('copy','Copiar mensaje')}<time>${stamp(dt)}${mine?'<span title="Confirmado por el servidor"> ✓</span>':''}</time></footer></article></div>`
    });
    const next=out||`<div class="empty345">${svg('chat')}<b>${filter?'Sin resultados':peer?'Iniciá la conversación':'Chat general'}</b><span>${filter?'Probá con otro término.':peer?'Los mensajes de este chat son privados.':'Los mensajes llegan a los miembros de la institución.'}</span></div>`;
    if(next!==previous){previous=next;log.innerHTML=next;if(down)log.scrollTop=log.scrollHeight}
    first=false
   }
   log.onclick=async e=>{
+   const receipt=e.target.closest('[data-receipt]');if(receipt)return receipts347(revision,rows[+receipt.dataset.receipt].id);
    const b=e.target.closest('[data-do]');if(!b)return;
    const r=rows[+b.closest('[data-row]').dataset.row];const txt=String(r?.body||r?.text||'Imagen');
    if(b.dataset.do==='copy'){try{await navigator.clipboard.writeText(txt);window.hc289Toast?.('Mensaje copiado')}catch{status.textContent='Seleccioná el texto para copiarlo.'}}
-   else{reply=txt.replace(/\s+/g,' ').slice(0,110);attach();input.focus()}
+   else{const row=rows[+e.target.closest('[data-row]').dataset.row];
+    const author=row?.mine?'Yo':row?.sender_name||row?.sender||peer?.name||'Mensaje';
+    reply=(author+' · '+txt.replace(/^(?:›[^\n]*\n)+/,'')).replace(/\s+/g,' ').slice(0,110);attach();input.focus()}
   };
   async function sync(post=false){
    const rev=revision,other=selected;
@@ -60368,7 +60489,7 @@ body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important
     }
     if(!valid())return;
     if(post){input.value='';reply='';file.value='';attach();size();pending=null}
-    rows=result.messages||[];draw(post);status.textContent=''
+    rows=result.messages||[];draw(post);status.textContent='';if(!other)receipts347(rev)
    }catch(e){if(valid())status.textContent=e.message||'No se pudo actualizar el chat.'}
    finally{if(rev===revision&&order===serial){fetching=false;busy=false;form.inert=false}}
   }
@@ -60382,10 +60503,11 @@ body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important
    head.innerHTML=icon('back','Volver a miembros')+avatar(m)+`<button class="name345" type="button"><b>${E(m?.name||m?.username||'Chat general')}</b><small>${E(m?role(m):title)}</small></button>${calls?icon('video','Videollamada')+icon('call','Llamada de voz'):!m&&site?icon('video',seed?'Elegir a quién llamar':'Sala de la institución'):''}${icon('search','Buscar mensajes')}${icon('refresh','Actualizar mensajes')}`;
    head.querySelector('.name345').onclick=()=>{
     if(!m)return;
-    if(opts.profile&&m.username!=='admin')return opts.profile(m);
+    return social347.view(m,role(m),site);
     const sub=head.querySelector('small');sub.textContent=sub.textContent===role(m)?'@'+m.username+' · '+title:role(m)
    };
    head.onclick=e=>{
+    if(m&&e.target.closest('.av345'))return social347.view(m,role(m),site);
     const a=e.target.closest('[data-do]')?.dataset.do;
     if(a==='back'&&!busy){root.classList.remove('opened345');if(narrow()){++revision;fetching=false;busy=false;form.inert=false;clearTimeout(timer)}else choose(null,false)}
     if(a==='search'){find.hidden=!find.hidden;if(!find.hidden)find.firstChild.focus();else{find.firstChild.value='';draw()}}
@@ -60592,7 +60714,7 @@ body #medPanel #medPres .prListItem.hcNurseItemAlert:before{content:'¡Pendiente
        status.textContent='';main.replaceChildren();
        if(isClient&&result.workers?.length){
          const f=el('form','tools346');
-         f.innerHTML='<label>Profesional de prueba<select></select></label><label>Fecha y hora<input type="datetime-local" required></label><button class="btn primary">Solicitar turno</button>';
+         f.innerHTML='<label>Profesional de prueba · 30 min<select></select></label><label>Fecha y hora<input type="datetime-local" required></label><button class="btn primary">Solicitar turno</button>';
          const select=f.querySelector('select');for(const w of result.workers)select.add(new Option(w,w));
          f.onsubmit=e=>{e.preventDefault();load('book',{alias:select.value,slot:new Date(f.querySelector('input').value).toISOString()})};
          main.append(f);
@@ -60607,6 +60729,209 @@ body #medPanel #medPres .prListItem.hcNurseItemAlert:before{content:'¡Pendiente
    }
    await load();
  };
+})();
+</script>
+<style id="layout347">
+@layer surfaces341{
+body .strip347{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end;margin:2px 0 12px;position:relative;z-index:3}
+body .tile347{display:inline-flex;position:relative}
+body .tile347 a,body .brand347,body button.plus347,body .tile347 button{width:37px!important;height:37px!important;min-height:0!important;min-width:0!important;border:0!important;border-radius:5px!important;padding:0!important;display:grid!important;place-items:center;text-decoration:none;box-shadow:none!important}
+body button.plus347{font:500 26px/1 system-ui!important;color:white!important;background:#086b60!important}
+body .tile347 button{position:absolute!important;top:100%;opacity:0;pointer-events:none;transform:translateY(-6px);transition:.16s ease;color:white!important;background:#ad293f!important}
+body .tile347:is(:hover,:focus-within) button{opacity:1;pointer-events:auto;z-index:5;transform:none}
+body .strip347 a:hover{filter:brightness(1.14)}
+body .complete347 summary{cursor:pointer;padding:10px;font-weight:650}
+body .complete347 button[data-hc314-edit]{opacity:1!important}
+body .pending347{overflow-wrap:anywhere;padding:4px 10px}
+body .talk345 [data-receipt]{background:#07685d!important;color:white!important;font-size:13px;padding:6px 10px;cursor:pointer}
+body dialog.sheet347{width:min(535px,94vw);padding:0!important;color:var(--ink341,#132133)!important;background:var(--paper341,#fff)!important;border:0;border-radius:19px;box-shadow:0 26px 88px #0005;max-height:94dvh;overflow:auto}
+body dialog.sheet347::backdrop{background:#02112799;backdrop-filter:blur(7px)}
+body dialog.sheet347 header,body dialog.sheet347 footer{position:static!important;display:flex;align-items:center;justify-content:space-between;gap:10px;touch-action:none}
+body dialog.sheet347 header{padding:16px 18px 12px 24px;font-size:19px;cursor:move;background:var(--raised341)!important}
+body dialog.sheet347 header button{background:none!important;color:inherit!important;font-size:26px;width:36px;padding:0;border:0}
+body dialog.sheet347 form,body dialog.sheet347 section{padding:24px!important}
+body dialog.sheet347 .pick347{display:grid;grid-template-columns:2fr 3fr;gap:14px}
+body dialog.sheet347 label{min-width:0;display:grid;gap:6px;font-size:14px;font-weight:600}
+body dialog.sheet347 :is(select,input){box-sizing:border-box;min-width:0;width:100%;font-size:16px;padding:12px;border-radius:8px;background:var(--field341)!important;color:inherit!important}
+body dialog.sheet347 p,body dialog.sheet347 output{display:block;overflow-wrap:anywhere;font-size:14px;line-height:1.5;color:inherit!important}
+body dialog.sheet347 footer{justify-content:flex-end;margin-top:18px}
+body dialog.sheet347 .add347{border-radius:9px;background:#07685d!important;color:white!important;font-weight:700;padding:13px 18px;border:0}
+body dialog.sheet347 section{text-align:center}
+body dialog.sheet347 img{object-fit:cover;border-radius:50%;height:120px;width:120px}
+body dialog.sheet347 .strip347{justify-content:center}
+body #notice347{position:fixed;z-index:2147483646;left:50%;bottom:12vh;transform:translateX(-50%);max-width:90vw;overflow-wrap:anywhere;padding:12px 18px;background:#073948;color:white;border-radius:12px;box-shadow:0 8px 36px #0004}
+body .guardiaTriageBadge.triage-sin_clasificar{color:#431400!important;background:#ffcb7d!important}
+body .talk345 .av345{cursor:pointer}
+body .hcCensusPatient{overflow-wrap:anywhere}
+body #medPanel{padding-bottom:62px!important}
+@media(max-width:530px){body dialog.sheet347 .pick347{grid-template-columns:1fr}}
+@media(hover:none){body .tile347:has(button){margin-bottom:38px}body .tile347 button{opacity:1;pointer-events:auto;transform:none}}
+}
+</style>
+<script>
+(()=>{
+'use strict';
+const brands={
+ wa:['WhatsApp','#087e51','+54 9 351 123 4567'],tel:['Teléfono fijo','#245895','+54 351 123 4567'],mobile:['Celular','#29699a','+54 9 351 123 4567'],
+ email:['Correo','#435776','nombre@dominio.com'],instagram:['Instagram','#b41c68','@usuario','instagram.com'],linkedin:['LinkedIn','#0867a3','/in/usuario','linkedin.com'],facebook:['Facebook','#1463da','usuario','facebook.com'],youtube:['YouTube','#de1821','@canal','youtube.com'],telegram:['Telegram','#0976af','@usuario','t.me'],x:['X','#141518','@usuario','x.com'],tiktok:['TikTok','#141518','@usuario','tiktok.com']
+};
+const E=x=>escHTML(String(x??''));
+function normalize(kind,value){
+ let v=String(value||'').trim();
+ if(!Object.hasOwn(brands,kind)||!v||v.length>240||/[\x00-\x1f]/.test(v))return null;
+ if(['wa','mobile','tel'].includes(kind)){
+   if(!/^\+?[\d\s().-]+$/.test(v))return null;
+   let n=v.replace(/\D/g,'');
+   if(n.startsWith('00')){v='+'+n.slice(2);n=n.slice(2)}
+   if(!v.startsWith('+')){
+     n=n.replace(/^0/,'');
+     if(n.length===10)n='54'+n;
+     else if(!n.startsWith('54'))return null;
+   }
+   if(n.startsWith('54')){
+     const ar=n.slice(2).replace(/^0/,'');
+     if(!/^(?:9)?[1-9]\d{9}$/.test(ar))return null;
+     n='54'+(kind!=='tel'&&ar.length===10?'9':'')+ar;
+   }
+   if(!/^[1-9]\d{7,14}$/.test(n))return null;
+   return {value:'+'+n,href:kind==='wa'?'https://wa.me/'+n:'tel:+'+n}
+ }
+ if(kind==='email'){
+   v=v.replace(/^mailto:/i,'').replace(/\s*@\s*/,'@');
+   if(!/^[\w.+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(v)||v.includes('..'))return null;
+   const [name,host]=v.split('@');v=name+'@'+host.toLowerCase();
+   return {value:v,href:'mailto:'+v}
+ }
+ const host=brands[kind][3];
+ v=v.replace(/^(?:https?:\/\/)?(?:www\.|m\.)?/i,'').split(/[?#]/)[0];
+ if(v.toLowerCase().startsWith(host+'/'))v=v.slice(host.length+1);
+ v=v.replace(/^\/|\/$/g,'').replace(/^@/,'');
+ const split=v.split('/');
+ if(split.length>2||split.some(x=>!x||x==='.'||x==='..'||!/^[\p{L}\p{N}._-]+$/u.test(x)))return null;
+ if(split.length===2&&!((kind==='youtube'&&['channel','c','user'].includes(split[0]))||(kind==='linkedin'&&['in','company','school'].includes(split[0]))))return null;
+ if(split.length===1){
+   if(kind==='linkedin')v='in/'+v;
+   if(['youtube','tiktok'].includes(kind))v='@'+v;
+ }
+ const href='https://'+host+'/'+v;
+ return href.length<=240?{value:href,href}:null
+}
+function icon(kind,value=''){
+ const phone='<path d="M6 4 4 6Q4 16 17 20L20 17 16 14 14 16Q9 14 8 10L10 8Z" fill="white"/>';
+ const letter=x=>'<text x="12" y="18" text-anchor="middle" fill="white" font-family="Arial,sans-serif" font-size="17" font-weight="bold">'+x+'</text>';
+ let [label,color]=brands[kind],art={
+ tel:phone,mobile:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 19h2"/>',wa:'<path d="M3 21l1-5a10 10 0 1 1 4 4z"/><g transform="translate(4 4) scale(.67)">'+phone+'</g>',
+ instagram:'<rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.7"/><circle cx="18" cy="6" r=".6"/>',
+ youtube:'<rect x="1" y="5" width="22" height="15" rx="4" fill="white"/><path d="m10 9 6 3.5-6 3.5z" stroke="none" fill="#de1821"/>',
+ telegram:'<path d="M2 11 22 3 18 21 10 15 17 8 8 14Z" fill="white"/>',
+ email:'<rect x="2" y="5" width="20" height="15" rx="2"/><path d="m2 6 10 8 10-8"/>',
+ linkedin:letter('in'),x:letter('𝕏'),facebook:letter('f'),tiktok:'<path d="M14 15V3Q16 8 21 8M14 15a5 5 0 1 1-5-5" stroke-width="3"/>'
+ }[kind];
+ if(kind==='email'){
+  const domain=value.split('@')[1]?.toLowerCase()||'';
+  if(/^(gmail|googlemail)\.com$/.test(domain)){label='Gmail';color='#fff';art='<g stroke-width="4"><path d="M3 20V6" stroke="#4285f4"/><path d="M21 6V20" stroke="#34a853"/><path d="m2 6 10 7 10-7" stroke="#d93025"/><path d="M21 5v5" stroke="#fbbc04"/></g>'}
+  else if(/^(hotmail|live|outlook|msn)\./.test(domain)){label=domain.startsWith('hotmail')?'Hotmail':'Outlook';color='#0965b4';art='<path d="m10 8 12 1v10H10M10 9l6 5 6-5"/><rect x="1" y="5" width="13" height="15" fill="#064892" stroke="none"/><circle cx="7" cy="12" r="4"/>'}
+  else if(domain.startsWith('yahoo.')){label='Yahoo';color='#6100ad';art=letter('y!')}
+ }
+ return `<span class="brand347" title="${label}" style="background:${color}"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7" stroke-linejoin="round">${art}</svg></span>`
+}
+function service(args){
+ const seed=window.seed342Account;
+ return (seed?seed.social(args):setupCall341('social',{...args,token:token343()})).then(r=>r.result)
+}
+function notify(s){
+ document.getElementById('notice347')?.remove();
+ const el=document.createElement('div');el.id='notice347';el.role='status';el.textContent=s;
+ document.body.append(el);setTimeout(()=>el.remove(),5600)
+}
+function dialog(title,body){
+ const d=document.createElement('dialog');d.className='sheet347';d.dataset.verbatim='';
+ d.innerHTML=`<header><strong>${E(title)}</strong><button type="button" aria-label="Cerrar">×</button></header>${body}`;
+ document.body.append(d);d.showModal();d.onclose=()=>d.remove();d.querySelector('button').onclick=()=>d.close();
+ const h=d.querySelector('header');
+ h.onpointerdown=e=>{
+  if(e.target.closest('button'))return;
+  const r=d.getBoundingClientRect(),x=e.clientX-r.x,y=e.clientY-r.y;
+  h.setPointerCapture(e.pointerId);
+  h.onpointermove=f=>Object.assign(d.style,{margin:'0',left:Math.max(0,Math.min(innerWidth-r.width,f.clientX-x))+'px',top:Math.max(0,Math.min(innerHeight-r.height,f.clientY-y))+'px'});
+  h.onlostpointercapture=()=>h.onpointermove=null
+ };
+ return d
+}
+function editor(save){
+ const d=dialog('Agregar contacto',`<form><div class="pick347"><label>Red o medio<select>${Object.entries(brands).map(([k,b])=>`<option value="${k}">${b[0]}</option>`).join('')}</select></label><label>Dirección o número<input type="text" autocomplete="off" required maxlength="240"></label></div>
+ <p>Visible para los miembros activos de tus instituciones. Para números de otro país, incluí el prefijo internacional.</p><output role="status"></output>
+ <footer><span></span><button class="add347" type="submit">Agregar red social</button></footer></form>`);
+ const f=d.querySelector('form'),s=f.querySelector('select'),i=f.querySelector('input'),msg=f.querySelector('output'),b=f.querySelector('button');
+ function refresh(){f.querySelector('footer span').innerHTML=icon(s.value,i.value);i.placeholder=brands[s.value][2];msg.textContent=''}
+ s.onchange=()=>{i.value='';refresh();i.focus()};i.oninput=refresh;i.onchange=()=>{const n=normalize(s.value,i.value);if(n)i.value=n.value;refresh()};refresh();
+ const id=crypto.randomUUID();
+ f.onsubmit=async e=>{
+   e.preventDefault();const data=normalize(s.value,i.value);
+   if(!data){msg.textContent='Revisá el dato. Ejemplo: '+brands[s.value][2];return}
+   f.inert=true;msg.textContent='Guardando…';
+   try{await save({task:'add',kind:s.value,value:data.value,id});d.close()}catch(err){msg.textContent=err.message;f.inert=false}
+ }
+}
+function strip(host,items,save){
+ host.replaceChildren();
+ if(save){const plus=document.createElement('button');plus.type='button';plus.className='plus347';plus.textContent='+';plus.setAttribute('aria-label','Agregar red social');plus.onclick=()=>editor(save);host.append(plus)}
+ for(const item of items){
+   const {kind,value,id}=item,n=normalize(kind,value);
+   if(!n)continue;
+   const label=brands[kind][0]+' · '+n.value;
+   const tile=document.createElement('span');tile.className='tile347';
+   tile.innerHTML=`<a aria-label="${E(label)}" title="${E(label)}" href="${E(n.href)}" rel="noopener noreferrer" ${n.href.startsWith('https:')?'target="_blank"':''}>${icon(kind,n.value)}</a>`;
+   tile.firstChild.onclick=()=>{notify(label);if(host.closest('dialog'))host.closest('dialog').querySelector('output').textContent=label};
+   if(save){
+     const del=document.createElement('button');del.type='button';del.setAttribute('aria-label','Eliminar '+label);
+     del.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>';
+     del.onclick=async()=>{del.disabled=true;try{await save(item.legacy?{task:'add',kind:'hide',value:item.legacy,id:crypto.randomUUID()}:{task:'remove',id})}catch(e){del.disabled=false;notify(e.message)}};
+     tile.append(del)
+   }
+   host.append(tile)
+ }
+}
+function mount(list,fields){
+ if(list.querySelector('.strip347'))return;
+ const host=document.createElement('div');host.className='strip347';list.prepend(host);
+ const empty=document.createElement('details');empty.className='complete347';empty.innerHTML='<summary>Completar perfil</summary><dl class="hc314Profile"></dl>';
+ const legacy=[];
+ for(const f of fields){
+   const row=list.querySelector('[data-hc314-row="'+CSS.escape(f.key)+'"]');
+   if(!row)continue;
+   if(['phone','email'].includes(f.key)){
+     if(f.value)legacy.push({kind:f.key==='phone'?'tel':'email',value:f.value,legacy:f.key});
+     row.remove()
+   }else if(f.type!=='photo'&&!String(f.value||'').trim()){
+     if(!f.editable)row.remove();
+     else {empty.lastChild.append(row)}
+   }
+ }
+ if(empty.lastChild.childElementCount)list.append(empty);
+ if(window.seed342Account&&!window.seed342Account.linked())return;
+ const seed=window.seed342Account,token=token343(),site=seed?.site();
+ const live=()=>host.isConnected&&seed===window.seed342Account&&site===seed?.site()&&token===token343()&&!window.hc280Locked;
+ let rev=0;
+ async function save(args){
+  if(!live())throw Error('Volvé a abrir tu perfil.');
+  const seq=++rev,res=await service(args);
+  if(!live()||seq!==rev)return;
+  const items=res.links;
+  strip(host,[...legacy.filter(l=>!items.some(i=>i.kind==='hide'&&i.value===l.legacy)),...items],save)
+ }
+ strip(host,legacy,save);
+ save({task:'list'}).catch(()=>{if(live())host.insertAdjacentHTML('beforeend','<small>Redes sin sincronizar</small>')})
+}
+async function view(m,role,site){
+ const src=/^data:image\/(?:jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(m.photo||'')?m.photo:'';
+ const d=dialog('Perfil de miembro',`<section>${src?'<img alt="" src="'+src+'">':''}<h2>${E(m.name||m.username)}</h2><p>${E([role,m.specialty,m.licenseNumber].filter(Boolean).join(' · '))}</p><div class="strip347"></div><output role="status">Consultando redes…</output></section>`);
+ const msg=d.querySelector('output');
+ try{const {links}=await service({task:'list',site,peer:m.username});strip(d.querySelector('.strip347'),links);msg.textContent=links.length?'':'Sin redes compartidas'}catch{msg.textContent='Redes no disponibles para esta cuenta.'}
+}
+window.social347={mount,view,normalize,service};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)document.getElementById('notice347')?.remove()});
+new MutationObserver(()=>{if(window.hc280Locked||document.body.classList.contains('hc280IsLocked'))document.querySelectorAll('.sheet347').forEach(d=>d.close())}).observe(document.body,{attributes:true,attributeFilter:['class']});
 })();
 </script>
 </body>

@@ -11,8 +11,7 @@ function mock(answers,onLine=true){
  const ok=()=>Response.json({ok:true,user:{username:'qa'},token:'test'});
  const fail=code=>()=>Response.json({ok:false},{status:code});
  const direct=mock([ok]);await direct.run();assert.deepEqual(direct.calls,[url]);
- const retry=mock([fail(522),ok]);await retry.run();assert.deepEqual(retry.calls,[url,eu]);
- const down=mock([fail(503),fail(522),fail(503)]);await assert.rejects(down.run(),/tiempo/);assert.equal(down.calls.length,3);
+ for(const code of [503,522]){const outage=mock([fail(code),ok]);await assert.rejects(outage.run(),code===522?/tiempo/:/no está disponible/);assert.deepEqual(outage.calls,[url]);await outage.run();assert.deepEqual(outage.calls,[url,url])}
  for(const code of [401,403,402,429]){const u=mock([fail(code)]);await assert.rejects(u.run());assert.equal(u.calls.length,1)}
  const offline=mock([],false);await assert.rejects(offline.run(),/sin conexión/);assert.equal(offline.calls.length,0);
  const bad=mock([()=>Response.json({ok:false,error:'Usuario o contraseña incorrectos.'},{status:400})]);await assert.rejects(bad.run(),/incorrectos/);assert.equal(bad.calls.length,1);

@@ -28,3 +28,6 @@ const lab={id:'r1',reportedAt:'2026-10-19T12:00',resultRows:[{key:'vancocinemia'
 assert.equal(a.vancoAuc({currentDailyDose:2000,measuredAuc:800,targetAuc:500,stable:'yes',method:'bayesian'}).proposedDailyDose,1250);assert.throws(()=>a.vancoAuc({currentDailyDose:2000,measuredAuc:18,targetAuc:500,stable:'no',method:'two-level'}),/estable/);assert.throws(()=>a.vancoAuc({currentDailyDose:2000,measuredAuc:18,targetAuc:500,stable:'yes',method:'trough'}),/nivel aislado/);
 assert.equal(a.vancoReview({...lab,vancomycinTdm:{sampleKind:'trough',sampleAt:'2026-10-19T08:00'}}).key,a.vancoReview({...lab,vancomycinTdm:{sampleAt:'2026-10-19T08:00',sampleKind:'trough'}}).key,'La serialización de Supabase no debe reabrir revisiones');
 console.log('PASS: 16 escalas, componentes, límites y datos incompletos; NIHSS UN, APACHE 0–71, SOFA 0–24, variantes TIMI/GRACE, unidades de vancomicina, corrección de informe y revisión proporcional por AUC sin escritura.');
+
+assert.equal(calc('qsofa',{rr:'22,5',sbp:99,mental:0}).score,2);
+assert.equal(calc('sofa',{...sofa,bilirubin:'0,9'}).score,0);

@@ -109,7 +109,7 @@ try {
       assert(title.length>=4);
       assert(await label.evaluate(e=>e.offsetWidth>0&&e.scrollWidth<=e.clientWidth+1),title);
       await click(item(id));
-      await visible(!mobile);
+      await visible(!mobile&&id!=="members");
       await page.waitForTimeout(90);
       assert.equal(await page.locator('#hcSettingsSectionTitle').innerText(),title);
       assert.equal(await nav.locator('[aria-current=page]').count(),1);

@@ -36,7 +36,14 @@
    if(f.type==='number')number(values,f.id,f.min,f.max,f.step===1);
   }
  }
- function add(tool){tools.push({...tool,version:tool.version||'1'});}
+ function add(tool){
+  const raw=tool.calculate;
+  tools.push({...tool,version:tool.version||'1',calculate(v){
+    const values={...v};
+    for(const f of tool.fields)if(f.type==='number'&&visible(f,values))values[f.id]=number(values,f.id,f.min,f.max,f.step===1);
+    return raw.call(this,values);
+  }});
+ }
  const total=(parts,max,note,extra=[])=>({score:parts.reduce((n,p)=>n+p[1],0),max,parts,note,extra});
  const sum=(v,ids)=>ids.reduce((n,id)=>n+Number(v[id]),0);
  const band=(value,rows)=>{for(const [limit,points] of rows)if(value<limit)return points;throw Error('Tabla de puntuación incompleta.');};

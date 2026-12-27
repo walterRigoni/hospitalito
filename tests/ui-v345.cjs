@@ -25,7 +25,7 @@ for(const width of [390,1280]){
 
    if(a==='workspace-members')return r.fulfill({json:{ok:true,members:[{username:'member',name:'Persona sintética',role:'administrativo'}]}});
    if(a==='workspace-send'||a==='workspace-messages')return r.fulfill({json:{ok:true,messages:a==='workspace-send'?[{sender_name:'ADMIN',body:data.body,mine:true,created_at:new Date().toISOString()}]:[]}});
-   if(a==='workspace-profile')return r.fulfill({json:{ok:true,details:{phone:'555-0100'},revision:1}});
+   if(a==='workspace-profile')return r.fulfill({json:{ok:true,details:{phone:'3511234567'},revision:1}});
    if(a==='people-search')return r.fulfill({json:{ok:true,kind:data.query.length===11?'cuil':data.query==='23456789'?'dni':'username',match:data.query==='example'?{name:'Profesional de prueba',username:'example',role:'medico',joined:granted}:null}});
    if(a==='people-link'||a==='people-create')granted=true;
    if(a==='people-remove')granted=false;
@@ -35,7 +35,7 @@ for(const width of [390,1280]){
  });
  await p.goto(url);await p.waitForSelector('#hc289RegisterLink');
  const login=async pass=>{await p.fill('#loginUser','admin');await p.fill('#loginPass',pass);await p.press('#loginPass','Enter')};
- const menu=async key=>{await p.click('#btnAccount');await p.click('#hcSettingsContent .quick344');await p.click('#hc289AccountMenu [data-hc289-menu='+key+']')};
+ const menu=async key=>{await p.click('#btnAccount');await p.evaluate(()=>hc344Menu());await p.click('#hc289AccountMenu [data-hc289-menu='+key+']')};
  for(const mode of ['light','dark']){
  await p.evaluate(mode=>{localStorage.setItem('hc289.visual.local',JSON.stringify({mode,color:'blue'}));hc289ApplyVisual()},mode);
  await p.waitForTimeout(150);
@@ -70,10 +70,10 @@ for(const width of [390,1280]){
 
  await s.locator('form [data-tab=conf]').click();
  await p.click('#btnAccount');await p.waitForSelector('.hc318PortraitRow');
- await p.waitForFunction(()=>document.querySelector('#hcSettingsContent')?.innerText.includes('555-0100'));
+ await p.waitForSelector('.strip347 a[href="tel:+543511234567"]');
  await p.screenshot({path:'/tmp/profile344'+width+'.png'});
  await p.click('#hcSettingsCloseBtn');
- await menu('members');await p.waitForSelector('[data-peer]');await p.waitForTimeout(240);assert.match(await p.locator('[data-peer]').first().innerText(),/Persona/);await p.screenshot({path:'/tmp/list'+width+'.png'});await p.click('[data-peer]');await p.screenshot({path:'/tmp/thread'+width+'.png'});await p.fill('.comm344 textarea','Mensaje privado');await p.click('.comm344 [type=submit]');await p.waitForSelector('.messages344 .own344');await p.screenshot({path:'/tmp/messages'+width+'.png'});
+ await menu('members');await p.waitForSelector('[data-peer]');await p.waitForTimeout(240);assert.match(await p.locator('[data-peer]').first().innerText(),/Persona/);await p.screenshot({path:'/tmp/list'+width+'.png'});await p.click('[data-peer] b');await p.screenshot({path:'/tmp/thread'+width+'.png'});await p.fill('.comm344 textarea','Mensaje privado');await p.click('.comm344 [type=submit]');await p.waitForSelector('.messages344 .own344');await p.screenshot({path:'/tmp/messages'+width+'.png'});
  await p.click('#hcSettingsCloseBtn');await menu('chat');await p.fill('.comm344 textarea','Comunicado');await p.click('.comm344 [type=submit]');await p.waitForSelector('.messages344 .own344');
  await p.click('#hcSettingsCloseBtn');
  assert.equal(await s.locator('.actions342').count(),0);
@@ -123,7 +123,7 @@ for(const width of [390,1280]){
 
  assert.ok(['people-link','people-create','people-remove','people-role','read','unlink'].every(k=>ops.includes(k)));
  assert.equal(await p.locator('#link343,#device336').count(),0);
- await p.evaluate(()=>{session={role:'admin',username:'personal',institutionId:'fake'};localStorage.setItem(LS.globalAuthToken,'fake');document.getElementById('appAdmin').style.display='block';document.getElementById('loginWrap').style.display='none';setAdminTab('users')});
+ await p.evaluate(()=>{session={role:'admin',username:'personal',institutionId:'fake'};saveJSON(LS.session,session);localStorage.setItem(LS.globalAuthToken,'fake');document.getElementById('appAdmin').style.display='block';document.getElementById('loginWrap').style.display='none';setAdminTab('users')});
  await p.waitForSelector('#personal343 article');assert.equal(await p.locator('#adminUsers:visible').count(),0);
  assert.equal(await p.locator('#personal343 [data-client]').count(),1);
  assert.equal(await p.locator('#personal343 :is([data-edit],[data-pro],[data-remove])').count(),0);

@@ -258,6 +258,7 @@ async function run() {
         await page.evaluate(()=>document.querySelector('#qa-contrast').remove());
         await page.evaluate(()=>hcSettingsOpen('account'));
         const title=page.locator('#hcSettingsContent [data-hc314-row=professionalTitle]');
+        if(!await title.isVisible())await page.locator('#hcSettingsContent .complete347 summary').click();
         assert.equal(await title.locator('input').count(),0);
         await title.getByRole('button',{name:'Editar Título profesional'}).click();
         await title.getByRole('textbox',{name:'Título profesional'}).fill('Título de prueba');
@@ -275,7 +276,7 @@ async function run() {
       }
       await capture(page,'evolucion-'+width);
       await centeredIcon(page.locator('#btnAccount'));
-      await page.locator('#btnAccount').click();await page.locator('#hcSettingsContent .quick344').click();
+      await page.locator('#btnAccount').click();await page.evaluate(()=>hc344Menu());
       assert(await page.getByRole('group',{name:'Mi cuenta',exact:true}).isVisible());
       const menu=await page.locator('#hc289AccountMenu').boundingBox();
       assert(menu.x>=0&&menu.x+menu.width<=width+1);
@@ -298,7 +299,7 @@ async function run() {
       const accountMenu=page.locator('#hc289AccountMenu');
       const openProfessionalMenu=async()=>{
         if(width<800)await professionalAvatar.tap();else await professionalAvatar.click();
-        if(await page.locator("#hcSettingsContent .quick344").isVisible())await page.locator("#hcSettingsContent .quick344").click();
+        await page.evaluate(()=>hc344Menu());
         await accountMenu.waitFor();
       };
       await openProfessionalMenu();
@@ -322,7 +323,7 @@ async function run() {
       await page.locator('dialog[open] [data-hc320-close]').click();
       await openProfessionalMenu();
       await accountMenu.getByRole('menuitem',{name:'Perfil',exact:true}).click();
-      await page.locator('#hcSettingsModal').getByRole('heading',{name:'Perfil',exact:true}).waitFor();
+      await page.locator('#hcSettingsModal').locator('#hcSettingsSectionTitle').filter({hasText:'Mi perfil'}).waitFor();
       const professionalName=page.locator('#hcSettingsContent [data-hc314-row=name]');
       await professionalName.getByText('Profesional de prueba').waitFor();
       await professionalName.getByRole('button',{name:'Editar Nombre visible'}).click();
@@ -459,7 +460,7 @@ async function run() {
       await centeredIcon(portal.locator('.hc310SideToggle'));
       assert.equal(await portal.locator('[data-portal-section][aria-current=page]').count(),0);
       if(width<800){
-        await profile.tap();await portal.locator('#hc289Dialog .quick344').click();
+        await profile.tap();await portal.evaluate(()=>hc344Menu());
         await accountMenu.getByRole('menuitem',{name:'Perfil',exact:true}).click();
         await portal.locator('#hc289Dialog [data-client-settings=account]').waitFor();
         await portal.locator('#hc289Dialog [data-289-close]').click();
@@ -469,23 +470,12 @@ async function run() {
         await profile.click();
       }
       const accountPanel=portal.locator('#hc289Dialog');
-      await accountPanel.getByRole('heading',{name:'Perfil',exact:true}).waitFor();
+      await accountPanel.getByText('Mi perfil',{exact:true}).first().waitFor();
       assert.equal(await accountPanel.locator('[data-client-settings]').count(),5);
       assert.equal(await accountPanel.locator('[data-client-settings=account]').getAttribute('aria-current'),'page');
-      const telephone=accountPanel.locator('[data-hc314-row=phone]');
-      const pencil=telephone.getByRole('button',{name:'Editar Teléfono'});
-      assert.equal(await accountPanel.locator('input').count(),0);
-      await telephone.getByText('1112345678').waitFor();
+      await accountPanel.locator('.strip347 a[href="tel:+541112345678"]').waitFor();
       assert.equal(await accountPanel.locator('[data-hc314-row=dni] button').count(),0);
-      assert.equal(await pencil.evaluate(e=>getComputedStyle(e).opacity),width<800?'1':'0');
-      if(width>800)await telephone.hover();
-      assert.equal(await pencil.evaluate(e=>getComputedStyle(e).opacity),'1');
-      await pencil.click();
-      const phoneInput=telephone.getByRole('textbox',{name:'Teléfono'});
-      assert.equal(await phoneInput.inputValue(),'1112345678');
-      await phoneInput.fill('1100001122');
-      await telephone.getByRole('button',{name:'Guardar',exact:true}).click();
-      await telephone.getByText('1100001122').waitFor();
+      assert.equal(await accountPanel.locator('.quick344,[data-hc314-row=phone]').count(),0);
       assert.equal(personal.address,'Dirección de prueba 42');
       assert.equal(personal.email,'paciente@example.test');
       const savedPhoto=accountPanel.locator('#hc290MyDocuments .hc290SavedDocument');

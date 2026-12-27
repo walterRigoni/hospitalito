@@ -45,7 +45,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
      await p.click('[data-hcs-switch-inst=B]');await p.waitForFunction(()=>session?.institutionId==='B');
      await p.evaluate(()=>hcSettingsOpen('institutions'));await p.click('[data-hcs-switch-inst=A]');await p.waitForFunction(()=>session?.institutionId==='A');
    }
-   await p.evaluate(()=>hcSettingsOpen('members'));await p.click('[data-peer="0"]');
+   await p.evaluate(()=>hcSettingsOpen('members'));await p.click('[data-peer="0"] b');
    return p
  }
  const caller=await open(true),peer=await open(false);

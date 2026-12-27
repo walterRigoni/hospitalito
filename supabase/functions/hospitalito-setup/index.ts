@@ -106,6 +106,16 @@ Deno.serve(async(req:Request)=>{
     }else return no();
     return result?reply({ok:true,result}):no();
   }
+  if(op==='social'){
+    const task=String(b.task||'');
+    const auth=valid(b.visit)&&valid(b.device)?{visit:await sha256(b.visit),device:await sha256(b.device)}:
+      valid(b.token)?{token:await sha256(b.token)}:null;
+    if(!auth||!['list','add','remove','directory','delivered','confirm','status'].includes(task))return no();
+    if(!await limit('profile/'+(auth.visit||auth.token),80))return slow();
+    const args={...auth,site:String(b.site||''),peer:String(b.peer||''),kind:String(b.kind||''),value:String(b.value||'').trim(),id:String(b.id||''),ids:Array.isArray(b.ids)?b.ids.slice(0,100):[]};
+    const result=check(await c.rpc('hc347_social',{op:task,args}));
+    return result?reply({ok:true,result}):no();
+  }
   if(op==='phone'){
     const task=String(b.task||''),site=String(b.site||'');
     if(!['feed','ring','config','dial','offer','answer','pulse','hangup'].includes(task)||!site)return no();

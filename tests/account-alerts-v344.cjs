@@ -49,7 +49,7 @@ try {
     return flags.every((value,i)=>value===expected[i]);
   },expected,{timeout:2500});
   async function show(button){
-    if(touch){await button.tap();await page.locator('.quick344:visible').first().tap()}else await button.hover();
+    if(touch){await button.tap();await page.evaluate(()=>hc344Menu())}else await button.hover();
     await menu.waitFor();
     assert.equal(await button.getAttribute('aria-expanded'),'true');
     assert.equal(await page.locator('[data-hc321-account-menu],#hc314AccountMenuTrigger').count(),0);
