@@ -66,6 +66,46 @@ Deno.serve(async(req:Request)=>{
   const source=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
   const limit=async(k:string,n:number)=>check(await c.rpc('hc337_limit',{p_key:await sha256('setup341/'+k),p_max:n}))===true;
   const rpc=async(op:string,args:any={})=>check(await c.rpc('hc341_setup',{op,args}));
+  if(op==='support'){
+    const task=String(b.task||''),alias=String(b.alias||'').trim().toLowerCase();
+    const service=async(op:string,args:any)=>check(await c.rpc('hc346_support',{op,args}));
+    const bad=(error:string)=>reply({ok:false,error},400);
+    if(task==='login'){
+      if(!pass||!await limit('trial/'+source,25)||!await limit('trial/'+alias,10))return slow();
+      const found=await service('salt',{alias}),trial=randomHex();
+      const proof=await derive(pass,found?.salt||randomHex(16));
+      const account=await service('login',{alias,proof,session:await sha256(trial)});
+      return account?reply({ok:true,account,trial}):no();
+    }
+    const auth=valid(b.visit)?{visit:await sha256(b.visit)}:valid(b.token)?{token:await sha256(b.token)}:
+      valid(b.trial)?{trial:await sha256(b.trial)}:null;
+    if(!auth)return no();
+    if(!await limit('support/'+task+'/'+Object.values(auth)[0],task==='send'?12:80))return slow();
+    let result;
+    if(task==='create'){
+      const data:Record<string,string>={};
+      for(const k of ['name','role','dob','email','cuil','professionalTitle','licenseIssuer','licenseNumber','specialty','verificationEntity','verificationWebsite']){
+        data[k]=String(b.fields?.[k]||'').trim().slice(0,240);
+      }
+      data.name=data.name||alias;
+      if(!pass||!/^[a-z0-9._-]{1,64}$/.test(alias)||!['cliente','medico','enfermero','administrativo','admin','bioquimico','microbiologo','imagenologo','kinesiologo','nutricionista','farmaceutico','hemoterapia','observador','contabilidad'].includes(data.role))return bad('Revisá el usuario, la contraseña y el rol.');
+      const salt=randomHex(16),digest=await derive(pass,salt);
+      for(let i=0;i<3;i++){
+        const doc=String(b.doc||crypto.getRandomValues(new Uint32Array(1))[0]).trim().replace(/^0+(?=\d)/,'');
+        if(!/^\d+$/.test(doc))return bad('Usá solo números en el DNI.');
+        result=await service(task,{...auth,alias,doc,salt,digest,data});
+        if(!result?.duplicate||b.doc)break;
+      }
+      if(result?.duplicate)return bad('Ese usuario o DNI ya existe.');
+    }else if(task==='send'){
+      const body=String(b.body||'').trim(),area=String(b.area||'');
+      if(body.length<6||body.length>1800||!['Interfaz','Funcionamiento','Cálculo','Sincronización','Otro'].includes(area))return bad('Elegí una categoría y describí el problema.');
+      result=await service(task,{...auth,id:b.id,body,area});
+    }else if(['resolve','list','book','accept','agenda','end'].includes(task)){
+      result=await service(task,{...auth,id:b.id,state:b.state==='done'?'done':'open',offset:Math.max(0,parseInt(b.offset)||0),alias,slot:b.slot});
+    }else return no();
+    return result?reply({ok:true,result}):no();
+  }
   if(op==='phone'){
     const task=String(b.task||''),site=String(b.site||'');
     if(!['feed','ring','config','dial','offer','answer','pulse','hangup'].includes(task)||!site)return no();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v345 · Historia Clínica Digital</title>
+<title>Hospitalito v346 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -13030,7 +13030,7 @@ document.querySelectorAll("[data-medtab]").forEach(btn=>{
     const allowed = ["escalas", "historia", "prescripciones", "informes_enfermeria", "foja_quirurgica", "monitoreos"];
     btn.style.display = allowed.includes(t) ? "" : "none";
   }else if(isImagenologo){
-    btn.style.display = "";
+    btn.style.display = selectedPatientId||["escalas","historia","imagenes"].includes(t) ? "" : "none";
   }else if(isNutricionista){
     btn.style.display = "";
   }else if(isHemoterapia){
@@ -13186,15 +13186,20 @@ function readChipGroup(containerId){
 }
 
 function calcBMI(weightKg, heightCm){
-  const w = parseFloat(String(weightKg||"").replace(",","."));
-  const hcm = parseFloat(String(heightCm||"").replace(",","."));
-  if(!isFinite(w) || !isFinite(hcm) || w<=0 || hcm<=0) return "";
+  const parse=x=>/^\d+(?:[.,]\d{1,3})?$/.test(String(x??"").trim())?Number(String(x).replace(",",".")):NaN;
+  const w=parse(weightKg),hcm=parse(heightCm);
+  if(!Number.isFinite(w)||!Number.isFinite(hcm)||w<=0||w>1000||hcm<10||hcm>300)return "";
   const hm = hcm / 100;
   const bmi = w / (hm*hm);
   if(!isFinite(bmi)) return "";
   return bmi.toFixed(1);
 }
 
+function measureError346(w,h){
+ if(String(w??"").trim()&&!calcBMI(w,100))return "Revisá el peso en kg. Usá solo números.";
+ if(String(h??"").trim()&&!calcBMI(50,h))return "Revisá la talla en centímetros. Por ejemplo, para 1,70 m escribí 170.";
+ return "";
+}
 function bmiClass(bmiStr){
   const v = parseFloat(bmiStr);
   if(!isFinite(v)) return "";
@@ -13459,7 +13464,7 @@ autoGrowTA($("#in_plan"));
     const updateBMI = ()=>{
       const bmi = calcBMI($("#in_weightKg").value, $("#in_heightCm").value);
       $("#in_bmi").value = bmi || "—";
-      $("#in_bmiClass").textContent = bmi ? bmiClass(bmi) : "";
+      $("#in_bmiClass").textContent = bmi ? bmiClass(bmi) : measureError346($("#in_weightKg").value,$("#in_heightCm").value);
     };
     $("#in_weightKg").addEventListener("input", updateBMI);
     $("#in_heightCm").addEventListener("input", updateBMI);
@@ -13548,6 +13553,7 @@ autoGrowTA($("#in_plan"));
 
     const weightKg = ($("#in_weightKg").value||"").trim();
     const heightCm = ($("#in_heightCm").value||"").trim();
+    const problem=measureError346(weightKg,heightCm);if(problem)return alert(problem);
     const bmi = calcBMI(weightKg, heightCm);
 
     const data = {
@@ -14333,17 +14339,16 @@ function evoRender(){
       <!-- Editor (solo new/edit) -->
       <div id="evoEditorWrap" style="display:none;"></div>
 
+      <details id="previous346" class="card" style="margin-top:10px">
+      <summary>Evoluciones previas <small>(${arr.length})</small></summary>
       <!-- Viewer (solo view) -->
       <div id="evoViewer" class="card" style="margin-top:10px; display:none;">
         <div class="muted" id="evoOpenMeta" style="font-size:12px; opacity:.85;"></div>
         <pre id="evoOpenText" style="white-space:pre-wrap; font-size:12px; margin:8px 0 0;"></pre>
       </div>
 
-      <!-- Lista siempre -->
-      <div class="card" style="margin-top:10px;">
-        <div style="font-weight:900;">Evoluciones previas</div>
-        <div id="evoList" style="margin-top:8px;"></div>
-      </div>
+      <div id="evoList" style="margin-top:8px;"></div>
+      </details>
     </div>
   `;
   
@@ -14643,7 +14648,9 @@ function evoRenderEditor(recOrNull){
 
   const attachments=wrap.querySelector('#hc306EvoAttachments');
   attachments?.insertAdjacentHTML('beforeend','<button type="button" class="btn small" id="btnAttSCALES">Adjuntar escalas calculadas</button><span id="hc306AttachSummary" role="status"></span>');
-  wrap.querySelector('.evoSplit > .card')?.append(attachments);
+  const save346=wrap.querySelector('#btnSaveEvo').parentElement,free346=wrap.querySelector('#btnSaveEvoFree').parentElement;
+  save346.className='save346';free346.className='saveFree346';
+  wrap.querySelector('.evoSplit > .card')?.append(attachments,save346,free346);
   wrap.querySelector('#btnAttSCALES').onclick=()=>window.hc306ChooseScales(pid);
   // defaults EF
   const ef = $("#evo_ef");
@@ -14708,6 +14715,7 @@ function evoRenderEditor(recOrNull){
   }
 
   function showEvoMode(free) {
+    save346.hidden=free;free346.hidden=!free;
     wrap.querySelector('#evoLibreWrap').style.display = free ? '' : 'none';
     wrap.querySelector('#evoPlantillaWrap').style.display = free ? 'none' : '';
     for (const [id, active] of [['#btnEvoModeLibre', free], ['#btnEvoModePlantilla', !free]]) {
@@ -15032,6 +15040,7 @@ function evoRenderList(pid){
       evoUIState = "view";
       evoSetState("view");
       evoRender();
+      document.getElementById('previous346').open=true;
       document.querySelector('#evoList button[aria-pressed="true"]')?.focus({preventScroll:true});
     };
 
@@ -26331,7 +26340,7 @@ function patientHasPendingNurseAlert(patientId){
               </select>
             </div>
             <div id="prDrugSearchHint" class="muted" style="font-size:10px; margin-top:2px;">${escHTML(prescriptionDrugSearchHint)}</div>
-            ${currentDrug && currentProtocol?.enabled ? `<div style="font-size:9.5px;margin-top:2px;color:#9ae6b4;font-weight:800;">${escHTML(currentProtocol.profileName||"Protocolo")} • ${escHTML(currentProtocol.via||"")}${currentProtocol.evMode?` • ${escHTML(evAdministrationModeLabel(currentProtocol.evMode))}`:""} • mín ${escHTML(formatDoseValue(currentProtocolEval?.minDose ?? currentProtocol.minDose))} • media ${escHTML(formatDoseValue(currentProtocolEval?.mediaDose ?? currentProtocol.mediaDose))} • máx ${escHTML(formatDoseValue(currentProtocolEval?.maxDose ?? currentProtocol.maxDose))} ${escHTML(currentProtocol.doseUnit || currentDrug.unidadLabel || "")} • inicia ${escHTML(hcProtocolDoseLevelLabel(currentProtocolEval?.startDoseLevel || currentProtocol.startDoseLevel))}</div>` : (currentDrug ? `<div style="font-size:10.5px;margin-top:3px;color:#fbd38d;">Prescripción manual • Configurar abre la ficha de esta medicación y presentación.</div>` : `<div class="muted" style="font-size:10.5px;margin-top:3px;">La medicación agregada por Farmacia aparece aquí con su presentación y puede configurarse.</div>`)}
+            ${currentDrug && currentProtocol?.enabled ? `<div class="hint346">${escHTML(currentProtocol.profileName||"Protocolo")} • ${escHTML(currentProtocol.via||"")}${currentProtocol.evMode?` • ${escHTML(evAdministrationModeLabel(currentProtocol.evMode))}`:""} • mín ${escHTML(formatDoseValue(currentProtocolEval?.minDose ?? currentProtocol.minDose))} • media ${escHTML(formatDoseValue(currentProtocolEval?.mediaDose ?? currentProtocol.mediaDose))} • máx ${escHTML(formatDoseValue(currentProtocolEval?.maxDose ?? currentProtocol.maxDose))} ${escHTML(currentProtocol.doseUnit || currentDrug.unidadLabel || "")} • inicia ${escHTML(hcProtocolDoseLevelLabel(currentProtocolEval?.startDoseLevel || currentProtocol.startDoseLevel))}</div>` : (currentDrug ? `<div class="hint346">Prescripción manual • Configurar abre la ficha de esta medicación y presentación.</div>` : `<div class="muted" style="font-size:10.5px;margin-top:3px;">La medicación agregada por Farmacia aparece aquí con su presentación y puede configurarse.</div>`)}
             <div id="hcV246RxPortal" role="group" aria-label="Medicamentos de Farmacia" hidden></div>
           </div>
         </div>
@@ -35761,7 +35770,7 @@ async function admin341(password,restore=null){
   window.hc289ApplyVisual();window.applyAccount342();document.getElementById('loginUser').focus();
   hcLoginMessage(expired?'La autorización de ADMIN venció o cambió el vínculo. Ingresá de nuevo.':'')
  }
- window.seed342Account={leave,go,site,profile,contacts,phone:(task,args)=>{if(!current())return Promise.reject(Error("Sin vínculo."));return call("phone",{...args,task,site:site()})},photo:()=>identity.photo||'',linked:current,touch,unlink:()=>run('unlink'),
+ window.seed342Account={leave,go,site,profile,contacts,support:args=>call('support',args),phone:(task,args)=>{if(!current())return Promise.reject(Error("Sin vínculo."));return call("phone",{...args,task,site:site()})},photo:()=>identity.photo||'',linked:current,touch,unlink:()=>run('unlink'),
   client:(args,api)=>{if(!current()||args.institutionId!==site())throw Error('Vínculo inactivo.');return api('register',{...args,visit,device})}};last=Date.now();touch();
  window.addEventListener('storage',otherDevice);
  loginWrap.after(d);document.body.classList.add('seed342Open');account.style.display='';
@@ -41144,6 +41153,7 @@ function hcV198SaveIngresoAtomic(pid,isEdit){
   }
 
   // Recalcular siempre antes de generar el texto definitivo.
+  const issue346=measureError346(data.weightKg,data.heightCm);if(issue346){alert(issue346);return false}
   data.bmi=calcBMI(data.weightKg,data.heightCm);
   const nowIso=(typeof isoNowLocalFull==="function"?isoNowLocalFull():new Date().toISOString());
   const prettyText=buildPrettyIngreso(data);
@@ -47064,6 +47074,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
     {group:"Preferencias",id:"accessibility",icon:"Aa",label:"Apariencia y accesibilidad",sub:"Contraste y lectura"},
     {group:"Sistema",id:"sessions",icon:"▣",label:"Sesiones y dispositivos",sub:"Este navegador"},
     {group:"Sistema",id:"data",icon:"▤",label:"Datos y almacenamiento",sub:"Caché y preferencias"},
+    {group:"Sistema",id:"support",icon:"⚑",label:"Reportar un error",sub:"Contactar con Hospitalito"},
     {group:"Sistema",id:"diagnostics",icon:"⌘",label:"Diagnóstico y acerca de",sub:"Versión y estado"},
     {group:"Sesión",id:"logout",icon:"↪",label:"Cerrar sesión",sub:"Salir de Hospitalito"}
   ];
@@ -47082,7 +47093,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
   let settingsOpener=null;
   let previousOverflow="";
   const narrowSettings=matchMedia("(max-width:900px)");
-  const settingsNav=()=>window.seed342Account?NAV.filter(n=>['account','privacy','personalization','accessibility','logout'].includes(n.id)||n.id==='members'&&window.seed342Account.linked()).map(n=>n.id==='account'?{...n,sub:'Administración institucional'}:n.id==='privacy'?{...n,sub:'Clave de vinculación'}:n):settingsWorkspace?WORKSPACE_NAV:NAV.filter(item=>session?.role!=="admin"||item.id!=="signature");
+  const settingsNav=()=>window.seed342Account?NAV.filter(n=>['account','privacy','personalization','accessibility','support','logout'].includes(n.id)||n.id==='members'&&window.seed342Account.linked()).map(n=>n.id==='account'?{...n,sub:'Administración institucional'}:n.id==='privacy'?{...n,sub:'Clave de vinculación'}:n):settingsWorkspace?WORKSPACE_NAV:NAV.filter(item=>(session?.role!=="admin"||item.id!=="signature")&&(session?.role!=="superadmin"||item.id!=="support"));
   let selectedMember="";
   let memberChat="";
   let pendingSignature=null;
@@ -47402,6 +47413,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
   function renderLogout(){return `<div class="hcSettingsPage">${hero("Cerrar sesión","Finaliza la sesión actual en este navegador.")}<div class="hcSettingsCard" style="max-width:620px;"><div class="hcSettingsCardTitle">Salir de Hospitalito</div><div class="hcSettingsCardSub">No elimina historias clínicas ni desconfigura la institución del equipo.</div><div class="hcSettingsActions"><button class="hcSettingsBtn danger" id="hcsLogout" type="button">Cerrar sesión</button></div></div></div>`;}
   function renderSection(id){
     const box=document.getElementById("hcSettingsContent");if(!box)return;
+    if(id==='support')return window.report346(box);
     if(window.seed342Account&&!['personalization','accessibility'].includes(id)){
       const account=window.seed342Account, linked=account.linked();
       if(id==='account')return account.profile(box);
@@ -47440,6 +47452,7 @@ body.hcUiReduceMotion #hcSettingsModal *,body.hcUiReduceMotion #hcSettingsModal 
       return window.chat345(box,{viewer:meName(),peer:memberChat||undefined,role:roleLabel,profile:m=>{selectedMember=m.username;memberChat="";renderSection("members")}})
     }
     box.innerHTML=(map[id]||renderAccount)();
+    if(id==='notifications')window.alerts346(box);
     if(id==="members"&&!selectedMember&&!settingsWorkspace&&session&&!session.localSeed&&session.role!=="superadmin"){
       const button=document.createElement("button");
       button.type="button";button.className="hcSettingsBtn";button.id="hc289Professionals";
@@ -48950,6 +48963,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
     if(!u||!p){hcLoginMessage?.('Completá usuario y contraseña.');return;}
     hcLoginMessage?.('Ingresando…','info');hcBackendSetStatus?.('Supabase · autenticando…','warn');
     try{
+      if(/^prueba\//i.test(u))return await window.demo346(u.slice(7),p);
       const a=await quickLogin(u,p),institutions=Array.isArray(a.institutions)?a.institutions:[];
       if(!a.token||!a.user)throw Error('Supabase no devolvió una sesión válida.');
       window.fresh344?.(a);
@@ -49270,7 +49284,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 345;
+  const CURRENT_VERSION = 346;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -51176,11 +51190,12 @@ const alarmKey=()=>`hc.alertPreferences.v283.${institution()}.${session?.usernam
 function alarmPrefs(){try{return{sound:true,vibrate:false,...JSON.parse(localStorage.getItem(alarmKey())||'{}')}}catch{return{sound:true,vibrate:false}}}
 async function unlockAudio(){try{if(!audio){const A=window.AudioContext||window.webkitAudioContext;if(A)audio=new A()}if(audio?.state==='suspended')await audio.resume()}catch(_){}}
 document.addEventListener('pointerdown',unlockAudio,{passive:true});
-async function playAlarm(force=false){const p=alarmPrefs();if(p.sound){await unlockAudio();if(audio?.state==='running'){for(const delay of [0,.22]){const osc=audio.createOscillator(),gain=audio.createGain(),at=audio.currentTime+delay;osc.frequency.value=880;osc.connect(gain);gain.connect(audio.destination);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.11,at+.01);gain.gain.linearRampToValueAtTime(0,at+.12);osc.start(at);osc.stop(at+.13)}}}if(p.vibrate&&typeof navigator.vibrate==='function')navigator.vibrate([110,100,110]);}
+async function playAlarm(force=false){const p=alarmPrefs();if(p.sound){await unlockAudio();if(audio?.state==='running'){for(const delay of [0,.26,.52]){const osc=audio.createOscillator(),gain=audio.createGain(),at=audio.currentTime+delay;osc.frequency.value=880;osc.connect(gain);gain.connect(audio.destination);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.11,at+.01);gain.gain.linearRampToValueAtTime(0,at+.12);osc.start(at);osc.stop(at+.13)}}}if(p.vibrate&&typeof navigator.vibrate==='function')navigator.vibrate([160,100,160,100,160]);}
 window.hc283PlayAlarm=playAlarm;
 function alarmSettings(){const p=alarmPrefs();modal('Avisos de enfermería · este dispositivo',`<p>Dos toques breves al recibir una nueva tarea o alarma de prescripciones. Los avisos visuales siguen apareciendo.</p><label><input id="hc283Sound" type="checkbox" ${p.sound?'checked':''}> Sonido</label><label><input id="hc283Vibrate" type="checkbox" ${p.vibrate?'checked':''} ${typeof navigator.vibrate==='function'?'':'disabled'}> Vibración en celular</label><p class="muted">${typeof navigator.vibrate==='function'?'La vibración depende del dispositivo y sus permisos.':'Este navegador no ofrece vibración. Podés usar sonido.'} Activá el sonido tocando la pantalla. Los avisos funcionan mientras Hospitalito está abierto; el navegador puede suspenderlos en segundo plano.</p><div class="hc283Actions"><button class="btn" id="hc283AlarmSave">Guardar preferencias</button><button class="btn" id="hc283AlarmTest">Probar dos toques</button></div>`);const save=()=>localStorage.setItem(alarmKey(),JSON.stringify({sound:$('#hc283Sound').checked,vibrate:$('#hc283Vibrate').checked}));$('#hc283AlarmSave').onclick=()=>{save();$('#hc283Modal').remove()};$('#hc283AlarmTest').onclick=()=>{save();playAlarm(true)}}
 window.hc283NurseSignals=function(){if(session?.role!=='enfermero')return;const scope=alarmKey();if(scope!==alarmScope){alarmScope=scope;try{seenTasks=new Set(JSON.parse(localStorage.getItem(scope+'.seen')||'[]'))}catch{seenTasks=new Set()}}const cl=getClinical(),currentTasks=new Set();for(const adm of getRegistry()){if(adm.active===false)continue;const pid=adm.patientId,items=cl[pid]?.prescripciones?.infusionesContinuas||[];for(const t of hcNursePrescriptionTasks(hc340Current(cl[pid],items))){const item=items.find(x=>x.id===t.itemId)||{},stamp=t.kind==='visto'?item.pendingNurseAt:t.kind==='preparado'||t.kind==='hidratacion'?item.currentPreparedStartedAt||item.currentBagStartedAt:t.label+'|'+hcCurrentMedicationPlanDate();currentTasks.add(`${pid}|${t.itemId}|${t.kind}|${stamp}`)}}const fresh=[...currentTasks].some(k=>!seenTasks.has(k));if(fresh&&Date.now()-lastAlarm>1000){lastAlarm=Date.now();playAlarm()}for(const k of currentTasks)seenTasks.add(k);if(seenTasks.size>2000)seenTasks=new Set([...seenTasks].slice(-1500));try{localStorage.setItem(scope+'.seen',JSON.stringify([...seenTasks]))}catch{}};
-function decorate(){augmentLogo();if(medTab==='hemoterapia')bloodButtons();if(medTab==='consentimientos')consentPanel();if(session?.role==='enfermero'&&!$('#hc283AlarmTop')){const b=document.createElement('button');b.id='hc283AlarmTop';b.className='btn small';b.type='button';b.textContent='Sonido / vibración';b.onclick=alarmSettings;$('#hc231NotifyBtn')?.after(b)}else if(session?.role!=='enfermero')$('#hc283AlarmTop')?.remove();}
+function decorate(){augmentLogo();if(medTab==='hemoterapia')bloodButtons();if(medTab==='consentimientos')consentPanel();}
+window.nurse346={alarmPrefs,alarmKey,playAlarm};
 const render=window.renderMed;window.renderMed=renderMed=function(){const r=render.apply(this,arguments);decorate();applyReadOnly();return r};
 for(const name of ['renderMedPanel','renderNUT','renderHEM','renderKINE']){const f=window[name];if(typeof f==='function')window[name]=function(){const r=f.apply(this,arguments);decorate();applyReadOnly();return r}}
 let decorationPending=false;const observer=new MutationObserver(()=>{if(decorationPending)return;decorationPending=true;setTimeout(()=>{decorationPending=false;observer.disconnect();try{decorate()}finally{observer.observe(document.body,{childList:true,subtree:true})}},100)});observer.observe(document.body,{childList:true,subtree:true});setInterval(()=>{if(!document.hidden)hc283NurseSignals()},1500);
@@ -52344,6 +52359,7 @@ async function assisted344(saved){
  frame.querySelector('[name=dob]').max=new Date().toLocaleDateString('sv-SE');
  frame.querySelector('[name=name]').focus();
  const f=el.querySelector('form'),msg=f.querySelector('[role=status]');
+ if(!scope&&!site&&session?.role==='superadmin')window.trial346(f,msg,true);
  f.onsubmit=async e=>{
   e.preventDefault();if(!active()||f.inert)return;
   const values=Object.fromEntries(new FormData(f));values.username=values.username.trim().toLowerCase();values.confirmedData=true;
@@ -52753,7 +52769,8 @@ async function clientAccount(section){
    el.classList.add('hc314Settings');
    window.HC310.bindSettings(el,window.hc289ClientAccount);
    return el;
- };if(section==='logout'){await logoutClient();return;}if(section==='settings'){panel('Apariencia',window.hc289Personalization());return;}if(section==='privacy'){const el=panel('Seguridad de la cuenta','<p>La sesión se mantiene en este dispositivo al cambiar de aplicación. Podés salir desde Cuenta → SALIR.</p><form class="hc289Form"><label class="hc289Full">Contraseña actual<input name="currentPassword" type="password" autocomplete="current-password" required></label><label class="hc289Full">Nueva contraseña<input name="newPassword" type="password" autocomplete="new-password" minlength="10" required></label><button type="submit">Cambiar contraseña</button><p role="status"></p></form>'+alias343());el.querySelector('form').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{await window.hc230AuthRequest('changePassword',{token:token(),...Object.fromEntries(new FormData(e.target))});e.target.reset();el.querySelector('[role=status]').textContent='Contraseña actualizada.';},el.querySelector('[role=status]'));};return;}if(section==='notifications'){return window.hc296Notifications({fullscreen:true});}
+ };if(section==='support'){window.report346(panel('Reportar un error','').querySelector('.hcSettingsStage'));return}
+ if(section==='logout'){await logoutClient();return;}if(section==='settings'){panel('Apariencia',window.hc289Personalization());return;}if(section==='privacy'){const el=panel('Seguridad de la cuenta','<p>La sesión se mantiene en este dispositivo al cambiar de aplicación. Podés salir desde Cuenta → SALIR.</p><form class="hc289Form"><label class="hc289Full">Contraseña actual<input name="currentPassword" type="password" autocomplete="current-password" required></label><label class="hc289Full">Nueva contraseña<input name="newPassword" type="password" autocomplete="new-password" minlength="10" required></label><button type="submit">Cambiar contraseña</button><p role="status"></p></form>'+alias343());el.querySelector('form').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{await window.hc230AuthRequest('changePassword',{token:token(),...Object.fromEntries(new FormData(e.target))});e.target.reset();el.querySelector('[role=status]').textContent='Contraseña actualizada.';},el.querySelector('[role=status]'));};return;}if(section==='notifications'){return window.hc296Notifications({fullscreen:true});}
  if(section==='reminders'){
    const el=panel('Avisos de turnos','<h3>Recordatorios de mis turnos</h3><label class="hc289Check"><input type="checkbox"> Mostrar avisos emergentes en este dispositivo</label><p role="status"></p>');
    window.HC311.editPatientReminders(el);return;
@@ -54798,7 +54815,7 @@ body :is(#hc289Portal,#hc289Dialog) .hc289Slots button[aria-pressed=true] {
     return {render};
   }
 
-  function settingsMarkup(content, selected, sections = {account:'Perfil',settings:'Apariencia',privacy:'Seguridad',reminders:'Avisos de turnos'}) {
+  function settingsMarkup(content, selected, sections = {account:'Perfil',settings:'Apariencia',privacy:'Seguridad',reminders:'Avisos de turnos',support:'Reportar un error'}) {
     return '<div class="hcSettingsShell hc310Settings"><nav class="hcSettingsNav" aria-label="Configuración"><button type="button" class="hcSettingsNavBtn" data-activity337>Mi actividad</button>'+
       Object.entries(sections).map(([key,label])=>'<button type="button" data-client-settings="'+key+'"'+
         ' class="hcSettingsNavBtn'+(key===selected?' active':'')+'"'+(key===selected?' aria-current="page"':'')+'>'+E(label)+'</button>').join('')+'</nav>'+
@@ -57271,6 +57288,7 @@ window.pro342=professionalSignup;
 function professionalSignup(onCreated342){
  const el=dialog('Registro de profesional de la salud','<p>Tu cuenta es personal e independiente de las instituciones. Usá tu correo electrónico para confirmar el alta e iniciar sesión. Los permisos institucionales se otorgan por separado.</p><form class="hc289Form hc322Form" data-professional-signup><label class="hc289Full">Apellido y nombre<input name="name" autocomplete="name" required maxlength="150"></label><label>DNI<input name="dni" inputmode="numeric" required pattern="[0-9]{6,8}" maxlength="8"></label><label>CUIL<input name="cuil" inputmode="numeric" required placeholder="XX-XXXXXXXX-X" maxlength="13"></label><label>Correo electrónico<input type="email" name="email" autocomplete="email" required maxlength="100"></label><label>Rol<select name="role" required><option value="">Seleccionar rol</option>'+Object.entries(roles).map(([r,l])=>'<option value="'+r+'">'+E(l)+'</option>').join('')+'</select></label><label>Título profesional<input name="professionalTitle" required maxlength="200"></label><label>Número de matrícula<input name="licenseNumber" required maxlength="160"></label><label>Entidad que otorga la matrícula<input name="licenseIssuer" required maxlength="200"></label><label>Especialidad<input name="specialty" required maxlength="200" placeholder="Ej.: Clínica médica"></label><label>Entidad de consulta de habilitación<input name="verificationEntity" required maxlength="200"></label><label class="hc289Full">Página web oficial de consulta<input type="url" name="verificationWebsite" required maxlength="500" placeholder="https://…"></label><fieldset class="hc289Full"><legend>Sello y firma</legend><p>Elegí una imagen o tomá una foto donde se vean claramente ambos.</p><input name="signatureFile" type="file" accept="image/*"><button type="button" data-remove-photo hidden>Quitar foto</button><img data-sign-preview class="hc322Signature" hidden alt="Vista previa del sello y la firma"><p data-image-status role="status"></p></fieldset><label>Creá tu contraseña<input name="password" type="password" required minlength="10" maxlength="200" autocomplete="new-password"></label><label>Repetí la contraseña<input name="repeat" type="password" required minlength="10" maxlength="200" autocomplete="new-password"></label><label class="hc289Full hc289Check"><input type="checkbox" name="confirmed" required>Declaro que los datos profesionales son propios y correctos. Autorizo su uso para mi cuenta. La declaración no acredita por sí sola la habilitación profesional.</label><button class="hc289Primary hc289Full" type="submit">Crear cuenta profesional</button><p class="hc289Full" data-status role="status"></p></form>');
  const f=q('form',el),status=q('[data-status]',el),preview=q('[data-sign-preview]',el),imgStatus=q('[data-image-status]',el);let signature='',job=0;
+ if(onCreated342&&session?.role==='superadmin')window.trial346(f,status,false);
  const issuer='Consejo de Médicos de la Provincia de Córdoba',site='https://cmpc.org.ar/';
  f.elements.role.onchange=()=>{for(const [key,value] of Object.entries({licenseIssuer:issuer,verificationEntity:issuer,verificationWebsite:site})){const input=f.elements[key];if(f.elements.role.value==='medico'){if(!input.value)input.value=value;}else if(input.value===value)input.value='';}};
  f.elements.signatureFile.onchange=async()=>{const file=f.elements.signatureFile.files?.[0];if(!file)return;const version=++job;signature='';preview.hidden=true;imgStatus.textContent='Preparando imagen…';try{const result=await compressSignature(file);if(version!==job||!el.isConnected)return;signature=result;preview.src=result;preview.hidden=false;q('[data-remove-photo]',el).hidden=false;imgStatus.textContent='Foto lista.';}catch(e){if(version===job)imgStatus.textContent=e.message;}};
@@ -57348,7 +57366,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v345';document.title='Hospitalito · Historia Clínica Digital · v345';
+window.HC_DEMO_VERSION='v346';document.title='Hospitalito · Historia Clínica Digital · v346';
 })();
 
 </script>
@@ -59136,6 +59154,7 @@ window.HC335=(()=>{
      };
      const weightKg=number(f.elements.kg.value,'el peso en kg',1000);
      const heightCm=f.elements.cm.value.trim()||last.heightCm?number(f.elements.cm.value,'la talla en cm',300):'';
+     const issue346=measureError346(weightKg,heightCm);if(issue346)throw Error(issue346);
      if(!confirm('Confirmá '+weightKg+' kg'+(heightCm?' y '+heightCm+' cm':'')+' para '+buildPatientDisplayName(findPatient(pid))+'. Las dosis ya indicadas se conservan.'))return;
      const record={id:crypto.randomUUID(),admission:key,author:me.username,updatedAt:new Date().toISOString(),weightKg,heightCm,bmi:calcBMI(weightKg,heightCm)};
      const rx=cur.prescripciones??={infusionesContinuas:[]};
@@ -59174,6 +59193,7 @@ window.HC335=(()=>{
      };
    }
    const label={slow:'Actualizando la historia…',offline:'Sin conexión. Historia sin verificar.',timeout:'El servidor tardó demasiado en actualizar esta historia.',local:'El equipo no pudo guardar la actualización.'};
+   el.dataset.pending=String(!need);el.hidden=!need&&window.quiet346?.()===true;
    el.firstElementChild.textContent=need?(label[pending.get(String(selectedPatientId))]||'No se pudo actualizar esta historia.')+' Verificá los datos antes de indicar.':'Sincronización pendiente. Los datos pueden estar desactualizados en este u otros equipos.';
  };
  window.addEventListener('offline',()=>{if(session)HC335.warn(null)});
@@ -59472,6 +59492,7 @@ window.HC335=(()=>{
    '<nav aria-label="Clientes">'+Object.entries(kinds).map(([k,title])=>'<button type="button" class="btn" data-kind="'+k+'" aria-pressed="'+(kind===k)+'">'+title+'</button>').join('')+'</nav>'+
    '<div class="search335"><input type="search" aria-label="Buscar clientes" placeholder="Buscar clientes" value="'+esc(search)+'">'+
    '<button class="btn primary" data-new aria-label="'+(kind==='institution'?'Registrar institución':kind==='professional'?'Nuevo profesional':'Nuevo cliente')+'"><span class="wide337">'+(kind==='institution'?'Registrar institución':kind==='professional'?'Nuevo profesional':'Nuevo cliente')+'</span><span class="short337">'+(kind==='institution'?'Registrar':kind==='professional'?'Nuevo profesional':'Nuevo')+'</span></button></div><div class="list337"><span role="status" data-total></span><button type="button" data-tests hidden></button></div><div data-list></div>';
+   const inbox=document.createElement('button');inbox.className='btn';inbox.type='button';inbox.textContent='Reportes de errores';inbox.onclick=window.inbox346;q('[data-tools]').parentElement.parentElement.after(inbox);
    q('[data-tools]').onclick=tools337;
    q('[data-admin]').onclick=technical;q('[data-reload]').onclick=load;
    q('[data-money]').onclick=()=>{window.hc284OpenFinance();watchFinance()};
@@ -60394,6 +60415,197 @@ body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important
    if(!site&&!members.length){head.textContent='Agregá un contacto para comenzar.';form.hidden=true;return}
    if(entry!==undefined||!narrow())choose(m||(!site?members[0]:null)||null,entry!==undefined)
   }).catch(e=>{if(isLive())list.textContent=e.message})
+ };
+})();
+</script>
+<style id="layout346">
+#previous346>summary{list-style:none;display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:750;min-height:40px}
+#previous346>summary::-webkit-details-marker{display:none}
+#previous346>summary:before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(-45deg);margin-inline:4px;transition:transform .18s ease}
+#previous346[open]>summary:before{transform:rotate(45deg)}
+#previous346 .hc308EvolutionRow{width:100%}
+#previous346 .hc308EvolutionRow>span:first-child{flex-wrap:wrap;overflow-wrap:anywhere}
+#previous346 #evoViewer{max-height:40vh;overflow:auto}
+.tools346{display:grid;gap:12px;margin-block:10px;max-width:720px;overflow-wrap:anywhere;text-align:left}
+.tools346 label{display:grid;gap:6px}
+.tools346 label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px}
+.tools346 button{justify-self:start}
+.tools346 p,.tools346 h2,.sheet346 h2{margin:0}
+.tools346 textarea{width:100%;resize:vertical}
+.sheet346{width:min(94vw,680px);max-height:89dvh;box-sizing:border-box;overflow:auto;padding:20px;border-radius:18px}
+.sheet346::backdrop{background:#06192db0}
+.sheet346 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.sheet346 button{margin:3px}
+@layer surfaces341{
+body #sync335[hidden],body .tools346 [hidden],body #evoEditorWrap :is(.save346,.saveFree346)[hidden]{display:none!important}
+body .sheet346{background:var(--paper341)!important;color:var(--ink341)!important}
+body .tools346,body .tools346 :is(label,p,h2,small){color:var(--ink341)!important}
+body #medPanel #medPres .hint346{font-weight:600!important;color:var(--ink341)!important;font-size:12px!important;line-height:1.45;margin:4px 0}
+body #medPanel #medPres .hcRxModeChooser{background:var(--paper341)!important;color:var(--ink341)!important;padding:12px}
+body #medPanel #medPres .hcRxModeChooser :is(.hcRxModeChooserTitle,summary,details,div){color:var(--ink341)!important}
+body input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]){color-scheme:dark!important}
+body:is([data-hc289-mode=light],[data-hc-theme=light]:not([data-hc289-mode])) input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]){color-scheme:light!important}
+body input::-webkit-calendar-picker-indicator{width:1.18em!important;height:1.18em!important;min-width:16px;cursor:pointer;filter:none!important;opacity:1!important;padding:2px!important}
+body input[type=file]::file-selector-button{font:inherit;font-weight:600;background:var(--control341)!important;color:var(--ink341)!important;border:0;border-radius:8px;padding:.55em .8em;cursor:pointer;margin-inline-end:8px}
+body #appMed #medPanel .q338:is(.red,.green){background:var(--pill)!important;color:white!important}
+body #appMed #medPanel .q338:is(.red,.green) :is(.qOpen,.qTime,.qDetails,small,b,strong,span,.qPrint){color:white!important;background:transparent!important;opacity:1!important}
+body #appMed #medPanel .q338:is(.red,.green) .qTag{background:white!important;color:var(--pill)!important}
+body #medPanel .medModuleTabs .tab:is(.doctorModuleUnread,.hc288VancoUnread,.hcNurseTabAlert,.hcImageTabAlert){display:inline-flex!important;align-items:center!important;justify-content:center;gap:6px;min-width:max-content!important;padding-inline:9px!important}
+body #medPanel .medModuleTabs .tab:is(.doctorModuleUnread,.hc288VancoUnread,.hcNurseTabAlert,.hcImageTabAlert)::after{position:static!important;transform:none!important;flex:none!important;margin:0!important;width:21px!important;height:21px!important}
+body #medPanel #medPres .prListItem.hcNurseItemAlert,body #medCenso .censoItem.hcNursePatientAlert:not(.active),body #medPanel .medModuleTabs .tab.hcNurseTabAlert:not(.active){background:#ffdb98!important;color:#361a00!important}
+body #medPanel #medPres .prListItem.hcNurseItemAlert :is(span,div,strong,b,small):not(button *,[class*=Dot],[class*=dot]),body #medCenso .hcNursePatientAlert:not(.active) :is(span,div){color:#361a00!important}
+body #medPanel #medPres .prListItem.hcNurseItemAlert:before{content:'¡Pendiente!';display:inline-block;padding:4px 8px;border-radius:7px;background:#9e2810;color:white;font-weight:750;grid-column:1/-1;font-size:12px}
+@media(prefers-reduced-motion:no-preference){
+ body #medPanel .medModuleTabs .tab.hcNurseTabAlert::after,body #medPanel #medPres .hcNurseItemAlert:before{animation:signal346 1.45s ease-in-out infinite alternate!important}
+}
+@media(prefers-reduced-motion:reduce){body #previous346 summary:before{transition:none!important}}
+@media(max-width:900px){
+ body :is(#appAdmin,#seed342),body :is(#appAdmin,#seed342) .adminMainCard{min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+ body :is(#appAdmin,#seed342) .tabs.adminModuleTabs{display:flex!important;flex-flow:row nowrap!important;justify-content:flex-start!important;overflow:auto hidden!important;max-width:100%!important;min-width:0!important;width:100%!important;box-sizing:border-box!important;touch-action:pan-x pan-y!important;overscroll-behavior-x:contain;gap:6px!important;scroll-padding-inline:8px}
+ body :is(#appAdmin,#seed342) .tabs.adminModuleTabs .tab{flex:none!important;white-space:nowrap!important;width:auto!important;min-height:44px!important;touch-action:pan-x pan-y!important}
+}
+}
+@keyframes signal346{from{filter:brightness(.95)}to{filter:brightness(1.25) drop-shadow(0 0 3px #ff9800)}}
+</style>
+<script>
+(()=>{
+ const el=(tag,cls='',text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n};
+ const btn=(label,click)=>{const b=el('button','btn',label);b.type='button';b.onclick=click;return b};
+ const call=(task,props={})=>setupCall341('support',{...props,task});
+ const key=()=> 'hc346.quiet.'+JSON.stringify([session?.institutionId,session?.username]);
+ window.quiet346=()=>localStorage.getItem(key())==='1';
+ window.alerts346=root=>{
+   const panel=el('section','hcSettingsCard tools346');
+   panel.innerHTML='<strong>Sincronización</strong><label><input type="checkbox"> Ocultar el cartel amarillo de sincronización pendiente</label><small>El indicador de estado y los errores al actualizar una historia siguen visibles en este equipo.</small>';
+   const toggle=panel.querySelector('input');
+   toggle.checked=quiet346();
+   toggle.onchange=()=>{
+    localStorage.setItem(key(),toggle.checked?'1':'0');
+    const banner=document.querySelector('#sync335[data-pending=true]');if(banner)banner.hidden=toggle.checked;
+   };
+   (root.querySelector('.hcSettingsPage')||root).prepend(panel);
+   if(session?.role!=='enfermero')return;
+   const {alarmKey,alarmPrefs,playAlarm}=window.nurse346;
+   const prefs=alarmPrefs(),a=el('section','hcSettingsCard tools346');
+   a.append(el('strong','','Alarmas de Enfermería'));
+   for(const [name,text] of [['sound','Sonido'],['vibrate','Vibración']]){
+     const l=el('label'),c=el('input');c.type='checkbox';c.checked=!!prefs[name];c.disabled=name==='vibrate'&&!navigator.vibrate;
+     c.onchange=()=>{prefs[name]=c.checked;localStorage.setItem(alarmKey(),JSON.stringify(prefs));if(c.checked)playAlarm(true)};
+     l.append(c,text+(c.disabled?' · no disponible en este equipo':''));a.append(l);
+   }
+   a.append(btn('Probar alarma',()=>playAlarm(true)),el('small','','Las alertas visuales siguen activas. El navegador puede suspender los avisos en segundo plano.'));
+   panel.before(a);
+ };
+ window.report346=(root,trial)=>{
+   const seed=window.seed342Account,token=trial||seed?'':token343();
+   const f=el('form','hcSettingsCard tools346');
+   f.innerHTML='<h2>Reportar un error</h2><p>El equipo de Hospitalito recibirá tu reporte junto con tu usuario. No incluyas nombres de pacientes, documentos, datos clínicos ni contraseñas.</p><label>Tipo de problema<select name="area"><option>Funcionamiento</option><option>Interfaz</option><option>Cálculo</option><option>Sincronización</option><option>Otro</option></select></label><label>¿Qué ocurrió?<textarea required name="description" rows="5" minlength="6" maxlength="1800" placeholder="Indicá la sección, los pasos y qué esperabas ver."></textarea></label><button class="btn primary" type="submit">Enviar reporte</button><span role="status"></span>';
+   root.replaceChildren(f);
+   let prev='',id;
+   f.onsubmit=async e=>{
+    e.preventDefault();if(f.inert)return;
+    const status=f.querySelector('[role=status]'),body=f.elements.description.value.trim(),area=f.elements.area.value;
+    if(!id||area+body!==prev){id=crypto.randomUUID();prev=area+body}
+    f.inert=true;status.textContent='Enviando…';
+    try{
+      const args={task:'send',area,body,id};
+      const r=seed?await seed.support(args):await call('send',{...args,token,trial});
+      if(!r.result?.sent)throw Error('Sin confirmación.');
+      status.textContent='Reporte recibido por Hospitalito · '+id.slice(0,8);f.reset();id=null;
+    }catch(err){status.textContent=err.message}finally{f.inert=false}
+   };
+ };
+ function sheet(title,end){
+   const d=el('dialog','sheet346'),body=el('section'),head=el('header');
+   const close=btn(end?'Salir':'×',()=>d.close());close.setAttribute('aria-label',end?'Salir':'Cerrar');
+   head.append(el('h2','',title),close);d.append(head,body);document.body.append(d);
+   d.onclose=()=>{d.remove();end?.()};d.showModal();return body;
+ }
+ window.inbox346=()=>{
+   const root=sheet('Reportes de errores'),token=token343();
+   let state='open',offset=0;
+   async function load(id){
+     if(!root.isConnected||token!==token343()||session?.role!=='superadmin'){root.closest('dialog')?.close();return}
+     root.replaceChildren(el('p','','Consultando…'));
+     try{
+       if(id)await call('resolve',{id,token});
+       const {result:{items}}=await call('list',{state,offset,token});
+       if(!root.isConnected||token!==token343())return;
+       root.replaceChildren(btn(state==='open'?'Ver resueltos':'Ver pendientes',()=>{state=state==='open'?'done':'open';offset=0;load()}),btn('Actualizar',()=>load()));
+       if(!items.length)root.append(el('p','','Sin reportes en esta página.'));
+       for(const item of items.slice(0,25)){
+         const row=el('article','hcSettingsCard tools346');
+         row.append(el('strong','',item.area+' · '+item.id.slice(0,8)),el('small','',item.actor+' · '+new Date(item.created).toLocaleString()),el('div','',item.description));
+         if(!item.resolved)row.append(btn('Marcar resuelto',()=>load(item.id)));root.append(row);
+       }
+       if(offset)root.append(btn('Anterior',()=>{offset-=25;load()}));
+       if(items.length>25)root.append(btn('Siguiente',()=>{offset+=25;load()}));
+     }catch(e){root.replaceChildren(el('p','',e.message),btn('Volver a consultar',()=>load()))}
+   }
+   load();
+ };
+ window.trial346=(form,msg,client)=>{
+   const token=token343(),holder=el('section','hc289Full full345 tools346');
+   holder.innerHTML='<label><input type="checkbox"> Usuario de prueba</label><div hidden><p>Usá datos ficticios. Acceso independiente con prueba/usuario para ensayar turnos. Sin acceso a instituciones, historias ni correo de verificación.</p><label>Usuario<input autocomplete="off" pattern="[a-zA-Z0-9._\\-]{1,64}" placeholder="Ej. ensayo01" required disabled></label></div>';
+   const box=holder.querySelector('div'),c=holder.querySelector('input'),alias=box.querySelector('input');
+   const was=[...form.elements].filter(x=>x.name&&!['password','role'].includes(x.name));
+   const opts=was.map(x=>[x,x.required]),dni=form.elements.dni,pw=form.elements.password,mail=client?form.elements.username:form.elements.email;
+   const intro=form.previousElementSibling, submit=form.querySelector('[type=submit]');
+   const attrs=[dni,pw].map(x=>[x,['minlength','pattern','maxlength','placeholder'].map(k=>[k,x.getAttribute(k)])]);
+   const hint=client?mail.closest('label').querySelector('small'):null;
+   form.prepend(holder);
+   c.onchange=()=>{
+     const on=c.checked;box.hidden=alias.disabled=!on;msg.textContent='';
+     if(intro?.matches('p'))intro.hidden=on;
+     if(hint)hint.hidden=on;
+     for(const [x,required] of opts)x.required=required&&!on;
+     for(const [x,list] of attrs)for(const [k,v] of list)if(!on&&v!==null)x.setAttribute(k,v);else x.removeAttribute(k);
+     if(on){dni.pattern='[0-9]+';dni.placeholder='Automático si lo dejás vacío';pw.placeholder='Contraseña de prueba';alias.focus()}
+     for(const x of [form.elements.confirmedData,form.elements.confirmed,form.elements.repeat].filter(Boolean))x.closest('label').hidden=on;
+   };
+   form.addEventListener('submit',async e=>{
+     if(!c.checked)return;
+     e.preventDefault();e.stopImmediatePropagation();
+     if(form.inert||token!==token343()||session?.role!=='superadmin')return;
+     const fields=Object.fromEntries(new FormData(form));delete fields.password;delete fields.repeat;delete fields.signatureFile;
+     if(client){fields.role='cliente';fields.email=mail.value}
+     form.inert=true;msg.textContent='Creando usuario de prueba…';
+     try{
+      const {result}=await call('create',{token,alias:alias.value,doc:dni.value,password:pw.value,fields});
+      pw.value='';msg.textContent='Cuenta de prueba creada. Ingresá con '+result.username+' · DNI '+result.doc;
+      submit.disabled=true;form.addEventListener('input',()=>submit.disabled=false,{once:true});
+     }catch(err){msg.textContent=err.message}finally{form.inert=false}
+   },true);
+ };
+ window.demo346=async(alias,password)=>{
+   const {account,trial}=await call('login',{alias,password});
+   document.getElementById('loginPass').value='';hcLoginMessage('');
+   const root=sheet('Prueba · '+account.name,()=>call('end',{trial}).catch(()=>{})),isClient=account.role==='cliente';
+   const main=el('div'),status=el('p');status.role='status';
+   root.append(el('p','','Agenda de ensayo · '+(roles343[account.role]||account.role)+' · Solo datos ficticios'),btn('Actualizar agenda',()=>load()),btn('Configuración · Reportar un error',()=>report346(main,trial)),status,main);
+   async function load(task='agenda',args={}){
+     if(main.inert)return;
+     main.inert=true;status.textContent='Consultando…';
+     try{
+       const {result}=await call(task,{trial,...args});
+       if(result.conflict){status.textContent='Turno ocupado. Elegí otro horario.';return}
+       status.textContent='';main.replaceChildren();
+       if(isClient&&result.workers?.length){
+         const f=el('form','tools346');
+         f.innerHTML='<label>Profesional de prueba<select></select></label><label>Fecha y hora<input type="datetime-local" required></label><button class="btn primary">Solicitar turno</button>';
+         const select=f.querySelector('select');for(const w of result.workers)select.add(new Option(w,w));
+         f.onsubmit=e=>{e.preventDefault();load('book',{alias:select.value,slot:new Date(f.querySelector('input').value).toISOString()})};
+         main.append(f);
+       }else if(isClient)main.append(el('p','','Falta crear un profesional de prueba.'));
+       if(!result.agenda.length)main.append(el('p','','Sin turnos registrados.'));
+       for(const b of result.agenda){
+         const row=el('div','hcSettingsCard tools346',new Date(b.slot).toLocaleString()+' · '+(isClient?b.worker:b.client)+' · '+(b.accepted?'Confirmado':'Solicitado'));
+         if(!isClient&&!b.accepted)row.append(btn('Confirmar',()=>load('accept',{id:b.id})));
+         main.append(row);
+       }
+     }catch(e){status.textContent=e.message}finally{main.inert=false}
+   }
+   await load();
  };
 })();
 </script>

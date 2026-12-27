@@ -1,0 +1,47 @@
+#previous346>summary{list-style:none;display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:750;min-height:40px}
+#previous346>summary::-webkit-details-marker{display:none}
+#previous346>summary:before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(-45deg);margin-inline:4px;transition:transform .18s ease}
+#previous346[open]>summary:before{transform:rotate(45deg)}
+#previous346 .hc308EvolutionRow{width:100%}
+#previous346 .hc308EvolutionRow>span:first-child{flex-wrap:wrap;overflow-wrap:anywhere}
+#previous346 #evoViewer{max-height:40vh;overflow:auto}
+.tools346{display:grid;gap:12px;margin-block:10px;max-width:720px;overflow-wrap:anywhere;text-align:left}
+.tools346 label{display:grid;gap:6px}
+.tools346 label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px}
+.tools346 button{justify-self:start}
+.tools346 p,.tools346 h2,.sheet346 h2{margin:0}
+.tools346 textarea{width:100%;resize:vertical}
+.sheet346{width:min(94vw,680px);max-height:89dvh;box-sizing:border-box;overflow:auto;padding:20px;border-radius:18px}
+.sheet346::backdrop{background:#06192db0}
+.sheet346 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.sheet346 button{margin:3px}
+@layer surfaces341{
+body #sync335[hidden],body .tools346 [hidden],body #evoEditorWrap :is(.save346,.saveFree346)[hidden]{display:none!important}
+body .sheet346{background:var(--paper341)!important;color:var(--ink341)!important}
+body .tools346,body .tools346 :is(label,p,h2,small){color:var(--ink341)!important}
+body #medPanel #medPres .hint346{font-weight:600!important;color:var(--ink341)!important;font-size:12px!important;line-height:1.45;margin:4px 0}
+body #medPanel #medPres .hcRxModeChooser{background:var(--paper341)!important;color:var(--ink341)!important;padding:12px}
+body #medPanel #medPres .hcRxModeChooser :is(.hcRxModeChooserTitle,summary,details,div){color:var(--ink341)!important}
+body input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]){color-scheme:dark!important}
+body:is([data-hc289-mode=light],[data-hc-theme=light]:not([data-hc289-mode])) input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]){color-scheme:light!important}
+body input::-webkit-calendar-picker-indicator{width:1.18em!important;height:1.18em!important;min-width:16px;cursor:pointer;filter:none!important;opacity:1!important;padding:2px!important}
+body input[type=file]::file-selector-button{font:inherit;font-weight:600;background:var(--control341)!important;color:var(--ink341)!important;border:0;border-radius:8px;padding:.55em .8em;cursor:pointer;margin-inline-end:8px}
+body #appMed #medPanel .q338:is(.red,.green){background:var(--pill)!important;color:white!important}
+body #appMed #medPanel .q338:is(.red,.green) :is(.qOpen,.qTime,.qDetails,small,b,strong,span,.qPrint){color:white!important;background:transparent!important;opacity:1!important}
+body #appMed #medPanel .q338:is(.red,.green) .qTag{background:white!important;color:var(--pill)!important}
+body #medPanel .medModuleTabs .tab:is(.doctorModuleUnread,.hc288VancoUnread,.hcNurseTabAlert,.hcImageTabAlert){display:inline-flex!important;align-items:center!important;justify-content:center;gap:6px;min-width:max-content!important;padding-inline:9px!important}
+body #medPanel .medModuleTabs .tab:is(.doctorModuleUnread,.hc288VancoUnread,.hcNurseTabAlert,.hcImageTabAlert)::after{position:static!important;transform:none!important;flex:none!important;margin:0!important;width:21px!important;height:21px!important}
+body #medPanel #medPres .prListItem.hcNurseItemAlert,body #medCenso .censoItem.hcNursePatientAlert:not(.active),body #medPanel .medModuleTabs .tab.hcNurseTabAlert:not(.active){background:#ffdb98!important;color:#361a00!important}
+body #medPanel #medPres .prListItem.hcNurseItemAlert :is(span,div,strong,b,small):not(button *,[class*=Dot],[class*=dot]),body #medCenso .hcNursePatientAlert:not(.active) :is(span,div){color:#361a00!important}
+body #medPanel #medPres .prListItem.hcNurseItemAlert:before{content:'¡Pendiente!';display:inline-block;padding:4px 8px;border-radius:7px;background:#9e2810;color:white;font-weight:750;grid-column:1/-1;font-size:12px}
+@media(prefers-reduced-motion:no-preference){
+ body #medPanel .medModuleTabs .tab.hcNurseTabAlert::after,body #medPanel #medPres .hcNurseItemAlert:before{animation:signal346 1.45s ease-in-out infinite alternate!important}
+}
+@media(prefers-reduced-motion:reduce){body #previous346 summary:before{transition:none!important}}
+@media(max-width:900px){
+ body :is(#appAdmin,#seed342),body :is(#appAdmin,#seed342) .adminMainCard{min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+ body :is(#appAdmin,#seed342) .tabs.adminModuleTabs{display:flex!important;flex-flow:row nowrap!important;justify-content:flex-start!important;overflow:auto hidden!important;max-width:100%!important;min-width:0!important;width:100%!important;box-sizing:border-box!important;touch-action:pan-x pan-y!important;overscroll-behavior-x:contain;gap:6px!important;scroll-padding-inline:8px}
+ body :is(#appAdmin,#seed342) .tabs.adminModuleTabs .tab{flex:none!important;white-space:nowrap!important;width:auto!important;min-height:44px!important;touch-action:pan-x pan-y!important}
+}
+}
+@keyframes signal346{from{filter:brightness(.95)}to{filter:brightness(1.25) drop-shadow(0 0 3px #ff9800)}}

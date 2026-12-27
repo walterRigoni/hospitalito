@@ -134,7 +134,7 @@ async function run() {
         if (route.request().url().includes('hospitalito-telemed')) {
           const office={enabled:true,rates:[{minutes:15,amount_cents:100000},{minutes:30,amount_cents:180000}],weekly:{days:Array.from({length:7},()=>({active:true}))}};
           if(b.action==='directory' && failDirectory) {failDirectory=false;return route.fulfill({status:503,json:{ok:false,error:'Conexión de prueba interrumpida'}});}
-          if(b.action==='directory')return route.fulfill({json:{ok:true,providers:[
+          if(b.action==='directory')return route.fulfill({json:{ok:true,cancellationPolicy:'Condiciones sintéticas de cancelación',providers:[
             {...provider,username:'qa',revision:1,trialAvailable:true,modes:{office,telemedicine:office,home:office}},
             ...[nearProvider,unmappedProvider].map(profile=>({...profile,modes:{office}}))
           ]}});
@@ -198,8 +198,8 @@ async function run() {
       await page.goto(site);
       await page.waitForSelector('#hc289RegisterLink');
       assert.equal(await page.locator('#loginWrap > .card #hc280DeviceLogin').count(),1);
-      assert.equal(await page.locator('#hc307Version').innerText(),'v'+html.match(/CURRENT_VERSION = (\d+);/)[1]);
-      assert.equal(await page.getByLabel('Contraseña',{exact:true}).count(),1);
+      assert.equal(await page.evaluate(()=>window.HC_DEMO_VERSION),'v'+html.match(/CURRENT_VERSION = (\d+);/)[1]);
+      assert.equal(await page.locator('#loginWrap').getByLabel('Contraseña',{exact:true}).count(),1);
       await capture(page,'ingreso-'+width);
       await page.evaluate(()=>{
         session={username:'qa308',role:'medico',institutionId:'inst',name:'Profesional de prueba'};
@@ -235,6 +235,7 @@ async function run() {
       await page.locator('#btnSaveEvoFree').click();
       assert((await page.evaluate(()=>getClinical().p.evolucionesFull.at(-1).prettyText)).includes('Texto de prueba'));
       assert(await page.locator('#evoEditorWrap').isHidden());
+      if(await page.locator('#previous346:not([open])').count())await page.locator('#previous346 summary').click();
       assert.equal(await page.locator('#evoOpenText').innerText(),'EVOLUCIÓN (TEXTO LIBRE)\n\nTexto de prueba');
       await page.locator('#evoList button').first().click();
       assert.equal(await page.locator('#evoList button[aria-pressed=true]').count(),1);
@@ -274,8 +275,7 @@ async function run() {
       }
       await capture(page,'evolucion-'+width);
       await centeredIcon(page.locator('#btnAccount'));
-      if(width<800)await page.locator('#btnAccount').tap();
-      else await page.locator('#btnAccount').hover();
+      await page.locator('#btnAccount').click();await page.locator('#hcSettingsContent .quick344').click();
       assert(await page.getByRole('group',{name:'Mi cuenta',exact:true}).isVisible());
       const menu=await page.locator('#hc289AccountMenu').boundingBox();
       assert(menu.x>=0&&menu.x+menu.width<=width+1);
@@ -298,6 +298,7 @@ async function run() {
       const accountMenu=page.locator('#hc289AccountMenu');
       const openProfessionalMenu=async()=>{
         if(width<800)await professionalAvatar.tap();else await professionalAvatar.click();
+        if(await page.locator("#hcSettingsContent .quick344").isVisible())await page.locator("#hcSettingsContent .quick344").click();
         await accountMenu.waitFor();
       };
       await openProfessionalMenu();
@@ -394,7 +395,7 @@ async function run() {
       await note.waitFor();
       assert.equal(await note.innerText(),'Borrador nuevo');
       await openProfessionalMenu();
-      await accountMenu.getByRole('menuitem',{name:'Avisos',exact:true}).click();
+      await accountMenu.getByRole('menuitem',{name:'Notificaciones',exact:true}).click();
       await page.locator('#hcSettingsContent').getByRole('button',{name:'Ver turno',exact:true}).click();
       await workspace.getByRole('heading',{name:'Paciente de domicilio'}).waitFor();
       assert.equal(await workspace.getAttribute('data-mode'),'home');
@@ -458,7 +459,7 @@ async function run() {
       await centeredIcon(portal.locator('.hc310SideToggle'));
       assert.equal(await portal.locator('[data-portal-section][aria-current=page]').count(),0);
       if(width<800){
-        await portal.getByRole('button',{name:'Opciones de cuenta'}).tap();
+        await profile.tap();await portal.locator('#hc289Dialog .quick344').click();
         await accountMenu.getByRole('menuitem',{name:'Perfil',exact:true}).click();
         await portal.locator('#hc289Dialog [data-client-settings=account]').waitFor();
         await portal.locator('#hc289Dialog [data-289-close]').click();
@@ -469,7 +470,7 @@ async function run() {
       }
       const accountPanel=portal.locator('#hc289Dialog');
       await accountPanel.getByRole('heading',{name:'Perfil',exact:true}).waitFor();
-      assert.equal(await accountPanel.locator('[data-client-settings]').count(),4);
+      assert.equal(await accountPanel.locator('[data-client-settings]').count(),5);
       assert.equal(await accountPanel.locator('[data-client-settings=account]').getAttribute('aria-current'),'page');
       const telephone=accountPanel.locator('[data-hc314-row=phone]');
       const pencil=telephone.getByRole('button',{name:'Editar Teléfono'});
@@ -500,7 +501,7 @@ async function run() {
       await rotateReverse.click();
       assert.equal(await backFrame.getAttribute('data-dni-turns'),'2');
       assert.equal(await frontFrame.getAttribute('data-dni-turns'),'2');
-      assert.equal(await backFrame.getAttribute('href'),identityPhotos[1].data);
+      assert.deepEqual(await backFrame.evaluate(async el=>{const i=new Image();i.src=el.href;await i.decode();return [i.naturalWidth,i.naturalHeight]}),[20,32]);
       if(width>800){
         const layout=await accountPanel.evaluate(el=>{
           const outer=el.getBoundingClientRect(),nav=el.querySelector('.hcSettingsNav').getBoundingClientRect(),stage=el.querySelector('.hcSettingsStage').getBoundingClientRect();
@@ -552,7 +553,7 @@ async function run() {
       await patientSettings.getByRole('checkbox',{name:/avisos emergentes/}).uncheck();
       assert.equal(await page.evaluate(()=>localStorage.getItem('hc311.patientReminders.test')),'off');
       await patientSettings.getByRole('button',{name:'Seguridad'}).click();
-      await patientSettings.getByLabel('Contraseña actual').waitFor();
+      await patientSettings.locator("input[name=currentPassword]").first().waitFor();
       await patientSettings.getByRole('button',{name:'Apariencia'}).click();
       await patientSettings.locator('[data-vmode=dark]').waitFor();
       await accountPanel.getByRole('button',{name:'Cerrar',exact:true}).click();

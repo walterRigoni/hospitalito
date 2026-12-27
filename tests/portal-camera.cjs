@@ -38,6 +38,7 @@ module.exports=async function run(options={}){
    return route.fulfill({status:404,body:''});
   });
   await page.goto(site);await page.locator('#hc289RegisterLink').click();
+  await page.locator(".hc322RegistrationChoices [data-patient]").click();
   const form=page.locator('#hc289Signup');
   const next=form.getByRole('button',{name:'Continuar',exact:true});
   const previous=form.getByRole('button',{name:'Anterior',exact:true});
@@ -127,6 +128,7 @@ module.exports=async function run(options={}){
   await next.click();
   check(await form.locator('[name=dni]').inputValue()==='99999991','OCR populates the review step without submitting');
   check(await form.locator('[name=name]').inputValue()==='PERSONA PRUEBA','OCR name is visible and editable on review');
+  await page.evaluate(()=>{window.hc323VerifyEmail=async()=>"synthetic-email-proof"});
   await form.locator('[name=name]').fill('PERSONA FICTICIA');await form.locator('[name=dni]').fill('99999991');await form.locator('[name=dob]').fill('1990-01-01');await form.locator('[name=confirmedData]').check();
   await form.locator('button[type=submit]').click();await page.locator('#hc289SignupStatus').filter({hasText:'Fallo de prueba'}).waitFor();
   check(registrations.length===1&&registrations[0].document.data.startsWith('data:image/jpeg;base64,')&&registrations[0].documentBack.data.startsWith('data:image/jpeg;base64,'),'Explicit registration converts both sources to server-compatible JPEGs');
