@@ -38,7 +38,7 @@ for(const width of [390,1280]){
  });
  await p.goto(url);await p.waitForSelector('#hc289RegisterLink');
  const login=async pass=>{await p.fill('#loginUser','admin');await p.fill('#loginPass',pass);await p.press('#loginPass','Enter')};
- const menu=async key=>{await p.click('#btnAccount');await p.evaluate(()=>hc344Menu());await p.click('#hc289AccountMenu [data-hc289-menu='+key+']')};
+ const menu=async key=>{if(phone)await p.tap('#btnAccount');else await p.hover('#btnAccount');await p.click('#hc289AccountMenu [data-hc289-menu='+key+']')};
  for(const mode of ['light','dark']){
  await p.evaluate(mode=>{localStorage.setItem('hc289.visual.local',JSON.stringify({mode,color:'blue'}));hc289ApplyVisual()},mode);
  await p.waitForTimeout(150);
@@ -72,7 +72,7 @@ for(const width of [390,1280]){
  assert.equal(await s.locator('[name=line1]').inputValue(),'Equipo A');
 
  await s.locator('form [data-tab=conf]').click();
- await p.click('#btnAccount');await p.waitForSelector('.hc318PortraitRow');
+ if(phone)await menu('account');else await p.click('#btnAccount');await p.waitForSelector('.hc318PortraitRow');
  await p.waitForSelector('.strip347 a[href="tel:+543511234567"]');
  await p.screenshot({path:'/tmp/profile344'+width+'.png'});
  await p.click('#hcSettingsCloseBtn');

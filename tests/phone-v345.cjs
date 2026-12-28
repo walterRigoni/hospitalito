@@ -39,7 +39,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    if(seed)await p.waitForFunction(()=>window.seed342Account?.linked());
    else{
      await p.click('[data-institution-id=A]');await p.waitForFunction(()=>session?.institutionId==='A');
-     await p.evaluate(()=>hc344Menu());
+     await p.hover('#btnAccount');
      const go=p.locator('[data-hc289-menu=institutions]');assert.equal(await go.innerText(),'Cambiar lugar de atención');await go.click();
      assert.equal(await p.locator('[data-hcs-section=institutions]').count(),1);
      await p.click('[data-hcs-switch-inst=B]');await p.waitForFunction(()=>session?.institutionId==='B');

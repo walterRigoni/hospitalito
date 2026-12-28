@@ -288,7 +288,7 @@ async function run() {
       }
       await capture(page,'evolucion-'+width);
       await centeredIcon(page.locator('#btnAccount'));
-      await page.locator('#btnAccount').click();await page.evaluate(()=>hc344Menu());
+      if(width<800)await page.tap('#btnAccount');else await page.hover('#btnAccount');
       assert(await page.getByRole('group',{name:'Mi cuenta',exact:true}).isVisible());
       const menu=await page.locator('#hc289AccountMenu').boundingBox();
       assert(menu.x>=0&&menu.x+menu.width<=width+1);
@@ -310,8 +310,7 @@ async function run() {
       await professionalAvatar.evaluate(button=>window.HC310.avatar(button,{}));
       const accountMenu=page.locator('#hc289AccountMenu');
       const openProfessionalMenu=async()=>{
-        if(width<800)await professionalAvatar.tap();else await professionalAvatar.click();
-        await page.evaluate(()=>hc344Menu());
+        if(width<800)await professionalAvatar.tap();else await professionalAvatar.hover();
         await accountMenu.waitFor();
       };
       await openProfessionalMenu();
@@ -472,11 +471,12 @@ async function run() {
       await centeredIcon(portal.locator('.hc310SideToggle'));
       assert.equal(await portal.locator('[data-portal-section][aria-current=page]').count(),0);
       if(width<800){
-        await profile.tap();await portal.evaluate(()=>hc344Menu());
+        await profile.tap();
         await accountMenu.getByRole('menuitem',{name:'Perfil',exact:true}).click();
         await portal.locator('#hc289Dialog [data-client-settings=account]').waitFor();
         await portal.locator('#hc289Dialog [data-289-close]').click();
         await profile.tap();
+        await accountMenu.getByRole("menuitem",{name:"Perfil",exact:true}).tap();
       }else{
         await profile.hover();assert(await page.locator('#hc289AccountMenu').isVisible());
         await profile.click();

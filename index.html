@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v348 · Historia Clínica Digital</title>
+<title>Hospitalito v349 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -49353,7 +49353,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 348;
+  const CURRENT_VERSION = 349;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -51993,24 +51993,41 @@ window.hc344Menu=()=>{
  if(window.hc289ClientSession)q('#hc289Dialog [data-289-close]')?.click();
  openMenu(b);menuPinned=true
 };
+// Resolve the actual button even when the pointer is over the name or avatar image.
+function accountButton349(node){
+ if(!(node instanceof Element))return null;
+ const button=node.closest(accountSelector)
+  ||node.closest('.hc321AccountGroup')?.querySelector(accountSelector)
+  ||node.closest('.hc289PortalWho')?.parentElement.querySelector('#hc289PortalAccount');
+ return button&&!button.disabled&&button.getClientRects().length?button:null;
+}
+function inside349(node){
+ return node instanceof Element&&(menu.contains(node)||accountButton349(node)===menuTrigger);
+}
+let hoverButton349=null;
 document.addEventListener('pointerover',event=>{
- if(event.pointerType!=='mouse'||menuPinned||!matchMedia('(any-hover:hover)').matches)return;
- const button=event.target.closest(accountSelector);
- if(!button&&!menu.contains(event.target))return;
+ // A notebook with a touch screen can report hover:none while using a mouse.
+ if(event.pointerType!=='mouse'||menuPinned)return;
+ hoverButton349=accountButton349(event.target);
+ if(!hoverButton349&&!menu.contains(event.target))return;
  clearTimeout(hoverTimer);
- if(button&&(menu.hidden||menuTrigger!==button))openMenu(button);
-});
+},true);
+// Removing a dialog under a stationary cursor also fires pointerover.
+// Wait for the mouse to actually move onto the account area.
+document.addEventListener('pointermove',event=>{
+ if(!hoverButton349||menuPinned||event.pointerType!=='mouse'||event.buttons)return;
+ const button=hoverButton349;
+ hoverButton349=null;
+ if(button===accountButton349(event.target)&&(menu.hidden||menuTrigger!==button))openMenu(button);
+},true);
 document.addEventListener('pointerout',event=>{
- if(event.pointerType!=='mouse'||menuPinned||!event.target.closest(accountSelector+',#hc289AccountMenu'))return;
- const related=event.relatedTarget;
- if(related instanceof Element&&(menu.contains(related)||related.closest(accountSelector+',.hc321AccountGroup')))return;
+ if(event.pointerType==='mouse')hoverButton349=null;
+ if(event.pointerType!=='mouse'||menuPinned||menu.hidden||!inside349(event.target)||inside349(event.relatedTarget))return;
  clearTimeout(hoverTimer);
  hoverTimer=setTimeout(()=>{
-   if(!menuPinned&&!menu.matches(':hover')&&!menu.contains(document.activeElement)&&!menuTrigger?.matches(':hover')&&!menuTrigger?.closest('.hc321AccountGroup')?.matches(':hover'))closeMenu();
+  if(!menuPinned&&!menu.contains(document.activeElement)&&!menu.matches(':hover')&&!menuTrigger?.matches(':hover'))closeMenu();
  },360);
-});
-menu.addEventListener('pointerenter',()=>clearTimeout(hoverTimer));
-
+},true);
 function closeMenu(restore=false){
  clearTimeout(hoverTimer);menuPinned=false;
  menu.hidden=true;menuTrigger?.setAttribute('aria-expanded','false');
@@ -52092,17 +52109,28 @@ menu.addEventListener('click',e=>{const id=e.target.closest('[data-hc289-menu]')
  if(id==='booking-alerts'){window.hc296Notifications({fullscreen:!!window.hc289ClientSession});return;}
  if(window.hc289ClientSession){window.hc289ClientAccount(id);return;}if(id==='chat'){proxy('hc232ChatTop');return;}if(id==='outpatient'){proxy('hc289OutpatientTop');return;}if(id==='institution-tele'){proxy('hc292ProTop');return;}if(id==='logout')proxy('btnLogout');else if(id==='shift')proxy('btnWorkShift');else if(id==='license')proxy('hc284LicenseTop');else{window.hcSettingsOpen(id==='settings'?'personalization':id);}});
 
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#hc289AccountMenu,'+accountSelector))closeMenu();});
-let hold347=0,until347=0;
+let pointer349=null;
 document.addEventListener('pointerdown',e=>{
- const account=e.target.closest(accountSelector);if(!account||e.pointerType==='mouse')return;
- clearTimeout(hold347);hold347=setTimeout(()=>{if(account.isConnected){openMenu(account);menuPinned=true;until347=Date.now()+1200}},520)
-});
-for(const type of ['pointerup','pointercancel','pointermove'])document.addEventListener(type,()=>clearTimeout(hold347));
-document.addEventListener('contextmenu',e=>{if(e.target.closest(accountSelector))e.preventDefault()});
-document.addEventListener('click',e=>{const account=e.target.closest(accountSelector);if(account){e.preventDefault();e.stopImmediatePropagation();
- if(Date.now()<until347){until347=0;return}
+ const button=accountButton349(e.target);
+ pointer349=button?{button,type:e.pointerType}:null;
+ if(!button&&!menu.contains(e.target))closeMenu();
+},true);
+document.addEventListener('pointercancel',()=>{pointer349=null},true);
+document.addEventListener('click',e=>{
+ const account=accountButton349(e.target);
+ const device=e.pointerType||(pointer349?.button===account?pointer349?.type:'');
+ pointer349=null;
+ if(account){
+ e.preventDefault();e.stopImmediatePropagation();
  clearTimeout(hoverTimer);
+ const keyboard=e.detail===0&&!device;
+ if(keyboard||device!=='mouse'||e.sourceCapabilities?.firesTouchEvents||matchMedia('(hover:none)').matches||!e.target.closest(accountSelector)){
+   if(menuTrigger===account&&!menu.hidden&&menuPinned){closeMenu(keyboard);return;}
+   openMenu(account);menuPinned=true;
+   if(keyboard)menu.querySelector('button')?.focus();
+   return;
+ }
+ // A direct mouse click on the picture retains the profile shortcut.
  closeMenu();
  const workspace=account.closest('#hc297Workspace');
  if(workspace)workspace.hc310Account?.('account');
@@ -52127,7 +52155,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!menu.hidden){closeMenu(true);e.preventDefault();return;}
  const trigger=e.target.closest(accountSelector);
- if(trigger&&['ArrowDown','ArrowUp'].includes(e.key)){openMenu(trigger);menuPinned=true;const items=menu.querySelectorAll('button');items[e.key==='ArrowUp'?items.length-1:0]?.focus();e.preventDefault();return;}
+ if(trigger&&['ArrowDown','ArrowUp'].includes(e.key)){clearTimeout(hoverTimer);openMenu(trigger);menuPinned=true;const items=menu.querySelectorAll('button');items[e.key==='ArrowUp'?items.length-1:0]?.focus();e.preventDefault();return;}
  if(!menu.hidden&&menu.contains(e.target)){
   const items=[...menu.querySelectorAll('button')],index=items.indexOf(document.activeElement);
   if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){const next=e.key==='Home'?0:e.key==='End'?items.length-1:(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items[next]?.focus();e.preventDefault();}
@@ -57455,7 +57483,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v348';document.title='Hospitalito · Historia Clínica Digital · v348';
+window.HC_DEMO_VERSION='v349';document.title='Hospitalito · Historia Clínica Digital · v349';
 })();
 
 </script>

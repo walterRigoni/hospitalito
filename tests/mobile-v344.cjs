@@ -23,7 +23,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await p.waitForSelector('#customers335 [data-open]');await p.waitForTimeout(600);
  await p.evaluate(()=>hc280Access.checkIdle());assert.equal(await p.locator('#hc280Lock').count(),0);
  await p.reload();await p.waitForSelector('#customers335 [data-open]');
- await p.click('#btnAccount');await p.waitForSelector('#hcSettingsContent .hc318PortraitRow');await p.click('#hcSettingsCloseBtn');
+ await p.tap('#btnAccount');await p.tap('[data-hc289-menu=account]');await p.waitForSelector('#hcSettingsContent .hc318PortraitRow');await p.click('#hcSettingsCloseBtn');
  await p.click('[data-kind=patient]');await p.click('#customers335 [data-new]');await p.waitForSelector('#hc289Signup');assert.equal(await p.locator('#hc289Signup [type=file]').count(),0);await p.click('#hc289Dialog [data-289-close]');
  await p.click('[data-kind=institution]');
  assert.equal(await p.locator('[data-open].btn:visible').count(),2);
