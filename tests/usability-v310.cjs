@@ -39,16 +39,28 @@ async function contrast(locator){
 }
 async function centeredIcon(button, icon='svg') {
   await button.locator(':scope > '+icon).waitFor();
-  const offset=await button.evaluate((element,selector)=>{
+  // El portal puede reemplazar un botón entre el waitFor y la lectura.
+  // Volver a resolver el localizador solo ante geometría todavía vacía.
+  let offset;
+  for(let attempt=0;attempt<12;attempt++){
+   offset=await button.evaluate((element,selector)=>{
+    if(!element.isConnected)return null;
     const host=element.getBoundingClientRect();
     const glyph=element.querySelector(selector);
+    if(!glyph)return null;
     const bounds=glyph.getBoundingClientRect();
     const painted=selector==='svg'?glyph.getBBox():null;
+    if(!host.width||!host.height||!bounds.width||!bounds.height||
+       (painted&&!painted.width&&!painted.height))return null;
     return {x:bounds.x+bounds.width/2-host.x-host.width/2,
       y:bounds.y+bounds.height/2-host.y-host.height/2,
       opticalX:painted?painted.x+painted.width/2-12:0,
       opticalY:painted?painted.y+painted.height/2-12:0};
-  },icon);
+   },icon);
+   if(offset)break;
+   await button.page().waitForTimeout(60);
+  }
+  assert(offset,'Sin geometría visible para '+button);
   assert(Math.abs(offset.x)<0.6&&Math.abs(offset.y)<0.6&&Math.abs(offset.opticalX)<0.6&&Math.abs(offset.opticalY)<0.6,
     'Icono descentrado: '+JSON.stringify(offset));
 }

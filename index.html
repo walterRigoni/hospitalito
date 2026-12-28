@@ -60497,7 +60497,7 @@ body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important
    if(busy||!isLive())return;
    if(selected!==null)drafts.set(selected,input.value);
    clearTimeout(timer);const rev=++revision;
-   form.hidden=false;peer=m;selected=m?.username||'';fetching=false;reply='';file.value='';picker.hidden=find.hidden=true;find.firstChild.value='';pending=null;previous='';first=true;
+   form.hidden=false;form.inert=false;input.disabled=false;peer=m;selected=m?.username||'';fetching=false;reply='';file.value='';picker.hidden=find.hidden=true;find.firstChild.value='';pending=null;previous='';first=true;
    root.classList.toggle('opened345',open);
    const calls=m&&(seed||m.contactScope==='institución')&&site;
    head.innerHTML=icon('back','Volver a miembros')+avatar(m)+`<button class="name345" type="button"><b>${E(m?.name||m?.username||'Chat general')}</b><small>${E(m?role(m):title)}</small></button>${calls?icon('video','Videollamada')+icon('call','Llamada de voz'):!m&&site?icon('video',seed?'Elegir a quién llamar':'Sala de la institución'):''}${icon('search','Buscar mensajes')}${icon('refresh','Actualizar mensajes')}`;
@@ -60530,8 +60530,11 @@ body #hc289Dialog.new345 #hc289Signup.assisted344 small{font-size:12px!important
   input.oninput=size;input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!phone341()){e.preventDefault();sync(true)}};
   form.onsubmit=e=>{e.preventDefault();sync(true)};
   find.firstChild.oninput=()=>draw();find.lastChild.onclick=()=>{find.hidden=true;find.firstChild.value='';draw()};
+  // No aceptar texto hasta fijar un destinatario. Respetar una elección manual durante la carga.
+  form.inert=true;
+  input.disabled=true;
   loadPeople().then(()=>{
-   if(!isLive())return;
+   if(!isLive()||selected!==null)return;
    const m=members.find(x=>x.username===entry);
    if(entry&&!m){list.insertAdjacentHTML('afterbegin','<p>Contacto no disponible.</p>');return}
    if(!site&&!members.length){head.textContent='Agregá un contacto para comenzar.';form.hidden=true;return}

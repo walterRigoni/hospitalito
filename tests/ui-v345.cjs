@@ -8,7 +8,7 @@ for(const width of [390,1280]){
  p.setDefaultTimeout(8500);const errors=[],ops=[];
  p.on('pageerror',e=>{console.error(e.stack);errors.push(e.message)});p.on('dialog',d=>d.accept());
  const url='https://fixture.invalid/';let granted=false;const created={login:false};
- await p.route('**/*',r=>{
+ await p.route('**/*',async r=>{
   const req=r.request();
   if(req.resourceType()==="script")return r.fulfill({body:"",contentType:"text/javascript"});
   if(req.method()==='POST'){
@@ -23,7 +23,10 @@ for(const width of [390,1280]){
    const data=req.postDataJSON(),a=data.action;ops.push(a);
    if(a==='enter'&&data.password!=='test')return r.fulfill({status:403,json:{ok:false}});
 
-   if(a==='workspace-members')return r.fulfill({json:{ok:true,members:[{username:'member',name:'Persona sintética',role:'administrativo'}]}});
+   if(a==='workspace-members'){
+    await new Promise(resolve=>setTimeout(resolve,450));
+    return r.fulfill({json:{ok:true,members:[{username:'member',name:'Persona sintética',role:'administrativo'}]}});
+   }
    if(a==='workspace-send'||a==='workspace-messages')return r.fulfill({json:{ok:true,messages:a==='workspace-send'?[{sender_name:'ADMIN',body:data.body,mine:true,created_at:new Date().toISOString()}]:[]}});
    if(a==='workspace-profile')return r.fulfill({json:{ok:true,details:{phone:'3511234567'},revision:1}});
    if(a==='people-search')return r.fulfill({json:{ok:true,kind:data.query.length===11?'cuil':data.query==='23456789'?'dni':'username',match:data.query==='example'?{name:'Profesional de prueba',username:'example',role:'medico',joined:granted}:null}});

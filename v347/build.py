@@ -166,6 +166,12 @@ sub("return esc(field.value || 'Sin cargar');","return esc(field.value || '');")
 sub("if (!list) return;\n    const message = panel.querySelector('[data-hc314-message]');","if (!list) return;\n    window.social347?.mount(list,fields);\n    const message = panel.querySelector('[data-hc314-message]');")
 sub('support:args=>call(\'support\',args),phone:',"support:args=>call('support',args),social:args=>current()?call('social',{...args,site:site()}):Promise.reject(Error('Sin vínculo.')),phone:")
 sub("list.onclick=e=>{const b=e.target.closest('[data-peer]');if(b)choose(members[+b.dataset.peer])};","""list.onclick=e=>{const b=e.target.closest('[data-peer]');if(b){const m=members[+b.dataset.peer];if(e.target.closest('.av345'))return social347.view(m,role(m),site);choose(m)}};""")
+sub("  loadPeople().then(()=>{\n   if(!isLive())return;", """  // No aceptar texto hasta fijar un destinatario. Respetar una elección manual durante la carga.
+  form.inert=true;
+  input.disabled=true;
+  loadPeople().then(()=>{
+   if(!isLive()||selected!==null)return;""")
+sub("form.hidden=false;peer=m;selected=", "form.hidden=false;form.inert=false;input.disabled=false;peer=m;selected=")
 sub("const add=q('.add345');","""const add=q('.add345');
    add.addEventListener('focusout',e=>{if(!add.contains(e.relatedTarget))setTimeout(()=>{if(!add.contains(document.activeElement))add.hidden=true},100)});
    root.addEventListener('pointerdown',e=>{if(!e.target.closest('.add345,[data-do=plus]'))add.hidden=true});""")
