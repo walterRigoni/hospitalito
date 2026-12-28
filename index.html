@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v347 · Historia Clínica Digital</title>
+<title>Hospitalito v348 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -6935,7 +6935,7 @@ window.HC337={measure,timing,call,activity,leave,state,mfa,esc}
     <div id="medCenso"></div>
     <form id="hc270PatientSearch" class="hc270Search" role="search">
       <label for="hc270PatientQuery"><b>Buscar paciente</b></label>
-      <div class="hc320PatientQuery"><input id="hc270PatientQuery" type="search" placeholder="DNI o apellido y nombre" autocomplete="off" /><button class="btn small" type="submit" aria-label="Buscar historia clínica">Buscar historia clínica</button></div>
+      <div class="hc320PatientQuery"><input id="hc270PatientQuery" type="search" placeholder="DNI o nombre" autocomplete="off" /><button class="btn small" type="submit" aria-label="Buscar historia clínica">Buscar historia clínica</button></div>
       <label class="hc270Check"><input id="hc270OtherInstitutions" type="checkbox" checked /> Incluir otras instituciones con acceso</label>
       <div id="hc270SearchStatus" class="muted" role="status" aria-live="polite"></div>
       <div id="hc270SearchResults"></div>
@@ -12878,7 +12878,14 @@ function renderMedCenso(){
       const right = document.createElement("div");
       right.className = "hcCensusPatient";
       right.textContent = p ? (buildPatientDisplayName(p) || "—") : "— vacío —";
-      if(p?.dni)right.prepend("…"+String(p.dni).slice(-4)+" · ");
+      if(p?.dni){
+        const suffix=String(p.dni).slice(-4);
+        const doc=document.createElement("small");
+        doc.textContent="···"+suffix;
+        doc.setAttribute("aria-label","DNI terminado en "+suffix);
+        doc.title="Últimos dígitos del DNI";
+        left.appendChild(doc);
+      }
       right.title = right.textContent;
       const hasNurseAlert = !!(p && isEnfermero && patientHasPendingNurseAlertGlobal(p.id));
       if(hasNurseAlert){
@@ -17564,7 +17571,7 @@ function buildLabResultHTML(res, patientId=""){
   if(!groups.length)return `<pre class="labPretty">${escHTML(buildLabResultPretty(res)||res?.prettyText||"—")}</pre>`;
   return `<div class="labResultContent">
     <div class="labTrendHint">Doble clic sobre una determinación para ver todos sus valores anteriores y el actual.</div>
-    ${groups.map(group=>`<section class="labResultGroup"><div class="labResultGroupTitle">${escHTML(group.name||"Resultados")}</div>
+    ${groups.map(group=>`<section class="labResultGroup"><div class="labResultGroupTitle${group.rows.length===1&&group.name===group.rows[0].label?" duplicate348":""}">${escHTML(group.name||"Resultados")}</div>
       ${group.rows.map(row=>{
         const trendKey=hcLabNormToken(row?.key||row?.label||"");
         return `<div class="labResultRow">
@@ -46886,7 +46893,8 @@ body[data-hc-theme] #medPanel :where(.heparinStatusBox,.heparinProtocolFormBox,.
 }
 body.hcUiHighContrast :where(.card,.btn,.tab,.censoItem,input,select,textarea){border-width:2px !important;}
 body.hcUiHighContrast .muted{opacity:1 !important;filter:contrast(1.25);}
-body.hcUiLargeText :where(.btn,.tab,input,select,textarea,label,th,td,.muted,.censoItem){font-size:calc(1em + 1px) !important;}
+body.hcUiLargeText :where(.btn,.tab,input,select,textarea,label,th,td,.muted,.censoItem){font-size:max(15px,.9375rem) !important;}
+body.hcUiLargeText :where(.btn.small,.muted,th,td){font-size:max(14px,.875rem) !important;}
 body.hcUiHideSyncStatus #backendStatus{display:none !important;}
 
 /* Nuevo panel de Configuración. */
@@ -49345,7 +49353,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 347;
+  const CURRENT_VERSION = 348;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -57447,7 +57455,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v347';document.title='Hospitalito · Historia Clínica Digital · v347';
+window.HC_DEMO_VERSION='v348';document.title='Hospitalito · Historia Clínica Digital · v348';
 })();
 
 </script>
@@ -60937,5 +60945,143 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)document.ge
 new MutationObserver(()=>{if(window.hc280Locked||document.body.classList.contains('hc280IsLocked'))document.querySelectorAll('.sheet347').forEach(d=>d.close())}).observe(document.body,{attributes:true,attributeFilter:['class']});
 })();
 </script>
+<style id="layout348" media="screen">
+@layer surfaces341 {
+  /* Densidad clínica. La ampliación se aplica una vez por elemento. */
+  #appMed {
+    --hc-body:max(13px,.8125rem);
+    --hc-note:max(12px,.75rem);
+    --hc-heading:max(14px,.875rem);
+    --hc-control:max(13px,.8125rem);
+  }
+  body.hcUiLargeText #appMed {
+    --hc-body:max(14.5px,.90625rem);
+    --hc-note:max(13px,.8125rem);
+    --hc-heading:max(16px,1rem);
+    --hc-control:max(14px,.875rem);
+  }
+  body #hcMedCensusSidebar #medCenso .censoItem[data-bed-id] {
+    flex:0 0 auto!important;
+    display:flex!important;
+    flex-wrap:nowrap!important;
+    align-items:center!important;
+    height:auto!important;
+    min-height:32px!important;
+    max-height:none!important;
+    gap:7px!important;
+    padding:4px 7px!important;
+    font-size:var(--hc-control)!important;
+    line-height:1.2!important;
+  }
+  body #medCenso .hcCensusBed {
+    flex:0 0 auto!important;
+    max-width:38%;
+    min-width:3.6em;
+    white-space:normal!important;
+    overflow-wrap:anywhere;
+    font-variant-numeric:tabular-nums;
+  }
+  body #medCenso .hcCensusBed small {
+    display:block;
+    font-weight:500;
+    font-size:var(--hc-note);
+    line-height:1.12;
+    letter-spacing:.02em;
+    color:inherit!important;
+  }
+  body #medCenso .censoItem[data-bed-id] .hcCensusPatient {
+    display:block!important;
+    flex:1 1 0%!important;
+    white-space:normal!important;
+    -webkit-line-clamp:unset!important;
+    max-height:none!important;
+    overflow:visible!important;
+    text-align:left!important;
+    line-height:1.24!important;
+    overflow-wrap:anywhere;
+    font-weight:550;
+  }
+  body #medCenso .censoItem.empty .hcCensusPatient {text-align:right!important;font-weight:400}
+  body #hcMedCensusSidebar :is(.hcCensusTools,#hc270PatientSearch) label{
+    font-size:var(--hc-note)!important;
+    line-height:1.3!important;
+  }
+  body #hcMedCensusSidebar :is(#medAreaFilter,#hc270PatientQuery) {font-size:var(--hc-control)!important;min-width:0!important}
+  body #appMed #medPanel #hc306ClinicalHeader .medModuleTabs>.tab {
+    font-size:var(--hc-control)!important;
+    line-height:1.25!important;
+    min-height:32px!important;
+    min-width:0!important;
+    height:auto!important;
+    padding:5px 8px!important;
+    font-weight:650!important;
+    gap:5px!important;
+    overflow-wrap:anywhere;
+  }
+  body #appMed #medPanel #hc306ClinicalHeader .medModuleTabs>.tab:is(.doctorModuleUnread,.hc288VancoUnread,.hcNurseTabAlert)::after{
+    width:max(17px,1.28em)!important;height:max(17px,1.28em)!important;
+  }
+  body #appMed #medPanel .panelTitle{font-size:calc(var(--hc-heading) + 2px)!important;line-height:1.25!important}
+  body #appMed #medPanel .labSectionTitle{font-size:var(--hc-heading)!important;line-height:1.3!important}
+  body #appMed #medPanel :is(.labTwoCols,.labTwoCols>.card,.labReqBox,.labResultCard,.labResultContent,.labResultGroup,.imgStudyChoice,.imgStudyChoice>span){min-width:0!important;box-sizing:border-box}
+  body #appMed #medPanel :is(#medLab,#medMicro,#medImg) :is(.field>label,.imgStudyChoice,.imgStudyChoice>span,summary,.labPretty){
+    font-size:var(--hc-body)!important;line-height:1.32!important;overflow-wrap:anywhere;
+  }
+  body #appMed #medPanel :is(#medLab,#medMicro,#medImg) .imgStudyChoice{
+    padding:6px 9px!important;min-height:34px!important;height:auto!important;gap:8px!important;white-space:normal!important;
+  }
+  body #appMed #medPanel .labResultRow {
+    grid-template-columns:minmax(0,1.5fr) minmax(0,.75fr) minmax(0,.85fr) minmax(0,1fr)!important;
+    min-height:29px!important;
+    gap:7px!important;
+    font-variant-numeric:tabular-nums;
+  }
+  body #appMed #medPanel :is(.labResultRow,.labResultRow>div,.labResultGroupTitle,.labResultNote>div,.labPretty){
+    font-size:var(--hc-body)!important;line-height:1.32!important;
+    white-space:normal;overflow-wrap:anywhere;min-width:0;
+  }
+  body #appMed #medPanel .labPretty {white-space:pre-wrap!important}
+  body #appMed #medPanel :is(.labMeta,.labReportHeader>span,.labResultRef,.labTrendHint,.labResultNote>.muted,.labResultRow>.muted){
+    font-size:var(--hc-note)!important;line-height:1.35!important;overflow-wrap:anywhere;
+  }
+  body #appMed #medPanel .labReportHeader{display:flex!important;flex-wrap:wrap!important;gap:4px 12px!important;align-items:baseline!important}
+  body #appMed #medPanel .labResultGroupTitle {font-weight:700!important;background:var(--raised341)!important}
+  body #appMed #medPanel .labTrendHint{margin:4px 6px 8px!important}
+  body #appMed #medPanel .labResultGroupTitle.duplicate348 {display:none!important}
+  @media(max-width:980px){
+    body #appMed #medPanel :is(#medLab,#medMicro) .labTwoCols {display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+  }
+  @media(max-width:760px),(pointer:coarse){
+    body #hcMedCensusSidebar :is(#medAreaFilter,#hc270PatientQuery){font-size:max(16px,1rem)!important}
+    body #appMed #medPanel #hc306ClinicalHeader .medModuleTabs>.tab{min-height:39px!important;padding:6px 7px!important}
+    body #appMed #medPanel :is(#medLab,#medMicro,#medImg) .imgStudyChoice{min-height:40px!important}
+  }
+  @media(max-width:540px){
+    body #appMed #medPanel .labResultRow {grid-template-columns:minmax(0,1.55fr) minmax(0,.8fr) minmax(0,.95fr)!important;row-gap:1px!important}
+    body #appMed #medPanel .labResultRow .labResultRef {grid-column:1/-1!important;text-align:right}
+    body #appMed #medPanel .hc280RequestChoices{grid-template-columns:minmax(0,1fr)!important}
+  }
+}
+@layer surfaces341 {
+  body #appMed #medPanel .labResultValue {font-weight:750!important;text-shadow:none!important}
+  body #appMed #medPanel :is(#medLab,#medMicro,#medImg) :is(.imgStudyChoice>span,.labReportHeader>span){min-width:0;white-space:normal!important}
+  body #appMed #medPanel :is(#medLab,#medMicro,#medImg) :is(select,textarea){font-size:var(--hc-body)!important;max-width:100%!important;min-height:34px!important}
+  @media(max-width:760px),(pointer:coarse){
+    body #appMed #medPanel :is(#medLab,#medMicro,#medImg) :is(select,textarea){font-size:max(16px,1rem)!important}
+    body #appMed #medPanel #hc306ClinicalHeader .medModuleTabs>.tab{padding-inline:5px!important;font-size:var(--hc-note)!important}
+  }
+}
+@layer surfaces341 {
+  #medPanel .monGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr))!important}
+  #medPanel :is(.monCard,.monScreen,.monHead>div,.monValues,.monMetric,.monConfigGrid>.field){min-width:0;overflow-wrap:anywhere}
+  #medPanel .monHead{flex-wrap:wrap}
+  #medPanel .monCard{container-type:inline-size}
+  #medPanel .monConfigGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important}
+  @container (max-width:420px){
+    #medPanel .monScreen {grid-template-columns:minmax(0,1fr)!important}
+    #medPanel .monValues {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  }
+}
+</style>
 </body>
 </html>

@@ -1,8 +1,8 @@
 const fs=require('fs');
-module.exports=async function fixture(b,filename,role,count,size,width=390){
+module.exports=async function fixture(b,filename,role,count,size,width=390,touch=true){
 const errors=[];
 const html=fs.readFileSync(filename,'utf8');
-const page=await b.newPage({viewport:{width,height:844},hasTouch:true,isMobile:width<768,serviceWorkers:'block'});
+const page=await b.newPage({viewport:{width,height:844},hasTouch:touch,isMobile:width<768,serviceWorkers:'block'});
 const url="https://test.invalid/";
 await page.route('**/*',r=>r.request().url()===url?r.fulfill({body:html,contentType:'text/html'}):r.fulfill({json:{ok:true,items:[],appointments:[],days:[],institutions:[],providers:[],settings:{}}}));
 page.on('pageerror',e=>errors.push(e.message));page.on("dialog",d=>d.dismiss());
