@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v350 · Historia Clínica Digital</title>
+<title>Hospitalito v351 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -13058,6 +13058,7 @@ if(prescripcionesTab){
    Ingreso (texto bonito + lista de ingresos previos SOLO en ingreso)
 ========================================================= */
 const EX_FIS_DEFAULT = "";
+const EVO_EXAM_351 = 'Aparato cardiovascular: Primer y segundo ruidos normofonéticos.\nAparato respiratorio: Murmullo vesicular positivo bilateral, sin ruidos sobreagregados.\nAbdomen: Blando, depresible, no doloroso, ruidos hidroaéreos positivos.\nGenitourinario: Puño-percusión negativa, puntos reno-ureterales negativos.\nNeurológico: Vigil, orientación en tiempo y espacio, sin foco motor ni signos meníngeos.';
 function buildPrettyIngreso(d){
   const lines = [];
   lines.push("INGRESO");
@@ -14363,7 +14364,7 @@ function evoRender(){
 
   $("#btnNuevaEvo").onclick = ()=>{
     evoUIState = "new";
-    evoRenderEditor(null);     // nuevo vacío
+    evoRenderEditor(null);
     evoSetState("new");
   };
 
@@ -14603,7 +14604,13 @@ function evoRenderEditor(recOrNull){
 
           <div class="field">
             <label>Examen físico</label>
-            <textarea id="evo_ef"></textarea>
+            <textarea id="evo_ef" rows="7"></textarea>
+            <div id="evoReview351" hidden>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                <input type="checkbox" id="evoConfirm351" autocomplete="off" style="width:auto;flex:none">
+                Revisé el examen físico y confirmo que corresponde a esta evolución.
+              </label>
+            </div>
           </div>
 
           <div id="hc306EvoAttachments" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
@@ -14654,7 +14661,22 @@ function evoRenderEditor(recOrNull){
   wrap.querySelector('#btnAttSCALES').onclick=()=>window.hc306ChooseScales(pid);
   // defaults EF
   const ef = $("#evo_ef");
-  if(ef) ef.value = (recOrNull?.data?.ef || (typeof EX_FIS_DEFAULT!=="undefined" ? EX_FIS_DEFAULT : ""));
+  ef.value = recOrNull === null ? EVO_EXAM_351 : (recOrNull?.data?.ef ?? "");
+  const review = wrap.querySelector("#evoReview351");
+  const checkExam = wrap.querySelector("#evoConfirm351");
+  const normalizeExam = s => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const suggestions = EVO_EXAM_351.split("\n").map(line => normalizeExam(line.slice(line.indexOf(":")+1,-1)));
+  function needsExamReview(){
+    const value = normalizeExam(ef.value);
+    return evoUIState === "new" && suggestions.some(line => value.includes(line));
+  }
+  function updateExamReview(){
+    checkExam.checked = false;
+    review.hidden = !needsExamReview();
+  }
+  ef.addEventListener("input", updateExamReview);
+  ef.addEventListener("restoreExam", updateExamReview);
+  updateExamReview();
 
 
   // cargar valores si edit
@@ -14812,6 +14834,10 @@ $("#btnAttPR").onclick = ()=>{
     }
 
     if(!HCReview.editorValid("evoEditorWrap"))return;
+    if(needsExamReview() && !checkExam.checked){
+      review.hidden = false;
+      return HCReview.issue("evoConfirm351","Revisá y confirmá el examen físico antes de guardar.");
+    }
     if($("#chk_hemo_Estable")?.checked&&$("#chk_hemo_Inestable")?.checked)return HCReview.issue("chk_hemo_Estable","Elegí un solo estado hemodinámico.");
     if($("#arm_on").checked && !HC336.verifyOxygen())return;
     const d = {
@@ -49353,7 +49379,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 350;
+  const CURRENT_VERSION = 351;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -50926,7 +50952,7 @@ function storeDB(){return dbPromise||=(new Promise((resolve,reject)=>{const r=in
 async function putCopy(value){const db=await storeDB();return new Promise((resolve,reject)=>{const tx=db.transaction('copies','readwrite');tx.objectStore('copies').put(value);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
 async function getCopy(id){const db=await storeDB();return new Promise((resolve,reject)=>{const r=db.transaction('copies').objectStore('copies').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 const draftKey=(module,pid=selectedPatientId)=>`hc.v280.draft.${scope()}.${encodeURIComponent(actor())}.${pid}.${module}`;
-function capture(module){const root=q(module==='evolucion'?'#evoEditorWrap':'#ingresoFormWrap');if(!visible(root)||root.dataset.hc280Patient!==String(selectedPatientId)||root.dataset.context336!==HCReview.context()||!root.dataset.dirty336)return null;const controls={};root.querySelectorAll('input,textarea,select').forEach((e,i)=>{if(['password','file','hidden'].includes(e.type))return;const key=e.id||`control:${i}`;controls[key]={value:e.value,checked:e.checked,type:e.type};});return {context336:HCReview.context(),id:draftKey(module),module,pid:String(selectedPatientId),institutionId:scope(),username:actor(),at:new Date().toISOString(),mode:q('#evoPlantillaWrap')?.style.display==='none'?'libre':'plantilla',editId:root.dataset.hc280EditId||'',controls,attachments:module==='evolucion'?{...window.__evoAttach}:null};}
+function capture(module){const root=q(module==='evolucion'?'#evoEditorWrap':'#ingresoFormWrap');if(!visible(root)||root.dataset.hc280Patient!==String(selectedPatientId)||root.dataset.context336!==HCReview.context()||!root.dataset.dirty336)return null;const controls={};root.querySelectorAll('input:not(#evoConfirm351),textarea,select').forEach((e,i)=>{if(['password','file','hidden'].includes(e.type))return;const key=e.id||`control:${i}`;controls[key]={value:e.value,checked:e.checked,type:e.type};});return {context336:HCReview.context(),id:draftKey(module),module,pid:String(selectedPatientId),institutionId:scope(),username:actor(),at:new Date().toISOString(),mode:q('#evoPlantillaWrap')?.style.display==='none'?'libre':'plantilla',editId:root.dataset.hc280EditId||'',controls,attachments:module==='evolucion'?{...window.__evoAttach}:null};}
 let draftTimer,storageFailed=false;
 function persistDrafts(){for(const module of ['evolucion','ingreso']){const d=capture(module);if(!d)continue;try{localStorage.setItem(d.id,JSON.stringify(d));storageFailed=false;}catch(e){storageFailed=true;}putCopy(d).then(()=>{storageFailed=false;}).catch(()=>{storageFailed=true;toast('No se pudo guardar el borrador: no cierres la ventana.');});}}
 window.hc280PersistDrafts=persistDrafts;
@@ -50934,7 +50960,7 @@ function notifyDraft(root){if(!root||root.querySelector('.hc280DraftStatus'))ret
 function applyDraft(d,root){
  if (!root || !d || d.institutionId!==scope() || d.username!==actor() || d.pid!==String(selectedPatientId)) return false;
  function restoreFields() {
-   root.querySelectorAll('input,textarea,select').forEach((field,index)=>{
+   root.querySelectorAll('input:not(#evoConfirm351),textarea,select').forEach((field,index)=>{
      const saved = d.controls[field.id || 'control:'+index];
      if (!saved || field.type==='file') return;
      field.value = saved.value;
@@ -50944,6 +50970,7 @@ function applyDraft(d,root){
  restoreFields();
  root.querySelectorAll('select,input[type=checkbox]').forEach(field=>field.dispatchEvent(new Event('change',{bubbles:true})));
  restoreFields();
+ root.querySelector('#evo_ef')?.dispatchEvent(new Event('restoreExam'));
  if(d.attachments){ window.__evoAttach={...d.attachments}; updateAttachButtons(); }
  notifyDraft(root);
  return true;
@@ -57483,7 +57510,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v350';document.title='Hospitalito · Historia Clínica Digital · v350';
+window.HC_DEMO_VERSION='v351';document.title='Hospitalito · Historia Clínica Digital · v351';
 })();
 
 </script>
