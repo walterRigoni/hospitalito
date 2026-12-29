@@ -32,7 +32,8 @@ jobs:
           python3 v349/build.py
           python3 v350/build.py
           python3 v351/build.py
-          git diff --exit-code -- Hospitalito_v351.html Hospitalito_v350.html Hospitalito_v349.html Hospitalito_v348.html Hospitalito_v347.html version.json service-worker.js index.html Hospitalito_v320.html Hospitalito_v311.html Hospitalito_v312.html Hospitalito_v313.html Hospitalito_v314.html Hospitalito_v315.html Hospitalito_v316.html Hospitalito_v317.html
+          python3 v352/build.py
+          git diff --exit-code -- Hospitalito_v352.html Hospitalito_v351.html Hospitalito_v350.html Hospitalito_v349.html Hospitalito_v348.html Hospitalito_v347.html version.json service-worker.js index.html Hospitalito_v320.html Hospitalito_v311.html Hospitalito_v312.html Hospitalito_v313.html Hospitalito_v314.html Hospitalito_v315.html Hospitalito_v316.html Hospitalito_v317.html
       - name: Probar respuestas del inicio de sesión
         run: node tests/access-v311.cjs
       - name: Probar formatos de cada cuenta
@@ -53,6 +54,7 @@ jobs:
         run: |
           node tests/account-alerts-v349.cjs
           node tests/exam-v351.cjs
+          node tests/calls-v352.cjs
           node tests/usability-v310.cjs
       - name: Probar registro, archivos y cámara simulada
         if: ${{ !cancelled() }}

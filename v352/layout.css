@@ -1,0 +1,21 @@
+body #phone345.ring352{z-index:2147483647!important;display:flex;align-items:center;justify-content:center;gap:26px;overflow-y:auto;background:radial-gradient(ellipse at 50% 25%,#124d60,#0a2134 58%,#061625)!important;padding:max(16px,env(safe-area-inset-top)) 12px max(20px,env(safe-area-inset-bottom));box-sizing:border-box}
+body #phone345.ring352 .screen345{flex:none;width:min(460px,100%);height:auto;margin-top:auto}
+body #phone345.ring352 .caller345{position:static;gap:12px;text-shadow:none}
+body #phone345.ring352 video{display:none!important}
+body #phone345.ring352 strong{font-size:clamp(22px,5vw,32px)!important;overflow-wrap:anywhere;line-height:1.2}
+body #phone345.ring352 :is(small,p){font-size:16px!important;margin:0;overflow-wrap:anywhere}
+body #phone345.ring352 [role=status]{font-size:16px!important;font-weight:600;letter-spacing:.03em;color:#9bf5dc!important;-webkit-text-fill-color:#9bf5dc!important}
+body #phone345.ring352 .badge352{display:grid;place-items:center;inline-size:clamp(70px,14vh,120px);aspect-ratio:1;background:#12635f;border-radius:50%;font-weight:700;font-size:32px!important;margin:18px;box-shadow:0 0 0 10px #63e7ca22}
+@media(prefers-reduced-motion:no-preference){.badge352{animation:ring352 1.5s ease-out infinite}}
+@keyframes ring352{from{box-shadow:0 0 0 2px #63e7ca77}to{box-shadow:0 0 0 26px transparent}}
+body #phone345.ring352 .mute352{font-size:14px!important;background:#24465b!important;color:white!important;border-radius:18px;padding:9px 16px;min-height:40px}
+body #phone345.ring352 .keys345{width:min(390px,100%);margin-bottom:auto;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0}
+body #phone345.ring352 .keys345 button{min-height:58px!important;font-size:17px!important;font-weight:700;border-radius:30px;min-width:0;padding:10px 4px}
+body #phone345.ring352 .keys345 [data-end]{order:-1;background:#c32942!important}
+body #phone345.ring352 .keys345 [data-pick]{background:#058257!important}
+body #phone345 [hidden],body #phone345.ring352 .keys345 [hidden]{display:none!important}
+body #hc232CallWindow.show,body #hc232CallLobby.show,body #phone345{z-index:2147483647!important}
+body #hc232CallWindow video{object-fit:contain}
+body #hc232CallLobby .hc232Invite{cursor:pointer}
+body #hc232CallLobby .hc232Invite input{flex:none;width:20px;height:20px}
+body #hc232CallLobby .hc232Invite:has(:checked){background:var(--hc-theme-accent-soft)!important}
