@@ -37,7 +37,13 @@ async function sample(browser,path){
   getCurrentUser=()=>({...session,id:me.username});
   saveJSON(LS.session,session);saveJSON(LS.users,[getCurrentUser()]);saveJSON(LS.globalAuthUser,me);
   localStorage.setItem(LS.globalAuthCurrentInstitution,'A');localStorage.setItem(LS.globalAuthToken,'ficticio');
-  hcBackendConfigured=()=>false;hc270CheckScope=()=>{};hcBackendScheduleUrgentPush=()=>{};
+  // All synthetic participants start on duty, even on slow CI machines.
+   const inst=localStorage.getItem(LS.backendRegistryId)||session.institutionId;
+   localStorage.setItem('hc306.shift.'+inst+'.'+me.username,JSON.stringify({
+    id:'demo-shift',kind:'work_shift',user:me.username,institutionDataId:inst,services:['UTI'],
+    startDateTime:new Date(Date.now()-3600000),endDateTime:new Date(Date.now()+3600000)
+   }));
+   hcBackendConfigured=()=>false;hc270CheckScope=()=>{};hcBackendScheduleUrgentPush=()=>{};
   hcSettingsOpen('personalization')
  },people[0]);
  await p.waitForSelector('#hcSettingsModal.show');
@@ -57,7 +63,7 @@ async function sample(browser,path){
  const peer=p.locator('.person345[data-peer="1"]');
  await peer.waitFor();assert.match(await peer.innerText(),/Ensayo 1/);
  assert.equal(count('listContacts'),1);
- await p.evaluate(()=>document.getElementById("hc229ShiftModal")?.classList.remove("show"));
+ assert.equal(await p.locator("#hc229ShiftModal.show").count(),0);
  const initial=p.waitForResponse(r=>r.request().method()==='POST'&&r.request().postDataJSON()?.action==='getMessages');
  await peer.click();await initial;
  assert.equal(count('getMessages'),1);

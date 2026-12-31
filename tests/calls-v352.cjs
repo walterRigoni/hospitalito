@@ -61,6 +61,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    getCurrentUser=()=>({...session,id:me.username});
    saveJSON(LS.session,session);saveJSON(LS.users,[getCurrentUser()]);saveJSON(LS.globalAuthUser,me);
    localStorage.setItem(LS.globalAuthCurrentInstitution,site);localStorage.setItem(LS.globalAuthToken,me.username+'-test');
+   // All synthetic participants start on duty, even on slow CI machines.
+   const inst=localStorage.getItem(LS.backendRegistryId)||session.institutionId;
+   localStorage.setItem('hc306.shift.'+inst+'.'+me.username,JSON.stringify({
+    id:'demo-shift',kind:'work_shift',user:me.username,institutionDataId:inst,services:['UTI'],
+    startDateTime:new Date(Date.now()-3600000),endDateTime:new Date(Date.now()+3600000)
+   }));
    hcBackendConfigured=()=>false;hc270CheckScope=()=>{};hcBackendScheduleUrgentPush=()=>{};
   },{me,site});
   await p.mouse.click(40,30);return p
@@ -76,7 +82,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await a.waitForSelector('#hc232CallWindow.show');
   for(const [i,p] of [b,c].entries()){
    await p.waitForSelector('#phone345.ring352');
-   assert((await p.evaluate(()=>tones))>=start[i]+4);assert.equal(await p.evaluate(()=>mediaCalls),0);
+   await p.waitForFunction(n=>tones>=n+4,start[i],{timeout:5800});assert.equal(await p.evaluate(()=>mediaCalls),0);
    assert.equal(await p.locator('[data-pick]').innerText(),'Aceptar');
    assert.equal(await p.locator('#phone345 [data-end]').innerText(),'Rechazar');
    assert(await p.locator('#phone345').evaluate(x=>x.scrollWidth<=innerWidth+1));

@@ -48,7 +48,7 @@ jobs:
         env:
           HC306_BROWSER: '1'
         run: node tests/workflow-v306.cjs
-      - name: Probar interfaz y turnos con datos ficticios
+      - name: Probar interfaz, llamadas y tráfico con jornadas ficticias
         if: ${{ !cancelled() }}
         env:
           HC_VISUAL_DIR: review-views
