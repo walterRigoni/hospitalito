@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v352 · Historia Clínica Digital</title>
+<title>Hospitalito v353 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -48469,13 +48469,21 @@ body.hcObserver::before{content:"OBSERVADOR · SOLO LECTURA";position:fixed;righ
   window.hc231MemberDirectory=()=>directory.length?directory:(getUsers?.()||[]);window.hc231FindMember=u=>directory.find(x=>String(x.username)===String(u));window.hc231GetConversation=u=>conversations.get(String(u))||null;
   function sameDirectory(a,b){return JSON.stringify((a||[]).map(x=>[x.username,x.name,x.role,x.uiTheme,x.contactScope]))===JSON.stringify((b||[]).map(x=>[x.username,x.name,x.role,x.uiTheme,x.contactScope]));}
   let lastContact335=0;
-  async function refreshContacts(forceRender=false){if(!session||session.role==='superadmin'||contactsBusy||!token())return;contactsBusy=true;try{const j=await req('listContacts',{token:token(),institutionId:inst()}),next=Array.isArray(j.contacts)?j.contacts:[];const changed=!sameDirectory(directory,next);directory=next;if(changed&&forceRender)window.hcSettingsRefreshMembers();}catch(e){console.warn('v231 contactos',e)}finally{contactsBusy=false}}
+  async function refreshContacts(forceRender=false){if(!session||session.role==='superadmin'||contactsBusy||!token()||!document.querySelector('#hcSettingsModal.show #hcsMemberList'))return;contactsBusy=true;try{const j=await req('listContacts',{token:token(),institutionId:inst()}),next=Array.isArray(j.contacts)?j.contacts:[];const changed=!sameDirectory(directory,next);directory=next;if(changed&&forceRender)window.hcSettingsRefreshMembers();}catch(e){console.warn('v231 contactos',e)}finally{contactsBusy=false}}
   async function refreshConversation(other,forceRender=false){if(!other||!token())return;try{const j=await req('getMessages',{token:token(),institutionId:inst(),withUsername:other}),next=Array.isArray(j.messages)?j.messages:[],prev=conversations.get(other)||[];if(JSON.stringify(prev)!==JSON.stringify(next)){conversations.set(other,next);if(forceRender)window.hcSettingsRefreshMembers(other);}}catch(e){console.warn('v231 mensajes',e)}}
   window.hc231SendDirectMessage=async(other,text,file)=>{let attachment=null;if(file){if(file.size>120*1024)throw Error('Para mensajería directa la imagen debe pesar menos de 120 KB.');attachment={type:'image',dataUrl:await readFileAsDataURL(file)};}await req('sendMessage',{token:token(),institutionId:inst(),to:other,body:text,attachment});await refreshConversation(other,false);await refreshNotifications(true);};
   function formatTime(v){try{return typeof dmyhmFromISODateTime==='function'?dmyhmFromISODateTime(v):window.HC313.dateTime(new Date(v))}catch{return String(v||'')}}
   function renderNotificationsList(){const box=$('#hc231NotificationsList');if(!box)return;const all=[...localNotifs,...notifications].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));box.innerHTML=all.length?all.map(n=>`<div class="hc231Notification ${n.read_at?'':'unread'}"><div class="hc231NotificationTop"><span>${n.kind==='message'?'✉':n.kind==='contact'?'👤':n.kind==='sync'?'↻':'●'}</span><div class="hc231NotificationTitle">${esc(n.title||'Notificación')}</div><div class="hc231NotificationTime">${esc(formatTime(n.created_at))}</div></div><div class="hc231NotificationBody">${esc(n.body||'')}</div></div>`).join(''):'<div class="muted">No hay notificaciones.</div>'; }
   function updateBadge(){const n=notifications.filter(x=>!x.read_at).length+localNotifs.filter(x=>!x.read_at).length,b=$('#hc231NotifyBadge');if(!b)return;b.textContent=n>99?'99+':String(n);b.style.display=n?'inline-flex':'none';const version=window.HC_DEMO_VERSION||'v258';if(lastUnread>=0&&n>lastUnread){try{document.title=`(${n}) HC Demo ${version} · Supabase`;}catch(_){}}else if(!n)document.title=`HC Demo ${version} · Supabase`;lastUnread=n;}
-  async function refreshNotifications(render=false){if(!session||notifyBusy||!token())return;notifyBusy=true;try{const j=await req('getNotifications',{token:token(),institutionId:inst(),limit:60});notifications=Array.isArray(j.notifications)?j.notifications:[];updateBadge();if(render)renderNotificationsList();}catch(e){console.warn('v231 notificaciones',e)}finally{notifyBusy=false}}
+  let badgeOwner353='',badgeNext353=0;
+  async function refreshNotifications(render=false){
+    if(!session||notifyBusy||!token())return;
+    const owner=JSON.stringify([session.username,inst()]),credential=token();
+    if(!render&&owner===badgeOwner353&&performance.now()<badgeNext353)return;
+    notifyBusy=true;try{const j=await req('getNotifications',{token:token(),institutionId:inst(),limit:60});
+    if(!session||owner!==JSON.stringify([session.username,inst()])||credential!==token())return;
+    badgeOwner353=owner;badgeNext353=performance.now()+800;
+    notifications=Array.isArray(j.notifications)?j.notifications:[];updateBadge();if(render)renderNotificationsList();}catch(e){console.warn('v231 notificaciones',e)}finally{notifyBusy=false}}
   function localNotification(kind,title,body){const k=title+'|'+body;if(localNotifs.some(x=>x._k===k&&Date.now()-Date.parse(x.created_at)<60000))return;localNotifs.unshift({_k:k,kind,title,body,created_at:new Date().toISOString(),read_at:null});localNotifs=localNotifs.slice(0,30);updateBadge();}
   window.hc231NotificationsSettingsHtml=(p,hero,switchRow)=>`<div class="hcSettingsPage">${hero('Notificaciones','Mensajes, avisos de cuenta y estado de sincronización en un solo lugar.')}<div class="hcSettingsGrid"><div class="hcSettingsCard"><div class="hcSettingsCardTitle">Centro de notificaciones</div><div class="hcSettingsCardSub">Tenés <b>${notifications.filter(x=>!x.read_at).length}</b> notificaciones sin leer.</div><div class="hcSettingsActions"><button class="hcSettingsBtn primary" id="hc231OpenNotificationsSettings" type="button">Abrir notificaciones</button></div></div><div class="hcSettingsCard"><div class="hcSettingsCardTitle">Interfaz</div>${switchRow('hcsShowSync','Mostrar estado de sincronización','Muestra el estado Supabase en la barra superior.',p.showSyncStatus!==false)}</div><div class="hcSettingsCard"><div class="hcSettingsCardTitle">Qué vas a recibir</div><div class="hcSettingsNotice">Mensajes nuevos, contactos, avisos administrativos y problemas importantes de sincronización. Las alarmas clínicas continúan usando sus avisos específicos.</div></div></div></div>`;
   function injectTopButtons(){const right=$('.topbar>div:last-child');if(!right)return;if(!$('#hc231NotifyBtn')){const b=document.createElement('button');b.className='btn small';b.id='hc231NotifyBtn';b.type='button';b.innerHTML='🔔 <span class="hc231NotifyBadge" id="hc231NotifyBadge"></span>';right.insertBefore(b,$('#btnLogout')||null);}if(session?.role==='observador'&&!$('#hc231ObserverView')){const b=document.createElement('button');b.className='btn small';b.id='hc231ObserverView';b.type='button';b.textContent='Vista gestión';right.insertBefore(b,$('#hc231NotifyBtn'));}if(session?.role==='superadmin'&&!$('#hc231PlatformTop')){const b=document.createElement('button');b.className='btn small primary';b.id='hc231PlatformTop';b.type='button';b.textContent='Plataforma';right.insertBefore(b,$('#hc231NotifyBtn'));}}
@@ -48686,15 +48694,31 @@ document.addEventListener('click',e=>{if(e.target.closest?.('#btnPrServiceView')
 function cleanupPrescriptionNoise(){document.querySelectorAll('#medPres #prCalcBox > div,#medPres .prEVContinuousHint').forEach(d=>{const t=(d.textContent||'').trim();if(t.includes('No corresponde indicar infusión continua para la vía seleccionada.')||t.startsWith('Administración por vía')&&t.includes('No corresponde'))d.remove();});}
 
 /* -------- Colaboración / Miembros -------- */
-let directoryOwner352='',collabDirectory=[],seedConv=new Map(),globalMsgs=[],floatMode={type:'global',peer:''},collabBusy=false,globalBusy=false,activeCalls=[],lastIncomingCall='';
+let directoryOwner352='',collabDirectory=[],seedConv=new Map(),globalMsgs=[],floatMode={type:'global',peer:''},globalBusy=false,activeCalls=[],lastIncomingCall='';
 const oldMemberDir=window.hc231MemberDirectory,oldFindMember=window.hc231FindMember,oldGetConv=window.hc231GetConversation,oldSendDirect=window.hc231SendDirectMessage;
 function normalizedCollabMember(m){return{username:m.kind==='seed'?'admin':m.username,name:m.name,role:m.role,photo:m.photo||'',uiTheme:'blue-dark',contactScope:m.kind==='seed'?'Administrador de este equipo':'institución',_hc232Key:m.key,_hc232Kind:m.kind};}
 function mergedDirectory(){const base=session?.localSeed?[]:(typeof oldMemberDir==='function'?(oldMemberDir()||[]):[]),map=new Map();for(const x of base)if(x?.username&&x.username!=='admin')map.set(String(x.username),x);for(const m of collabDirectory){const x=normalizedCollabMember(m);if(x.username===session?.username)continue;map.set(String(x.username),{...(map.get(String(x.username))||{}),...x});}return [...map.values()];}
 window.hc231MemberDirectory=()=>mergedDirectory();window.hc231FindMember=u=>mergedDirectory().find(x=>String(x.username)===String(u))||oldFindMember?.(u);
 window.hc231GetConversation=u=>{if(String(u)==='admin'||session?.localSeed)return seedConv.get(String(u))||[];return oldGetConv?.(u)||null;};
-async function refreshCollabDirectory(force=false){if(!session||session.role==='superadmin'||!token()||!inst()||collabBusy)return;collabBusy=true;const scope=JSON.stringify([inst(),actorKey()]);try{const j=await collabReq('directory');
+let nextRoster353=0,rosterJob353=null;
+function needsRoster353(){
+ return !document.hidden&&!window.hc280Locked&&document.querySelector('#hc232CallLobby.show,#hc232GlobalChatWindow.show,#hcSettingsModal.show #hcsMemberList');
+}
+function refreshCollabDirectory(force=false){
+ if(!session||session.role==='superadmin'||!token()||!inst()||!needsRoster353())return;
+ const scope=JSON.stringify([inst(),actorKey()]),credential=token();
+ if(rosterJob353?.scope===scope&&rosterJob353.credential===credential)return rosterJob353.work;
+ if(!force&&directoryOwner352===scope&&performance.now()<nextRoster353)return;
+ const job={scope,credential};rosterJob353=job;
+ job.work=readRoster353(job,force).finally(()=>{if(rosterJob353===job)rosterJob353=null});
+ return job.work
+}
+async function readRoster353(job,force){
+ const {scope,credential}=job;
+ try{const j=await collabReq('directory');
+ if(job!==rosterJob353||credential!==token()||!needsRoster353())return;
  if(!session||scope!==JSON.stringify([inst(),actorKey()]))return;
- directoryOwner352=scope;const next=Array.isArray(j.members)?j.members:[];const changed=JSON.stringify(next.map(x=>[x.key,x.name,x.role]))!==JSON.stringify(collabDirectory.map(x=>[x.key,x.name,x.role]));collabDirectory=next;if($('#hc232CallLobby.show')&&changed)renderCallLobby();if(changed||force)window.hcSettingsRefreshMembers();}catch(e){console.warn('v232 directory',e)}finally{collabBusy=false}}
+ directoryOwner352=scope;nextRoster353=performance.now()+30000;const next=Array.isArray(j.members)?j.members:[];const changed=JSON.stringify(next.map(x=>[x.key,x.name,x.role]))!==JSON.stringify(collabDirectory.map(x=>[x.key,x.name,x.role]));collabDirectory=next;if($('#hc232CallLobby.show')&&changed)renderCallLobby();if(changed||force)window.hcSettingsRefreshMembers();}catch(e){console.warn('v232 directory',e)}}
 function peerKeyFor(username){return username==='admin'?`seed:${inst()}`:`user:${username}`;}
 function normalizeSeedMsgs(rows){return(rows||[]).map(m=>({id:m.id,from:m.sender==='admin'?'admin':m.sender,text:m.body,ts:m.created_at,created_at:m.created_at,sender_key:m.sender_key}));}
 async function refreshSeedConversation(username,render=false){if(!username||!token())return;try{const j=await collabReq('directMessages',{peerKey:peerKeyFor(username)});seedConv.set(String(username),normalizeSeedMsgs(j.messages));if(render)window.hcSettingsRefreshMembers(username);}catch(e){console.warn('v232 seed chat',e)}}
@@ -48759,7 +48783,9 @@ function renderCallLobby(){const grid=$('#hc232InviteGrid');if(grid){const me=ac
 async function openCallLobby(){if(document.getElementById('phone345')||!roomIdentity352())return;
  if(directoryOwner352!==JSON.stringify([inst(),actorKey()])){collabDirectory=[];activeCalls=[]}
  $('#hc232InviteGrid').replaceChildren();$('#hc232ActiveCalls').replaceChildren();
- $('#hc232CallLobby').classList.add('show');$('#hc232CallLobby').setAttribute('aria-hidden','false');await refreshCollabDirectory(false);renderCallLobby();await refreshActiveCalls(true);let note=$('#hc283RelayStatus');if(!note){note=document.createElement('div');note.id='hc283RelayStatus';note.className='muted';$('#hc232ActiveCalls')?.before(note)}try{await loadRtcConfig();note.textContent=rtcRelayReady?'Conexión de relevo habilitada para redes móviles y restringidas.':'Conexión directa. Algunas redes requieren habilitar un servidor de relevo.'}catch(e){note.textContent=e.message}}
+ $('#hc232CallLobby').classList.add('show');$('#hc232CallLobby').setAttribute('aria-hidden','false');const live353=roomIdentity352();
+ await refreshCollabDirectory(true);if(!live353?.()||!$('#hc232CallLobby.show'))return;
+ renderCallLobby();await refreshActiveCalls(true);let note=$('#hc283RelayStatus');if(!note){note=document.createElement('div');note.id='hc283RelayStatus';note.className='muted';$('#hc232ActiveCalls')?.before(note)}try{await loadRtcConfig();note.textContent=rtcRelayReady?'Conexión de relevo habilitada para redes móviles y restringidas.':'Conexión directa. Algunas redes requieren habilitar un servidor de relevo.'}catch(e){note.textContent=e.message}}
 async function createCall(){
  const live=roomIdentity352(),button=$('#hc232CreateCall');
  if(!live||!live()||button.disabled||window.phoneBusy352?.()||callCtx.call)return;
@@ -49445,7 +49471,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 352;
+  const CURRENT_VERSION = 353;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -57576,7 +57602,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v352';document.title='Hospitalito · Historia Clínica Digital · v352';
+window.HC_DEMO_VERSION='v353';document.title='Hospitalito · Historia Clínica Digital · v353';
 })();
 
 </script>
@@ -60764,7 +60790,9 @@ body #hc232CallLobby .hc232Invite:has(:checked){background:var(--hc-theme-accent
       else if(other==='admin')await window.collab345('sendDirect',{peerKey:'seed:'+site,body});
       else{
        if(attachment&&(attachment.size>120*1024||!/^image\/(png|jpeg|webp)$/.test(attachment.type)))throw Error('Elegí una imagen PNG, JPG o WebP de hasta 120 KB.');
-       await window.hc231SendDirectMessage(other,body,attachment)
+       const photo=attachment?{type:'image',dataUrl:await readFileAsDataURL(attachment)}:null;
+       if(!valid())return;
+       await auth('sendMessage',{to:other,body,attachment:photo})
       }
       if(!valid())return;
       input.value='';reply='';file.value='';attach();size();status.textContent='Mensaje enviado. Actualizando…'

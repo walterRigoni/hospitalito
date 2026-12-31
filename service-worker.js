@@ -1,11 +1,11 @@
-const CACHE = 'hospitalito-v352-shell';
+const CACHE = 'hospitalito-v353-shell';
 const HOME = new URL('./', self.registration.scope).href;
 const ASSETS = ['./manifest.webmanifest', './hospitalito-icon.svg'];
-const appPages = new Set([new URL(HOME).pathname, new URL('./index.html', HOME).pathname, new URL('./Hospitalito_v352.html', HOME).pathname]);
+const appPages = new Set([new URL(HOME).pathname, new URL('./index.html', HOME).pathname, new URL('./Hospitalito_v353.html', HOME).pathname]);
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll([HOME, ...ASSETS].map(url => new Request(new URL(url, HOME), {cache:'reload'})));
+    await cache.addAll([HOME, ...ASSETS].map(url => new Request(new URL(url, HOME), {cache:'no-cache'})));
     await self.skipWaiting();
   })());
 });
@@ -26,7 +26,7 @@ self.addEventListener('fetch', event => {
     const key = isPage ? HOME : url.origin + url.pathname;
     const cache = await caches.open(CACHE);
     let response;
-    try { response = await fetch(request, {cache:'no-store'}); }
+    try { response = await fetch(request, {cache:'no-cache'}); }
     catch (error) { return await cache.match(key) || Response.error(); }
     if (response.ok && (!isPage || (response.headers.get('Content-Type') || '').includes('text/html'))) {
       const copy = response.clone();
