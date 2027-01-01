@@ -66,6 +66,42 @@ Deno.serve(async(req:Request)=>{
   const source=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
   const limit=async(k:string,n:number)=>check(await c.rpc('hc337_limit',{p_key:await sha256('setup341/'+k),p_max:n}))===true;
   const rpc=async(op:string,args:any={})=>check(await c.rpc('hc341_setup',{op,args}));
+  // Opt-in pilot. Never forward unknown fields or grant an agent a clinical session.
+  const pilot354=(site:string):string=>{
+    try{
+      const enabled=JSON.parse(Deno.env.get('HC354_SITES')||'{}');
+      return site.length>0&&site.length<=160&&valid(enabled?.[site])?enabled[site]:''
+    }catch{return ''}
+  };
+  if(op==='bridge354'){
+    const site=String(b.site||''),task=String(b.task||'');
+    if(!pilot354(site))return no();
+    const args:Record<string,unknown>={site};
+    if(task==='offer'||task==='pulse'){
+      if(!valid(b.agent))return no();
+      if(!await limit('bridge354/'+source,160))return slow();
+      args.agent=await sha256(JSON.stringify(['bridge354/agent',site,pilot354(site),b.agent]));
+      if(task==='offer'&&!await limit('bridge354/offer/'+source,10))return slow();
+      if(task==='offer'&&(!valid(b.install)||await sha256(b.install)!==pilot354(site)))return no();
+      if(task==='pulse'){
+        if(!Number.isSafeInteger(b.seq)||b.seq<1)return no();
+        args.seq=b.seq
+      }
+    }else{
+      if(!['pair','status','remove'].includes(task)||!valid(b.visit)||!valid(b.device))return no();
+      args.visit=await sha256(b.visit);args.device=await sha256(b.device);
+      if(!await limit('bridge354/admin/'+args.device,40))return slow();
+      if(task==='pair'&&!await limit('bridge354/pair/'+site,12))return slow();
+      if(task==='remove')args.generation=String(b.generation||'')
+    }
+    if(task==='pair'||task==='offer'){
+      const code=String(b.code||'').replace(/[ -]/g,'').toUpperCase();
+      if(!/^[A-HJ-NP-Z2-9]{12}$/.test(code))return no();
+      args.proof=await sha256(JSON.stringify(['bridge354/code',site,code]))
+    }
+    const state=check(await c.rpc('hc354_bridge',{op:task,args}));
+    return state?reply({ok:true,state}):no()
+  }
   if(op==='support'){
     const task=String(b.task||''),alias=String(b.alias||'').trim().toLowerCase();
     const service=async(op:string,args:any)=>check(await c.rpc('hc346_support',{op,args}));
@@ -216,6 +252,7 @@ Deno.serve(async(req:Request)=>{
    const data=check(await c.rpc('hc344_workspace',{op:task,args:{visit,device,site:String(b.site||''),peer:String(b.peer||''),id:b.id,body:String(b.body||'').trim(),field:b.field,value:b.value,revision:b.revision}}));
    if(!data)return no();
    if(data.conflict)return reply({ok:false,error:'El perfil cambió en otro equipo. Volvé a abrirlo para actualizarlo.'},409);
+   if(task==='profile'&&pilot354(String(b.site||'')))return reply({ok:true,...data,bridge354:true});
    return reply({ok:true,...data})
   }
   if(op.startsWith('people-')){
