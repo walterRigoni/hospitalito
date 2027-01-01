@@ -1,0 +1,7 @@
+#seed342 .mode355{margin:0 0 22px;padding:16px;background:color-mix(in srgb,currentColor 6%,transparent);border-radius:14px}
+#seed342 .mode355 [role=group]:not([hidden]),#seed342 .buttons355{display:flex;flex-wrap:wrap;gap:6px;max-width:460px;margin:12px 0}
+#seed342 .mode355 [role=group] button{flex:1 1 110px;min-height:44px;font-size:16px;background:var(--raised341);border:0;border-radius:10px;color:var(--ink341);cursor:pointer}
+#seed342 .mode355 [role=group] button:disabled{cursor:default}
+#seed342 .mode355 [role=group] button[aria-pressed=true]{background:#086653!important;color:white!important;-webkit-text-fill-color:white!important;opacity:1!important;font-weight:700}
+#seed342 .mode355 [aria-pressed=true]::before{content:"✓ ";font-weight:bold}
+#seed342 .mode355 small{font-size:14px}

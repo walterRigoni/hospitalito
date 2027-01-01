@@ -88,7 +88,7 @@ Deno.serve(async(req:Request)=>{
         args.seq=b.seq
       }
     }else{
-      if(!['pair','status','remove'].includes(task)||!valid(b.visit)||!valid(b.device))return no();
+      if(!['pair','status','remove','mode'].includes(task)||!valid(b.visit)||!valid(b.device))return no();
       args.visit=await sha256(b.visit);args.device=await sha256(b.device);
       if(!await limit('bridge354/admin/'+args.device,40))return slow();
       if(task==='pair'&&!await limit('bridge354/pair/'+site,12))return slow();
@@ -99,7 +99,31 @@ Deno.serve(async(req:Request)=>{
       if(!/^[A-HJ-NP-Z2-9]{12}$/.test(code))return no();
       args.proof=await sha256(JSON.stringify(['bridge354/code',site,code]))
     }
-    const state=check(await c.rpc('hc354_bridge',{op:task,args}));
+    let pilot=false;
+    try{
+      const sites=JSON.parse(Deno.env.get('HC355_SITES')||'[]');
+      pilot=Array.isArray(sites)&&sites.includes(site)
+    }catch{}
+    if(task==='mode'){
+      if(!pilot||!['cloud','hybrid'].includes(b.mode)||!Number.isSafeInteger(b.revision))return no();
+      Object.assign(args,{generation:String(b.generation||''),mode:b.mode,revision:b.revision})
+    }
+    if(task==='pulse'&&b.protocol===355){
+      if(!pilot||!Array.isArray(b.batch)||b.batch.length>32)return no();
+      const batch=[];
+      for(const x of b.batch){
+        if(!x||!Number.isSafeInteger(x.seq)||x.seq<1||!['demo-1','demo-2'].includes(x.chart)
+         ||!['medica','enfermero'].includes(x.author)||!['evolution-1','evolution-2','nursing-1','nursing-2'].includes(x.entry)
+         ||(x.author==='medica')!==x.entry.startsWith('evolution-')
+         ||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(String(x.id))
+         ||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(String(x.at))||Object.keys(x).length!==6)return no();
+        batch.push({seq:x.seq,id:x.id,chart:x.chart,author:x.author,entry:x.entry,at:x.at})
+      }
+      Object.assign(args,{protocol:355,generation:b.generation||null,revision:b.revision,batch,
+       drained:Number.isSafeInteger(b.drained)?b.drained:null})
+    }
+    const state=check(await c.rpc(pilot?'hc355_pilot':'hc354_bridge',{op:task,args}));
+    if(state?.blocked)return reply({ok:false,error:'Actualizá el estado. La sede debe confirmar la modalidad y los envíos pendientes.'},409);
     return state?reply({ok:true,state}):no()
   }
   if(op==='support'){

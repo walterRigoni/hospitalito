@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hospitalito · Ensayo de historia local</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff4f8;color:#142e45;font:16px/1.45 system-ui,sans-serif}
+header{background:#0c2239;color:white}header div,main{max-width:840px;margin:auto;padding:18px}
+header div,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header b{font-size:20px;letter-spacing:-.5px}header b span{color:#67dacc;margin-right:7px}
+main>p:first-child{background:#ffedc3;color:#6e4100;padding:10px 14px;border-radius:10px;margin:0 0 18px}
+form,article,section{background:white;padding:clamp(16px,3vw,24px);border-radius:16px;margin-bottom:14px}
+h1,h2,p{margin:0 0 12px}h1{font-size:24px}h2{font-size:19px}
+input,button,select{font:inherit;color:inherit;min-height:44px;border:none;border-radius:9px;padding:10px 13px}
+button{cursor:pointer;background:#086657;color:white;font-weight:600}
+input,select{background:#eef3f8;display:block;width:100%;margin:5px 0 15px}
+button:disabled{background:#dce6ea;color:#455c6c;cursor:default}
+#login{max-width:400px;margin:6vh auto}#login button{width:100%}
+#status{background:#123e67;color:white;padding:14px 18px;border-radius:12px;margin-bottom:14px}
+#status.warn{background:#7a4400}
+small{color:#3c546a;font-size:14px}#who{overflow-wrap:anywhere}
+article{padding:16px;background:#f1f6fa;margin:10px 0;overflow-wrap:anywhere}
+article p{margin:6px 0}article b{font-size:15px}
+#notice{color:#8a3219;font-weight:600}#notice:empty{display:none}
+#exit{background:#dae9f5;color:#12314c}
+</style><script defer src="/desk.js"></script></head>
+<body><header><div><b><span>✚</span> Hospitalito</b><span id="who">Red local</span><button id="exit" hidden>Salir</button></div></header>
+<main><p>Ensayo · Pacientes ficticios · Sin uso asistencial</p>
+<p id="notice" role="alert"></p>
+<form id="login" hidden><h1>Ingresar al ensayo</h1>
+<label>Usuario local<input name="user" required autocomplete="username"></label>
+<label>Contraseña local<input name="pass" required type="password" autocomplete="current-password"></label>
+<button>Ingresar</button></form>
+<div id="desk" hidden><div id="status" role="status"></div>
+<form id="compose"><h1>Historia clínica de prueba</h1>
+<label>Paciente<select id="chart"><option value="demo-1">Paciente de ensayo 01</option><option value="demo-2">Paciente de ensayo 02</option></select></label>
+<label><span id="kind"></span><select id="entry" required></select></label>
+<button id="save" disabled>Guardar en la sede</button></form>
+<section><div class="row"><h2>Registros</h2><button id="refresh">Actualizar</button></div><div id="history"></div></section></div>
+</main></body></html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Hospitalito v354 · Historia Clínica Digital</title>
+<title>Hospitalito v355 · Historia Clínica Digital</title>
 
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#071a33">
@@ -35725,29 +35725,58 @@ async function admin341(password,restore=null){
   const host=area.querySelector('.step354'),msg=area.querySelector('[role=status]'),here=site(),before=device;
   const live=()=>area.isConnected&&area.open&&current()&&site()===here&&device===before;
   let pending=false,timer=0;
+  function modes355(state={}){
+   const group=document.createElement('div');
+   group.className='mode355';
+   const available=state.capable&&state.recent&&state.linked&&state.mode!=='draining';
+   const hybrid=state.mode==='hybrid'||state.mode==='draining';
+   group.innerHTML='<h3>Modalidad de la institución</h3><div role="group" aria-label="Modalidad de ensayo"><button type="button" aria-pressed="'+!hybrid+'">Nube</button><button type="button" aria-pressed="'+hybrid+'">Híbrida</button></div><p></p><small></small>';
+   const [cloud,mixed]=group.querySelectorAll('button');
+   cloud.disabled=!available||!hybrid;mixed.disabled=!available||hybrid;
+   const message=group.querySelector('p'),sub=group.querySelector('small');
+   message.textContent=state.mode==='draining'?'Volviendo a Nube. Esperá a que la sede cierre la cola de envíos.':
+    state.mode&&state.applied===false&&state.capable?'Cambio solicitado. Falta la confirmación del servidor local.':
+    !state.capable?'La modalidad híbrida necesita el conector de ensayo v355 habilitado por Sistemas.':
+    !state.recent?'Sin señal reciente. Consultá el estado para cambiar de modalidad.':
+    hybrid?'Híbrida en ensayo. Las anotaciones ficticias se guardan en la sede y se envían al recuperar la conexión.':'La atención sigue en la nube. El ensayo local está en pausa.';
+   sub.textContent=state.capable?'Ensayo aislado · Registros ficticios confirmados en nube: '+state.confirmed:'La atención clínica requiere Internet.';
+   function choose(mode){
+    group.querySelector('[role=group]').hidden=true;
+    message.textContent=mode==='hybrid'?'¿Habilitar el ensayo local con pacientes ficticios? La atención real sigue en la nube.':'¿Pausar el ensayo local? Se completarán los envíos pendientes antes de volver a Nube.';
+    const buttons=document.createElement('div');buttons.className='buttons355';
+    buttons.innerHTML='<button type="button" class="btn">Cancelar</button><button type="button" class="btn primary">Confirmar cambio</button>';
+    buttons.firstChild.onclick=()=>show(state);
+    buttons.lastChild.onclick=()=>request('mode',{mode,revision:state.revision,generation:state.generation});
+    group.append(buttons)
+   }
+   cloud.onclick=()=>choose('cloud');mixed.onclick=()=>choose('hybrid');
+   host.prepend(group);
+  }
   function show(state){
    host.replaceChildren();
    if(!state.linked){
-    host.innerHTML='<h3>Vincular con esta institución</h3><p>Ingresá el código que muestra el servidor del sanatorio. Dura 10 minutos y se usa una sola vez.</p><div class="pair354"><label>Código del servidor<input placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="18"></label><button type="button" class="btn primary" disabled>Vincular servidor</button></div><p>El piloto solo comprueba la conexión. Los datos clínicos siguen en la nube.</p>';
+    host.innerHTML='<h3>Vincular con esta institución</h3><p>Ingresá el código que muestra el servidor del sanatorio. Dura 10 minutos y se usa una sola vez.</p><div class="pair354"><label>Código del servidor<input placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="18"></label><button type="button" class="btn primary" disabled>Vincular servidor</button></div><p>El código conecta el servidor de ensayo. No modifica las historias reales.</p>';
     const field=host.querySelector('input'),btn=host.querySelector('button');
     field.oninput=()=>{const raw=field.value.toUpperCase().replace(/[ -]/g,'');btn.disabled=!/^[A-HJ-NP-Z2-9]{12}$/.test(raw)};
     field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();btn.click()}};
     btn.onclick=()=>{const code=field.value;field.value='';btn.disabled=true;request('pair',{code})}
    }else{
     const seen=state.seen?new Date(state.seen).toLocaleString('es-AR'):'Sin confirmación del equipo';
-    host.innerHTML='<h3></h3><p class="seen354"></p><p>Solo se prueba la comunicación con la nube. La atención sin Internet todavía no está habilitada.</p><div class="buttons354"><button type="button" class="btn">Consultar estado</button><button type="button" class="btn">Desvincular servidor</button></div>';
+    host.innerHTML='<h3></h3><p class="seen354"></p><p>La atención clínica sigue en la nube. El ensayo local solo admite pacientes ficticios.</p><div class="buttons354"><button type="button" class="btn">Consultar estado</button><button type="button" class="btn">Desvincular servidor</button></div>';
     host.querySelector('h3').textContent=state.recent?'Prueba de conexión confirmada':state.seen?'Sin señal reciente':'Vinculado · Esperando la primera señal';
     host.querySelector('.seen354').textContent=state.seen?'Última prueba confirmada · '+seen:seen;
     const [check,remove]=host.querySelectorAll('button');
     check.onclick=()=>request('status');
+    remove.disabled=!!state.mode&&state.mode!=='cloud';
     remove.onclick=()=>{
-     clearTimeout(timer);
+     clearTimeout(timer);host.querySelector('.mode355')?.remove();
      host.querySelector('h3').textContent='¿Desvincular el servidor de esta institución?';
      host.querySelector('.seen354').textContent='El equipo dejará de enviar pruebas. Conservás el acceso de ADMIN.';
      check.textContent='Cancelar';check.onclick=()=>show(state);
      remove.textContent='Confirmar desvinculación';remove.onclick=()=>request('remove',{generation:state.generation})
     }
    }
+   modes355(state)
   }
   async function request(task,extra={}){
    if(!live()||pending)return;
@@ -35757,11 +35786,11 @@ async function admin341(password,restore=null){
     if(!live())return;
     if(typeof state?.linked!=='boolean')throw Error();
     show(state);msg.textContent=task==='remove'?'Servidor desvinculado.':'';
-    if(task==='pair'&&!state.seen)timer=setTimeout(()=>request('status'),15000)
+    if((task==='pair'&&!state.seen)||task==='mode')timer=setTimeout(()=>request('status'),15000)
    }catch(e){
     if(!live())return;
     if(e.status===401){leave(true);return}
-    msg.textContent=e.status===429?'Demasiados intentos. Esperá cinco minutos.':task==='pair'&&e.status===403?'No se pudo vincular. Revisá el código y su vencimiento.':'Sin confirmación. Consultá el estado antes de repetir la operación.';
+    msg.textContent=e.status===409?'Actualizá el estado antes de volver a cambiar la modalidad.':e.status===429?'Demasiados intentos. Esperá cinco minutos.':task==='pair'&&e.status===403?'No se pudo vincular. Revisá el código y su vencimiento.':'Sin confirmación. Consultá el estado antes de repetir la operación.';
     if(task!=='pair'||e.status!==403){
      const retry=document.createElement('button');retry.type='button';retry.className='btn';retry.textContent='Consultar estado';retry.onclick=()=>request('status');host.replaceChildren(retry)
     }
@@ -35772,7 +35801,7 @@ async function admin341(password,restore=null){
    if(!live())return;
    if(here!==pilotSite354){
     host.innerHTML='<h3>Preparación del servidor</h3><p>Sistemas debe instalar el conector y habilitar el piloto en esta sede. Después podrás vincular el servidor con un código desde aquí.</p><p>La atención sigue en la nube y requiere Internet.</p>';
-    return
+    modes355();return
    }
    request('status')
   }
@@ -49538,7 +49567,7 @@ document.title='HC Demo v249 · Supabase';setTimeout(updateMobileCensoAlert,200)
   // Actualización automática del demo:
   // GitHub Pages puede demorar en publicar un commit. Una vez que la versión
   // nueva está disponible, Hospitalito la detecta sin depender del caché/PWA.
-  const CURRENT_VERSION = 354;
+  const CURRENT_VERSION = 355;
   let next337=0,checking337;
   function hcV246CheckForUpdate(){
     if(checking337)return checking337;
@@ -57669,7 +57698,7 @@ function transportDirectory(){
 function enhancePatient(){const host=q('#hc289Portal .hc309CareChoices');if(!host||host.querySelector('[data-hc322-transport]'))return;const b=document.createElement('button');b.type='button';b.dataset.hc322Transport='';b.textContent='Traslados';b.onclick=transportDirectory;host.append(b);}
 window.HC322TransportDirectory=transportDirectory;
 enhanceImages();enhanceProfile();enhanceAdmin();enhancePatient();
-window.HC_DEMO_VERSION='v354';document.title='Hospitalito · Historia Clínica Digital · v354';
+window.HC_DEMO_VERSION='v355';document.title='Hospitalito · Historia Clínica Digital · v355';
 })();
 
 </script>
@@ -61482,6 +61511,15 @@ new MutationObserver(()=>{if(window.hc280Locked||document.body.classList.contain
  #seed342 .server354 .body354{padding:0 14px 14px}
  #seed342 .server354 .btn,#seed342 .server354 .pair354 label{width:100%;max-width:none}
 }
+</style>
+<style id="mode355">
+#seed342 .mode355{margin:0 0 22px;padding:16px;background:color-mix(in srgb,currentColor 6%,transparent);border-radius:14px}
+#seed342 .mode355 [role=group]:not([hidden]),#seed342 .buttons355{display:flex;flex-wrap:wrap;gap:6px;max-width:460px;margin:12px 0}
+#seed342 .mode355 [role=group] button{flex:1 1 110px;min-height:44px;font-size:16px;background:var(--raised341);border:0;border-radius:10px;color:var(--ink341);cursor:pointer}
+#seed342 .mode355 [role=group] button:disabled{cursor:default}
+#seed342 .mode355 [role=group] button[aria-pressed=true]{background:#086653!important;color:white!important;-webkit-text-fill-color:white!important;opacity:1!important;font-weight:700}
+#seed342 .mode355 [aria-pressed=true]::before{content:"✓ ";font-weight:bold}
+#seed342 .mode355 small{font-size:14px}
 </style>
 </body>
 </html>
