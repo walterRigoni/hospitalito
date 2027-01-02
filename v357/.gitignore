@@ -1,0 +1,8 @@
+privado357/
+*.sqlite*
+*.env
+*.pem
+*.json
+*.hc357
+*.key
+.hc357-*/
