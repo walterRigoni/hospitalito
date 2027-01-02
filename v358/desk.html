@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hospitalito · Red de ensayo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4f8;color:#172f46;font:15px/1.4 system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
+header,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:9px 18px}
+header{background:#0c2239;color:white}header b{font-size:19px}header b span{color:#64e3cc;margin-right:6px}
+header small{font-weight:600;color:#ffdd9e}#exit{margin-left:auto;background:#233f5a}
+button,select,input{font:inherit;min-height:39px;border:none;border-radius:9px;padding:8px 12px;background:#e1ebf4;color:inherit}
+button{cursor:pointer;background:#076858;color:white;font-weight:600}
+button:disabled{background:#dee6ec;color:#4d6373;cursor:default}
+#login,#admin{width:min(92%,445px);padding:26px;background:white;border-radius:18px;margin:7vh auto}
+h1{font-size:23px;margin:0 0 16px}input,#login button{display:block;width:100%;margin:6px 0 18px}
+#info{flex:1;min-width:190px;font-size:14px}#refresh{background:#d8e5f0;color:#183149}
+#notice:not(:empty),#review:not(:empty){padding:9px 18px;background:#ffedca;color:#643100}
+#notice.good:not(:empty){background:#c9efe3;color:#064e3c}
+#review{overflow:auto;max-height:32vh}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#workspace{background:white}#container{flex:1;min-height:320px}iframe{width:100%;height:100%;display:block;border:0;background:white}
+[hidden]{display:none!important}
+@media(max-width:640px){header,.row{font-size:13px;padding:6px 10px;gap:6px}header b{font-size:16px}header small{order:4;width:100%}#info{order:-1;flex-basis:100%}#chart{flex:1}button,select{padding:7px}#who{max-width:52%;overflow-wrap:anywhere}}
+#admin{width:min(96%,920px);margin:2vh auto;padding:22px}
+#board{background:#edf4f8;padding:18px;border-radius:15px}
+#board select{max-width:100%;display:block;width:100%;background:white;margin:5px 0 12px}
+#board label{font-weight:600}
+#team{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:6px;margin:10px 0 16px}
+#team label{display:flex;align-items:center;gap:8px;background:white;border-radius:9px;padding:8px;font-weight:400}
+#team input{width:19px;min-height:19px;accent-color:#046e5c;margin:0}
+#actions,#userList,#downloads{display:flex;gap:6px;flex-wrap:wrap}
+.red{background:#97324a}#userList button{background:#f7e4e5;color:#711c34;font-size:14px}
+summary{cursor:pointer;font-weight:650;padding:7px 12px}#files{background:#e4edf4}
+#log{max-height:200px;overflow:auto}#log p{font-size:13px;margin:4px 0}
+#notice:not(:empty){position:sticky;top:0;z-index:3;flex-shrink:0}
+#files input{width:min(95%,340px);margin:0}
+#chart{max-width:100%;min-width:0}
+#history{background:#e1f2ee;color:#0a4a40;padding:7px 16px;font-size:14px}
+#history button,.back{color:#104865;background:white;margin:3px 5px;border:1px solid #bfd3dc}
+#history button[aria-current]{background:#075d51;color:white}
+#identity{font-size:14px;color:#15496b;margin:8px 0 14px}
+#code{width:100%;max-width:300px;background:white}
+@media(max-width:640px){#admin,#board{padding:12px}#chart{flex-basis:100%}#history{padding:5px 9px}#history button{margin:3px 0;width:100%;text-align:left}}
+</style><script defer src="/desk.js"></script></head>
+<body><header><b><span>✚</span>Hospitalito</b><span id="who"></span><small>Ensayo v358 · Solo datos ficticios</small><button hidden id="exit">Salir</button></header>
+<form hidden id="login"><h1>Ingresar al ensayo</h1>
+<label>Usuario<input autocomplete="username" name="user" required></label>
+<label>Contraseña<input autocomplete="current-password" name="pass" type="password" required></label>
+<button>Ingresar</button>Los cambios del formulario son borradores hasta que los envíes con la barra superior.</form>
+<div hidden id="workspace" class="row"><select id="chart" aria-label="Paciente"></select>
+<div id="info" role="status"></div><button id="refresh">Actualizar</button><button id="save" disabled>Enviar cambios</button></div>
+<details id="history" hidden><summary></summary><div></div></details>
+<details hidden id="files"><summary>Archivos de estudios</summary><div class="row"><input id="upload" aria-label="Adjuntar informe ficticio" type="file" accept=".png,.jpg,.jpeg,.pdf"><span id="downloads"></span></div></details>
+<div id="notice"  role="alert"></div><div id="review"></div>
+<div id="admin" hidden><h1>Servidor de ensayo</h1><p id="state"></p><button id="pause">Simular corte de Internet</button>
+<p>Esta acción solo afecta al enlace entre los dos servidores de ensayo. Los puestos locales siguen conectados.</p>
+<section id="board"><h2>Camas y equipo asistencial</h2>
+<label>Internación<select id="case"></select></label><p id="identity" role="status"></p><label hidden id="verify">Confirmá el número de HC después de QA-<input id="code" inputmode="numeric" autocomplete="off"></label><label>Cama<select id="bed"></select></label>
+<b>Equipo con acceso</b><div id="team"></div><div id="actions"></div></section>
+<details><summary>Accesos de la sede</summary><p>La suspensión se envía a la réplica cuando hay conexión.</p><div id="userList"></div></details>
+<details><summary>Últimos 60 eventos del servidor</summary><div id="log"></div></details></div>
+<div id="container" hidden></div>
+</body></html>
